@@ -7,18 +7,9 @@ import {
   Search,
   X,
 } from "lucide-react";
+import ComparisonChartsPanel from "./ComparisonChartsPanel";
+import ComparisonStatsPanel from "./ComparisonStatsPanel";
 import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
-  BAR_METRICS,
   COMPARE_RANGES,
   COMPARISON_METRICS,
   COMPARISON_PRESETS,
@@ -28,97 +19,36 @@ import {
   formatCompactCurrency,
   formatIdrPrice,
   formatPct,
+  formatRatioX,
+  formatVolume,
   getMetricLeader,
 } from "./comparisonUtils";
 
-function StockAvatar({ symbol, logoUrl }) {
+function StockAvatar({ symbol, logoUrl, size = "sm" }) {
   const [failed, setFailed] = useState(false);
   const src = logoUrl || `https://assets.stockbit.com/logos/companies/${symbol}.png`;
+  const dims = size === "md" ? "w-8 h-8 text-[11px]" : "w-6 h-6 text-[9px]";
 
   if (failed) {
     return (
-      <div className="w-7 h-7 rounded-md bg-slate-900 text-white dark:bg-white dark:text-slate-950 text-[10px] font-bold flex items-center justify-center shrink-0">
+      <div
+        className={`${dims} rounded-md bg-slate-900 text-white dark:bg-white dark:text-slate-950 font-bold flex items-center justify-center shrink-0`}
+      >
         {String(symbol || "").slice(0, 4)}
       </div>
     );
   }
 
   return (
-    <div className="w-7 h-7 rounded-md bg-white border border-slate-200 dark:border-white/10 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+    <div
+      className={`${dims} rounded-md bg-white border border-slate-200 dark:border-white/10 p-0.5 flex items-center justify-center shrink-0 overflow-hidden`}
+    >
       <img
         src={src}
         alt={symbol}
         onError={() => setFailed(true)}
         className="w-full h-full object-contain"
       />
-    </div>
-  );
-}
-
-function CompareChartTooltip({ active, payload, label, stocks, isDarkMode }) {
-  if (!active || !payload || payload.length === 0) return null;
-
-  const dateText = (() => {
-    if (!label) return "";
-    const d = new Date(`${label}T00:00:00`);
-    if (Number.isNaN(d.getTime())) return label;
-    return d.toLocaleDateString("id-ID", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  })();
-
-  const sorted = [...payload]
-    .filter((entry) => entry.value !== null && entry.value !== undefined)
-    .sort((a, b) => Number(b.value) - Number(a.value));
-
-  return (
-    <div className="rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#12151e] px-3 py-2.5 text-xs shadow-sm min-w-[190px]">
-      <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 pb-1.5 mb-1.5 border-b border-slate-100 dark:border-white/[0.08]">
-        {dateText}
-      </p>
-      <div className="space-y-1.5">
-        {sorted.map((entry) => {
-          const sym = entry.dataKey;
-          const idx = stocks.findIndex((s) => s.symbol === sym);
-          const color =
-            SERIES_PALETTE[idx >= 0 ? idx % SERIES_PALETTE.length : 0][
-              isDarkMode ? "dark" : "light"
-            ];
-          const priceVal = entry.payload?.[`${sym}_price`];
-          const retNum = Number(entry.value);
-          return (
-            <div key={sym} className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-2.5 h-0.5 shrink-0"
-                  style={{ backgroundColor: color }}
-                />
-                <span className="font-semibold text-slate-900 dark:text-white">{sym}</span>
-              </div>
-              <div className="text-right tabular-nums font-mono">
-                <span
-                  className={`font-semibold ${
-                    retNum > 0
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : retNum < 0
-                        ? "text-rose-600 dark:text-rose-400"
-                        : "text-slate-600 dark:text-slate-300"
-                  }`}
-                >
-                  {formatPct(retNum, { signed: true })}
-                </span>
-                {priceVal ? (
-                  <span className="ml-2 text-[10px] text-slate-400">
-                    {formatIdrPrice(priceVal)}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 }
@@ -134,29 +64,30 @@ export default function ComparisonView({
       .map((s) => String(s || "").trim().toUpperCase())
       .filter(Boolean)
       .slice(0, 4);
-    return cleaned.length >= 2 ? cleaned : cleaned.length === 1 ? [cleaned[0], cleaned[0] === "BBCA" ? "BBRI" : "BBCA"] : ["BBCA", "BBRI", "BMRI"];
+    return cleaned.length >= 2
+      ? cleaned
+      : cleaned.length === 1
+        ? [cleaned[0], cleaned[0] === "BBCA" ? "BBRI" : "BBCA"]
+        : ["BBCA", "BBRI", "BMRI"];
   }, [initialSymbols]);
 
   const [selectedSymbols, setSelectedSymbols] = useState(normalizedInitial);
   const [prevInitialKey, setPrevInitialKey] = useState(normalizedInitial.join(","));
   const [range, setRange] = useState("1y");
   const [activeCategory, setActiveCategory] = useState("all");
-  const [activeBarMetricId, setActiveBarMetricId] = useState("roe");
   const [highlightLeaders, setHighlightLeaders] = useState(true);
 
-  // Data state dari GET /api/stocks/compare
   const [compareData, setCompareData] = useState(null);
   const [loadedRequestKey, setLoadedRequestKey] = useState("");
   const [error, setError] = useState(null);
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  // Picker state (+ Tambah Emiten)
   const [catalog, setCatalog] = useState([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const pickerRef = useRef(null);
 
-  // Sinkronkan ketika initialSymbols berubah dari Screener / Stock Detail / URL PopState tanpa setState di effect
+  // Sinkronkan ketika initialSymbols berubah dari Screener / Stock Detail / URL PopState
   const initialKey = normalizedInitial.join(",");
   if (initialKey !== prevInitialKey) {
     setPrevInitialKey(initialKey);
@@ -165,7 +96,6 @@ export default function ComparisonView({
     }
   }
 
-  // Tutup dropdown picker saat klik di luar
   useEffect(() => {
     function handleOutside(e) {
       if (pickerRef.current && !pickerRef.current.contains(e.target)) {
@@ -176,7 +106,6 @@ export default function ComparisonView({
     return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
 
-  // Muat katalog IDX80 sekali untuk pencarian cepat
   useEffect(() => {
     let active = true;
     fetch("http://localhost:5000/api/stocks?limit=80")
@@ -194,7 +123,6 @@ export default function ComparisonView({
     };
   }, []);
 
-  // Muat data komparasi aktual dari backend
   const symbolsKey = selectedSymbols.join(",");
   const requestKey = `${symbolsKey}|${range}|${reloadNonce}`;
   const isLoading = Boolean(symbolsKey) && loadedRequestKey !== requestKey;
@@ -270,11 +198,6 @@ export default function ComparisonView({
   const chartSeries = useMemo(() => compareData?.chartSeries || [], [compareData]);
   const suggestedPeers = useMemo(() => compareData?.suggestedPeers || [], [compareData]);
 
-  const activeBarMetric = useMemo(
-    () => BAR_METRICS.find((m) => m.id === activeBarMetricId) || BAR_METRICS[0],
-    [activeBarMetricId]
-  );
-
   const visibleMetrics = useMemo(
     () =>
       activeCategory === "all"
@@ -291,197 +214,168 @@ export default function ComparisonView({
     [stocks, activeRangeLabel]
   );
 
-  // Hitung lebar proporsional bar chart untuk metrik aktif
-  const barChartRows = useMemo(() => {
-    const vals = stocks.map((s) => {
-      const raw = activeBarMetric.extract(s);
-      const n = raw === null || raw === undefined ? null : Number(raw);
-      return Number.isFinite(n) ? n : null;
-    });
-    const absMax = Math.max(...vals.filter((v) => v !== null).map((v) => Math.abs(v)), 0.01);
-    const leader = getMetricLeader(stocks, activeBarMetric);
-
-    return stocks.map((stock, idx) => {
-      const val = vals[idx];
-      const pctWidth = val === null ? 0 : Math.max(4, Math.min(100, (Math.abs(val) / absMax) * 100));
-      return {
-        stock,
-        val,
-        formatted: activeBarMetric.format(val, stock),
-        pctWidth,
-        isLeader: leader === stock.symbol,
-        palette: SERIES_PALETTE[idx % SERIES_PALETTE.length],
-      };
-    });
-  }, [stocks, activeBarMetric]);
-
-  const formatAxisDate = (iso) => {
-    if (!iso) return "";
-    const d = new Date(`${iso}T00:00:00`);
-    if (Number.isNaN(d.getTime())) return iso;
-    if (range === "3y" || range === "5y") {
-      return d.toLocaleDateString("id-ID", { month: "short", year: "2-digit" });
-    }
-    return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short" });
-  };
+  const summaryGridCols =
+    stocks.length === 4
+      ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
+      : stocks.length === 2
+        ? "grid-cols-1 md:grid-cols-2"
+        : "grid-cols-1 md:grid-cols-3";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* ========================================================
-          1. WORKSPACE SELECTOR BAR (2-4 EMITEN) & PRESET SEKTOR
+          1. TOOLBAR TERPADU: PEMILIH EMITEN (2–4) & PRESET SEKTOR
           ======================================================== */}
-      <div className="pb-5 border-b border-slate-200 dark:border-white/[0.08] space-y-3.5">
-        {/* Preset Sektor Cepat */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {COMPARISON_PRESETS.map((preset) => {
-            const isCurrent = preset.symbols.join(",") === symbolsKey;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => updateSymbols(preset.symbols)}
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
-                  isCurrent
-                    ? "bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-950 dark:border-white"
-                    : "bg-white dark:bg-[#0c0e14] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20"
-                }`}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Bar Chip Emiten Terpilih + Tombol Tambah Emiten */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {selectedSymbols.map((sym, idx) => {
-            const st = stocks.find((item) => item.symbol === sym);
-            const seriesColor = SERIES_PALETTE[idx % SERIES_PALETTE.length];
-            const accentHex = isDarkMode ? seriesColor.dark : seriesColor.light;
-            return (
-              <div
-                key={sym}
-                className="flex items-center gap-2.5 pl-2.5 pr-2 py-1.5 rounded-lg bg-white dark:bg-[#0c0e14] border border-slate-200 dark:border-white/[0.1]"
-                style={{ borderLeftWidth: "3px", borderLeftColor: accentHex }}
-              >
-                <button
-                  type="button"
-                  onClick={() => onSelectStock?.(sym)}
-                  className="flex items-center gap-2 text-left cursor-pointer group"
-                  title={`Buka analisis detail ${sym}`}
+      <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14]">
+        <div className="px-4 py-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          {/* Kiri: Chip Emiten Terpilih + Tombol Tambah Emiten */}
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedSymbols.map((sym, idx) => {
+              const st = stocks.find((item) => item.symbol === sym);
+              const seriesColor = SERIES_PALETTE[idx % SERIES_PALETTE.length];
+              const accentHex = isDarkMode ? seriesColor.dark : seriesColor.light;
+              return (
+                <div
+                  key={sym}
+                  className="h-9 flex items-center gap-2 pl-2.5 pr-1.5 rounded-lg bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.09]"
+                  style={{ borderLeftWidth: "3px", borderLeftColor: accentHex }}
                 >
-                  <StockAvatar symbol={sym} logoUrl={st?.logoUrl} />
-                  <div className="leading-tight">
+                  <button
+                    type="button"
+                    onClick={() => onSelectStock?.(sym)}
+                    className="flex items-center gap-2 text-left cursor-pointer group"
+                    title={`Buka analisis detail ${sym}`}
+                  >
+                    <StockAvatar symbol={sym} logoUrl={st?.logoUrl} size="sm" />
                     <span className="text-xs font-bold text-slate-950 dark:text-white group-hover:underline">
                       {sym}
                     </span>
-                    <span className="block text-[10px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                      {st?.price?.current ? formatIdrPrice(st.price.current) : "Memuat..."}
-                    </span>
-                  </div>
+                  </button>
+
+                  {selectedSymbols.length > 2 && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSymbol(sym)}
+                      aria-label={`Hapus ${sym} dari perbandingan`}
+                      className="w-6 h-6 rounded-md hover:bg-slate-200/70 dark:hover:bg-white/[0.08] flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+
+            {selectedSymbols.length < 4 && (
+              <div ref={pickerRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen((prev) => !prev)}
+                  className="h-9 px-3 rounded-lg border border-dashed border-slate-300 dark:border-white/20 hover:border-slate-500 dark:hover:border-white/40 bg-transparent text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Tambah ({selectedSymbols.length}/4)</span>
                 </button>
 
-                {selectedSymbols.length > 2 && (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveSymbol(sym)}
-                    aria-label={`Hapus ${sym} dari perbandingan`}
-                    className="w-6 h-6 rounded-md hover:bg-slate-100 dark:hover:bg-white/[0.08] flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                {pickerOpen && (
+                  <div className="absolute left-0 mt-2 w-[min(20rem,calc(100vw-32px))] rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#11141c] shadow-lg z-40 overflow-hidden">
+                    <div className="p-2.5 border-b border-slate-100 dark:border-white/[0.08] flex items-center gap-2">
+                      <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && searchQuery.trim().length >= 3) {
+                            e.preventDefault();
+                            handleAddSymbol(searchQuery.trim().toUpperCase());
+                          }
+                        }}
+                        placeholder="Cari ticker atau nama emiten BEI..."
+                        className="w-full bg-transparent text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+                        autoFocus
+                      />
+                    </div>
+
+                    <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-white/[0.06]">
+                      {filteredCatalog.map((item) => (
+                        <button
+                          key={item.symbol}
+                          type="button"
+                          onClick={() => handleAddSymbol(item.symbol)}
+                          className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-white/[0.05] flex items-center justify-between gap-2 cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-900 dark:text-white">
+                              {item.symbol}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              {item.companyName}
+                            </p>
+                          </div>
+                          <span className="text-[10px] text-slate-400 shrink-0">
+                            {item.sector}
+                          </span>
+                        </button>
+                      ))}
+
+                      {filteredCatalog.length === 0 && searchQuery.trim().length >= 3 && (
+                        <button
+                          type="button"
+                          onClick={() => handleAddSymbol(searchQuery.trim().toUpperCase())}
+                          className="w-full px-3 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-white/[0.05] text-xs font-semibold text-slate-900 dark:text-white cursor-pointer"
+                        >
+                          Tambahkan ticker &ldquo;{searchQuery.trim().toUpperCase()}&rdquo; (on-demand BEI)
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
-            );
-          })}
+            )}
+          </div>
 
-          {/* Dropdown Tambah Emiten (Maksimal 4) */}
-          {selectedSymbols.length < 4 && (
-            <div ref={pickerRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setPickerOpen((prev) => !prev)}
-                className="h-[42px] px-3.5 rounded-lg border border-dashed border-slate-300 dark:border-white/20 hover:border-slate-500 dark:hover:border-white/40 bg-transparent text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Tambah Emiten ({selectedSymbols.length}/4)</span>
-              </button>
-
-              {pickerOpen && (
-                <div className="absolute left-0 mt-2 w-[min(20rem,calc(100vw-32px))] rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#11141c] shadow-lg z-40 overflow-hidden">
-                  <div className="p-2.5 border-b border-slate-100 dark:border-white/[0.08] flex items-center gap-2">
-                    <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && searchQuery.trim().length >= 3) {
-                          const topMatch = filteredCatalog[0]?.symbol || searchQuery.trim().toUpperCase();
-                          handleAddSymbol(topMatch);
-                        }
-                      }}
-                      placeholder="Cari kode atau nama emiten (mis. BBNI)..."
-                      autoFocus
-                      className="w-full bg-transparent text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
-                    />
-                  </div>
-
-                  <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-white/[0.06]">
-                    {filteredCatalog.map((item) => (
-                      <button
-                        key={item.symbol}
-                        type="button"
-                        onClick={() => handleAddSymbol(item.symbol)}
-                        className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-white/[0.05] flex items-center justify-between gap-2 cursor-pointer"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 dark:text-white">
-                            {item.symbol}
-                          </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                            {item.companyName}
-                          </p>
-                        </div>
-                        <span className="text-[10px] text-slate-400 shrink-0">{item.sector}</span>
-                      </button>
-                    ))}
-
-                    {filteredCatalog.length === 0 && searchQuery.trim().length >= 3 && (
-                      <button
-                        type="button"
-                        onClick={() => handleAddSymbol(searchQuery.trim().toUpperCase())}
-                        className="w-full px-3 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-white/[0.05] text-xs font-semibold text-slate-900 dark:text-white cursor-pointer"
-                      >
-                        Tambahkan ticker &ldquo;{searchQuery.trim().toUpperCase()}&rdquo; (on-demand BEI)
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+          {/* Kanan: Preset Sektor Cepat */}
+          <div className="flex flex-wrap items-center gap-1.5 xl:justify-end">
+            {COMPARISON_PRESETS.map((preset) => {
+              const isCurrent = preset.symbols.join(",") === symbolsKey;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => updateSymbols(preset.symbols)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                    isCurrent
+                      ? "bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-950 dark:border-white"
+                      : "bg-slate-50 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Saran Emiten Satu Sektor (jika tersedia dan slot < 4) */}
+        {/* Strip Saran Peer Sektor (Terintegrasi rapi di bawah toolbar) */}
         {suggestedPeers.length > 0 && selectedSymbols.length < 4 && (
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <div className="px-4 py-2.5 border-t border-slate-100 dark:border-white/[0.06] bg-slate-50/60 dark:bg-white/[0.015] rounded-b-xl flex flex-wrap items-center gap-1.5 text-[11px]">
             <span className="text-slate-500 dark:text-slate-400 mr-1">
-              Sektor {stocks[0]?.sector}:
+              Kompetitor {stocks[0]?.sector}:
             </span>
             {suggestedPeers.slice(0, 5).map((peer) => (
               <button
                 key={peer.symbol}
                 type="button"
                 onClick={() => handleAddSymbol(peer.symbol)}
-                className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-white/[0.03] hover:bg-slate-100 dark:hover:bg-white/[0.08] text-slate-700 dark:text-slate-300 font-medium cursor-pointer transition-colors"
+                className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] hover:border-slate-400 dark:hover:border-white/25 text-slate-700 dark:text-slate-300 font-medium cursor-pointer transition-colors"
               >
                 + {peer.symbol}
               </button>
             ))}
           </div>
         )}
-      </div>
+      </section>
 
       {/* State Error */}
       {error && (
@@ -505,235 +399,153 @@ export default function ComparisonView({
 
       {/* Loading Skeleton */}
       {isLoading && stocks.length === 0 ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-8 h-[340px] rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse" />
-            <div className="lg:col-span-4 h-[340px] rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse" />
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="h-[220px] rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse" />
+            <div className="h-[220px] rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse" />
+            <div className="h-[220px] rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse" />
           </div>
-          <div className="h-[360px] rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse" />
+          <div className="h-[390px] rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse" />
         </div>
       ) : (
         stocks.length > 0 && (
           <>
             {/* ========================================================
-                2. BARIS VISUAL: PERFORMA HISTORIS (%) + BAR KOMPARASI RASIO
+                2. RINGKASAN INFORMASI EMITEN (7 METRIK INTI RAPI)
                 ======================================================== */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              {/* Kiri (8 kolom): Grafik Performa Relatif Ternormalisasi (%) */}
-              <div className="lg:col-span-8 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] p-4 sm:p-5 flex flex-col justify-between gap-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-                      Performa Historis Relatif (%)
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Dinormalisasi dari 0% pada awal periode {activeRangeLabel} untuk perbandingan objektif.
-                    </p>
-                  </div>
+            <section className={`grid ${summaryGridCols} gap-4`}>
+              {stocks.map((st, idx) => {
+                const pal = SERIES_PALETTE[idx % SERIES_PALETTE.length];
+                const accent = isDarkMode ? pal.dark : pal.light;
+                const chgPct = st.price?.changePercent;
+                const isUp = chgPct !== null && chgPct !== undefined && chgPct > 0;
+                const isDown = chgPct !== null && chgPct !== undefined && chgPct < 0;
+                const divYield = st.fundamentals?.dividendYield;
+                const hasDividend = divYield !== null && divYield !== undefined && Number(divYield) > 0;
 
-                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-white/[0.04] p-1 rounded-lg border border-slate-200/70 dark:border-white/[0.06] self-start">
-                    {COMPARE_RANGES.map((r) => (
-                      <button
-                        key={r.id}
-                        type="button"
-                        onClick={() => setRange(r.id)}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                          range === r.id
-                            ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950"
-                            : "text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
-                        }`}
-                      >
-                        {r.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                const keyRows = [
+                  {
+                    label: "Market Cap",
+                    value: formatCompactCurrency(st.fundamentals?.marketCap, "IDR"),
+                  },
+                  {
+                    label: "Volume Perdagangan",
+                    value: formatVolume(st.price?.volume),
+                  },
+                  {
+                    label: "PER",
+                    value: formatRatioX(st.fundamentals?.peRatio),
+                  },
+                  {
+                    label: "PBV",
+                    value: formatRatioX(st.fundamentals?.pbvRatio),
+                  },
+                  {
+                    label: "Dividend Yield",
+                    value: hasDividend ? formatPct(divYield) : "-",
+                  },
+                ];
 
-                {/* Legenda Seri & Return Periode */}
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-                  {stocks.map((st, idx) => {
-                    const color =
-                      SERIES_PALETTE[idx % SERIES_PALETTE.length][isDarkMode ? "dark" : "light"];
-                    const ret = st.performance?.periodReturn;
-                    return (
-                      <div key={st.symbol} className="flex items-center gap-2">
-                        <span
-                          className="w-3.5 h-0.5 shrink-0"
-                          style={{ backgroundColor: color }}
-                        />
-                        <span className="font-semibold text-slate-900 dark:text-white">
-                          {st.symbol}
+                return (
+                  <article
+                    key={st.symbol}
+                    className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] overflow-hidden flex flex-col"
+                    style={{ borderTopWidth: "2px", borderTopColor: accent }}
+                  >
+                    {/* Header Emiten */}
+                    <div className="px-4 pt-3.5 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
+                      <div className="flex items-start justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onSelectStock?.(st.symbol)}
+                          className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer"
+                        >
+                          <StockAvatar symbol={st.symbol} logoUrl={st.logoUrl} size="md" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1">
+                              <span className="text-sm font-bold text-slate-950 dark:text-white group-hover:underline">
+                                {st.symbol}
+                              </span>
+                              <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white shrink-0" />
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              {st.companyName}
+                            </p>
+                          </div>
+                        </button>
+                      </div>
+
+                      {/* Harga Terkini & Perubahan (%) */}
+                      <div className="mt-3 flex items-baseline justify-between gap-2">
+                        <span className="text-lg font-bold font-mono tabular-nums text-slate-950 dark:text-white">
+                          {formatIdrPrice(st.price?.current)}
                         </span>
                         <span
-                          className={`font-mono tabular-nums font-semibold ${
-                            ret > 0
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : ret < 0
-                                ? "text-rose-600 dark:text-rose-400"
-                                : "text-slate-500 dark:text-slate-400"
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-mono tabular-nums font-semibold ${
+                            isUp
+                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"
+                              : isDown
+                                ? "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400"
+                                : "bg-slate-100 text-slate-600 dark:bg-white/[0.06] dark:text-slate-300"
                           }`}
                         >
-                          {formatPct(ret, { signed: true })}
+                          {formatPct(chgPct, { signed: true })}
                         </span>
                       </div>
-                    );
-                  })}
-                </div>
-
-                {/* Line Chart Recharts */}
-                <div className={`w-full h-[260px] sm:h-[290px] ${isLoading ? "opacity-60" : ""}`}>
-                  {chartSeries.length > 1 ? (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart
-                        data={chartSeries}
-                        margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
-                      >
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          vertical={false}
-                          stroke={isDarkMode ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.07)"}
-                        />
-                        <XAxis
-                          dataKey="date"
-                          tickFormatter={formatAxisDate}
-                          minTickGap={34}
-                          tick={{
-                            fontSize: 11,
-                            fill: isDarkMode ? "#94a3b8" : "#64748b",
-                          }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <YAxis
-                          orientation="right"
-                          width={54}
-                          tickFormatter={(v) => `${v > 0 ? "+" : ""}${Number(v).toFixed(0)}%`}
-                          tick={{
-                            fontSize: 11,
-                            fill: isDarkMode ? "#94a3b8" : "#64748b",
-                          }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <ReferenceLine
-                          y={0}
-                          stroke={isDarkMode ? "rgba(255,255,255,0.22)" : "rgba(15,23,42,0.22)"}
-                          strokeDasharray="4 4"
-                        />
-                        <Tooltip
-                          content={
-                            <CompareChartTooltip stocks={stocks} isDarkMode={isDarkMode} />
-                          }
-                        />
-                        {stocks.map((st, idx) => (
-                          <Line
-                            key={st.symbol}
-                            type="monotone"
-                            dataKey={st.symbol}
-                            stroke={
-                              SERIES_PALETTE[idx % SERIES_PALETTE.length][
-                                isDarkMode ? "dark" : "light"
-                              ]
-                            }
-                            strokeWidth={2}
-                            dot={false}
-                            activeDot={{ r: 3.5, strokeWidth: 0 }}
-                            connectNulls
-                            isAnimationActive={false}
-                          />
-                        ))}
-                      </LineChart>
-                    </ResponsiveContainer>
-                  ) : (
-                    <div className="h-full flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
-                      Data historis tidak mencukupi untuk rentang ini.
                     </div>
-                  )}
-                </div>
-              </div>
 
-              {/* Kanan (4 kolom): Perbandingan Visual Batang Proporsional per Metrik */}
-              <div className="lg:col-span-4 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] p-4 sm:p-5 flex flex-col justify-between gap-4">
-                <div className="space-y-3">
-                  <div>
-                    <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-                      Komparasi Rasio Visual
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {activeBarMetric.note}
-                    </p>
-                  </div>
-
-                  {/* Pilihan Metrik Bar */}
-                  <div className="flex flex-wrap gap-1.5">
-                    {BAR_METRICS.map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setActiveBarMetricId(m.id)}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
-                          activeBarMetricId === m.id
-                            ? "bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-950 dark:border-white"
-                            : "bg-slate-50 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20"
-                        }`}
-                      >
-                        {m.label.replace(/\s*\(.*?\)/g, "")}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Batang Proporsional */}
-                <div className="space-y-4 my-auto py-2">
-                  {barChartRows.map((row) => (
-                    <div key={row.stock.symbol} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-bold text-slate-950 dark:text-white">
-                            {row.stock.symbol}
-                          </span>
-                          {row.isLeader && highlightLeaders && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200">
-                              Unggul
-                            </span>
-                          )}
+                    {/* 5 Metrik Utama Rata Kanan */}
+                    <dl className="px-4 py-2.5 divide-y divide-slate-100 dark:divide-white/[0.05] text-xs">
+                      {keyRows.map((row) => (
+                        <div
+                          key={row.label}
+                          className="py-1.5 flex items-center justify-between gap-3"
+                        >
+                          <dt className="text-slate-500 dark:text-slate-400">{row.label}</dt>
+                          <dd
+                            className={`font-mono tabular-nums font-semibold ${
+                              row.value === "-"
+                                ? "text-slate-400 dark:text-slate-600"
+                                : "text-slate-900 dark:text-slate-100"
+                            }`}
+                          >
+                            {row.value}
+                          </dd>
                         </div>
-                        <span
-                          className={`font-mono tabular-nums font-semibold ${
-                            row.val === null
-                              ? "text-slate-400"
-                              : row.isLeader && highlightLeaders
-                                ? "text-slate-950 dark:text-white"
-                                : "text-slate-700 dark:text-slate-300"
-                          }`}
-                        >
-                          {row.formatted}
-                        </span>
-                      </div>
-
-                      <div className="h-2.5 w-full rounded-sm bg-slate-100 dark:bg-white/[0.06] overflow-hidden">
-                        {row.val !== null && (
-                          <div
-                            className={`h-full rounded-sm transition-all duration-300 ${row.palette.barClass}`}
-                            style={{ width: `${row.pctWidth}%` }}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 dark:border-white/[0.06] text-[11px] text-slate-500 dark:text-slate-400">
-                  Sumber: Laporan audit & statistik aktual IDX ({stocks[0]?.fundamentals?.financialPeriod || "FY Audit"}).
-                </div>
-              </div>
-            </div>
+                      ))}
+                    </dl>
+                  </article>
+                );
+              })}
+            </section>
 
             {/* ========================================================
-                3. TABEL MATRIKS PERBANDINGAN LENGKAP (7 KATEGORI PRD)
+                3. GRAFIK MULTI-MODE: LINE, CANDLESTICK (OHLC), VOLUME
                 ======================================================== */}
-            <div className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] overflow-hidden">
-              <div className="px-4 sm:px-5 py-4 border-b border-slate-200 dark:border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <ComparisonChartsPanel
+              stocks={stocks}
+              chartSeries={chartSeries}
+              range={range}
+              onRangeChange={setRange}
+              isDarkMode={isDarkMode}
+              isLoading={isLoading}
+            />
+
+            {/* ========================================================
+                4. ANALISIS STATISTIK: RADAR 6 PILAR + RASIO & SCATTER
+                ======================================================== */}
+            <ComparisonStatsPanel
+              stocks={stocks}
+              isDarkMode={isDarkMode}
+              highlightLeaders={highlightLeaders}
+              activeRangeLabel={activeRangeLabel}
+            />
+
+            {/* ========================================================
+                5. TABEL MATRIKS INDIKATOR LENGKAP (7 KATEGORI)
+                ======================================================== */}
+            <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] overflow-hidden">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {METRIC_CATEGORIES.map((cat) => (
                     <button
@@ -766,7 +578,7 @@ export default function ComparisonView({
                 <table className="w-full text-left border-collapse min-w-[640px]">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-white/[0.08]">
-                      <th className="sticky left-0 z-10 bg-white dark:bg-[#0c0e14] py-3.5 pl-4 sm:pl-5 pr-4 text-xs font-semibold text-slate-500 dark:text-slate-400 w-[230px]">
+                      <th className="sticky left-0 z-10 bg-white dark:bg-[#0c0e14] py-3.5 pl-4 sm:pl-5 pr-4 text-xs font-semibold text-slate-500 dark:text-slate-400 w-[240px]">
                         Indikator
                       </th>
                       {stocks.map((st, idx) => {
@@ -825,7 +637,7 @@ export default function ComparisonView({
                             let valueTone = "text-slate-700 dark:text-slate-300";
                             if (formatted === "-") {
                               valueTone = "text-slate-400 dark:text-slate-600";
-                            } else if (metric.isSignedDelta && numVal !== null) {
+                            } else if (metric.isSignedDelta && numVal !== null && Number.isFinite(numVal)) {
                               valueTone =
                                 numVal > 0
                                   ? "text-emerald-600 dark:text-emerald-400"
@@ -859,13 +671,13 @@ export default function ComparisonView({
                   </tbody>
                 </table>
               </div>
-            </div>
+            </section>
 
             {/* ========================================================
-                4. RINGKASAN PERBANDINGAN FAKTUAL (GROUNDED SUMMARY)
+                6. RINGKASAN PERBANDINGAN FAKTUAL (GROUNDED SUMMARY)
                 ======================================================== */}
             {insights.length > 0 && (
-              <div className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] p-5 space-y-4">
+              <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] p-4 sm:p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
                   <div className="flex items-center gap-2">
                     <GitCompareArrows className="w-4 h-4 text-slate-700 dark:text-slate-300" />
@@ -874,11 +686,11 @@ export default function ComparisonView({
                     </h2>
                   </div>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Disusun otomatis dari data aktual — bukan rekomendasi beli/jual
+                    Disusun dari data aktual — bukan rekomendasi beli/jual
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   {insights.map((item) => (
                     <div
                       key={item.category}
@@ -893,17 +705,7 @@ export default function ComparisonView({
                     </div>
                   ))}
                 </div>
-
-                {/* Strip Skala Keuangan Singkat */}
-                <div className="pt-2 border-t border-slate-100 dark:border-white/[0.06] flex flex-wrap items-center gap-x-6 gap-y-2 text-[11px] text-slate-500 dark:text-slate-400">
-                  {stocks.map((st) => (
-                    <span key={st.symbol} className="font-mono tabular-nums">
-                      <strong className="text-slate-800 dark:text-slate-200">{st.symbol}</strong>{" "}
-                      Cap {formatCompactCurrency(st.fundamentals?.marketCap, "IDR")}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              </section>
             )}
           </>
         )

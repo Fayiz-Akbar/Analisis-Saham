@@ -1,8 +1,32 @@
 export const SERIES_PALETTE = [
-  { light: "#0f172a", dark: "#f8fafc", barClass: "bg-slate-900 dark:bg-white" },
-  { light: "#2563eb", dark: "#60a5fa", barClass: "bg-blue-600 dark:bg-blue-400" },
-  { light: "#d97706", dark: "#fbbf24", barClass: "bg-amber-600 dark:bg-amber-400" },
-  { light: "#059669", dark: "#34d399", barClass: "bg-emerald-600 dark:bg-emerald-400" },
+  {
+    light: "#15803d",
+    dark: "#34d399",
+    fillLight: "rgba(21, 128, 61, 0.16)",
+    fillDark: "rgba(52, 211, 153, 0.18)",
+    barClass: "bg-emerald-700 dark:bg-emerald-400",
+  },
+  {
+    light: "#2563eb",
+    dark: "#60a5fa",
+    fillLight: "rgba(37, 99, 235, 0.14)",
+    fillDark: "rgba(96, 165, 250, 0.16)",
+    barClass: "bg-blue-600 dark:bg-blue-400",
+  },
+  {
+    light: "#d97706",
+    dark: "#fbbf24",
+    fillLight: "rgba(217, 119, 6, 0.14)",
+    fillDark: "rgba(251, 191, 36, 0.16)",
+    barClass: "bg-amber-600 dark:bg-amber-400",
+  },
+  {
+    light: "#334155",
+    dark: "#cbd5e1",
+    fillLight: "rgba(51, 65, 85, 0.14)",
+    fillDark: "rgba(203, 213, 225, 0.16)",
+    barClass: "bg-slate-700 dark:bg-slate-300",
+  },
 ];
 
 export const COMPARISON_PRESETS = [
@@ -82,6 +106,30 @@ export const formatPct = (val, { signed = false } = {}) => {
   })}%`;
 };
 
+export const formatVolume = (val) => {
+  const n = Number(val);
+  if (val === null || val === undefined || !Number.isFinite(n) || n <= 0) return "-";
+  if (n >= 1e9) {
+    return `${(n / 1e9).toLocaleString("id-ID", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })} M`;
+  }
+  if (n >= 1e6) {
+    return `${(n / 1e6).toLocaleString("id-ID", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })} Jt`;
+  }
+  if (n >= 1e3) {
+    return `${(n / 1e3).toLocaleString("id-ID", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    })} Rb`;
+  }
+  return Math.round(n).toLocaleString("id-ID");
+};
+
 export const formatEps = (val, currency = "IDR") => {
   const n = Number(val);
   if (val === null || val === undefined || !Number.isFinite(n)) return "-";
@@ -123,6 +171,26 @@ export const COMPARISON_METRICS = [
     format: (v) => formatCompactCurrency(v, "IDR"),
   },
   {
+    id: "volume",
+    label: "Volume Perdagangan",
+    group: "price",
+    direction: "higher",
+    positiveOnly: true,
+    note: "Jumlah lembar saham diperdagangkan pada sesi terakhir",
+    extract: (s) => s?.price?.volume ?? null,
+    format: (v) => formatVolume(v),
+  },
+  {
+    id: "avgVolume",
+    label: "Rata-rata Volume",
+    group: "price",
+    direction: "higher",
+    positiveOnly: true,
+    note: "Rata-rata jumlah saham diperdagangkan sepanjang periode aktif",
+    extract: (s) => s?.price?.avgVolume ?? null,
+    format: (v) => formatVolume(v),
+  },
+  {
     id: "periodReturn",
     label: "Return Periode",
     group: "price",
@@ -141,6 +209,29 @@ export const COMPARISON_METRICS = [
     note: "Lebih rendah berarti fluktuasi harga lebih stabil",
     extract: (s) => s?.performance?.annualizedVolatility ?? null,
     format: (v) => formatPct(v),
+    barMetric: true,
+  },
+  {
+    id: "maxDrawdown",
+    label: "Max Drawdown Periode",
+    group: "price",
+    direction: "higher",
+    note: "Penurunan terdalam dari puncak ke lembah sepanjang periode",
+    extract: (s) => s?.performance?.maxDrawdown ?? null,
+    format: (v) => formatPct(v),
+    isSignedDelta: true,
+  },
+  {
+    id: "periodRange",
+    label: "Rentang Harga (Low - High)",
+    group: "price",
+    direction: "neutral",
+    note: "Harga terendah hingga tertinggi pada periode grafik aktif",
+    extract: (s) =>
+      s?.price?.periodLow && s?.price?.periodHigh
+        ? `${formatIdrPrice(s.price.periodLow)} - ${formatIdrPrice(s.price.periodHigh)}`
+        : null,
+    format: (v) => (v ? String(v) : "-"),
   },
 
   // Valuasi
@@ -407,4 +498,144 @@ export function buildGroundedInsights(stocks, rangeLabel = "1Y") {
   }
 
   return items;
+}
+
+export const RADAR_AXES = [
+  {
+    key: "VAL",
+    label: "Valuasi",
+    formula: "Berdasarkan efisiensi PER & PBV terhadap kisaran wajar BEI (lebih rendah bernilai lebih tinggi).",
+  },
+  {
+    key: "PROF",
+    label: "Profitabilitas",
+    formula: "Gabungan skor ROE, ROA, dan Net Profit Margin laporan tahunan terbaru.",
+  },
+  {
+    key: "GRW",
+    label: "Pertumbuhan",
+    formula: "Berdasarkan pertumbuhan pendapatan (Revenue YoY) dan laba bersih (Net Income YoY).",
+  },
+  {
+    key: "SOLV",
+    label: "Solvabilitas",
+    formula: "Berdasarkan Debt to Equity Ratio (dikalibrasi khusus sektor perbankan vs non-bank).",
+  },
+  {
+    key: "DIV",
+    label: "Dividen",
+    formula: "Berdasarkan Dividend Yield tahunan terhadap harga pasar terkini.",
+  },
+  {
+    key: "MOM",
+    label: "Stabilitas",
+    formula: "Keseimbangan antara return periode aktif dan ketahanan terhadap volatilitas tahunan.",
+  },
+];
+
+const clampScore = (val) => Math.max(10, Math.min(98, Math.round(val)));
+
+const mapLinear = (value, inMin, inMax, outMin, outMax) => {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return null;
+  const v = Number(value);
+  const ratio = (v - inMin) / (inMax - inMin);
+  const clampedRatio = Math.max(0, Math.min(1, ratio));
+  return outMin + clampedRatio * (outMax - outMin);
+};
+
+const avgValid = (arr) => {
+  const valid = arr.filter((v) => v !== null && Number.isFinite(v));
+  if (valid.length === 0) return null;
+  return valid.reduce((a, b) => a + b, 0) / valid.length;
+};
+
+/**
+ * Hitung profil 6 pilar (0–100) per emiten untuk Hexagonal Radar Overview.
+ * Murni berbasis data fundamental & statistik harga aktual, bukan rekomendasi beli/jual.
+ */
+export function computeRadarProfiles(stocks) {
+  if (!Array.isArray(stocks) || stocks.length === 0) return [];
+
+  return stocks.map((st) => {
+    const f = st.fundamentals || {};
+    const p = st.performance || {};
+    const isFinancial = /financ|bank/i.test(`${st.sector || ""} ${st.industry || ""}`);
+
+    // 1. VAL — PER & PBV (semakin rendah > 0, skor semakin tinggi)
+    const peVal = Number(f.peRatio);
+    const pbvVal = Number(f.pbvRatio);
+    const peScore = f.peRatio !== null && f.peRatio !== undefined && peVal > 0
+      ? mapLinear(peVal, 5, 35, 94, 18)
+      : null;
+    const pbvScore = f.pbvRatio !== null && f.pbvRatio !== undefined && pbvVal > 0
+      ? mapLinear(pbvVal, 0.7, 6.5, 94, 18)
+      : null;
+    const valScore = avgValid([peScore, pbvScore]);
+
+    // 2. PROF — ROE, Net Profit Margin, ROA
+    const roeScore = mapLinear(f.roe, 0, 26, 15, 95);
+    const npmScore = mapLinear(f.netProfitMargin, 0, 42, 15, 95);
+    const roaScore = mapLinear(f.roa, 0, isFinancial ? 4.5 : 15, 20, 95);
+    const profScore = avgValid([roeScore, npmScore, roaScore]);
+
+    // 3. GRW — Revenue Growth & Net Income Growth
+    const revScore = mapLinear(f.revenueGrowth, -15, 25, 16, 95);
+    const niScore = mapLinear(f.netIncomeGrowth, -20, 30, 16, 95);
+    const grwScore = avgValid([revScore, niScore]);
+
+    // 4. SOLV — DER (dikalibrasi khusus bank vs non-bank)
+    const derVal = Number(f.der);
+    const solvScore =
+      f.der !== null && f.der !== undefined && Number.isFinite(derVal) && derVal >= 0
+        ? isFinancial
+          ? mapLinear(derVal, 2.5, 11, 92, 24)
+          : mapLinear(derVal, 0.15, 2.8, 95, 18)
+        : null;
+
+    // 5. DIV — Dividend Yield
+    const divRaw = f.dividendYield !== null && f.dividendYield !== undefined ? Number(f.dividendYield) : null;
+    const divScore = divRaw !== null && Number.isFinite(divRaw)
+      ? divRaw <= 0
+        ? 12
+        : mapLinear(divRaw, 0, 8.5, 18, 96)
+      : null;
+
+    // 6. MOM — Return Periode & Stabilitas Volatilitas
+    const retScore = mapLinear(p.periodReturn, -35, 35, 18, 94);
+    const volScore =
+      p.annualizedVolatility !== null && p.annualizedVolatility !== undefined
+        ? mapLinear(p.annualizedVolatility, 15, 65, 94, 18)
+        : null;
+    const momScore = avgValid([retScore, volScore]);
+
+    const scores = {
+      VAL: valScore !== null ? clampScore(valScore) : 0,
+      PROF: profScore !== null ? clampScore(profScore) : 0,
+      GRW: grwScore !== null ? clampScore(grwScore) : 0,
+      SOLV: solvScore !== null ? clampScore(solvScore) : 0,
+      DIV: divScore !== null ? clampScore(divScore) : 0,
+      MOM: momScore !== null ? clampScore(momScore) : 0,
+    };
+
+    const validAxisValues = Object.values(scores).filter((v) => v > 0);
+    const composite =
+      validAxisValues.length > 0
+        ? Math.round(validAxisValues.reduce((a, b) => a + b, 0) / validAxisValues.length)
+        : 0;
+
+    return {
+      symbol: st.symbol,
+      companyName: st.companyName,
+      scores,
+      composite,
+      basis: {
+        VAL: `PER ${formatRatioX(f.peRatio)}, PBV ${formatRatioX(f.pbvRatio)}`,
+        PROF: `ROE ${formatPct(f.roe)}, Margin ${formatPct(f.netProfitMargin)}`,
+        GRW: `Rev ${formatPct(f.revenueGrowth, { signed: true })}, Laba ${formatPct(f.netIncomeGrowth, { signed: true })}`,
+        SOLV: `DER ${formatRatioX(f.der)}${isFinancial ? " (skala perbankan)" : ""}`,
+        DIV: `Dividend Yield ${formatPct(f.dividendYield)}`,
+        MOM: `Return ${formatPct(p.periodReturn, { signed: true })}, Vol ${formatPct(p.annualizedVolatility)}`,
+      },
+    };
+  });
 }

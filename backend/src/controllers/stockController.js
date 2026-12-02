@@ -1050,6 +1050,21 @@ export const compareStocks = async (req, res) => {
             : null;
         const annualizedVolatility = computeVolatilityPct(effectiveCandles);
 
+        let maxDrawdown = null;
+        if (effectiveCandles.length >= 2) {
+          let peak = Number(effectiveCandles[0].close);
+          let worstDd = 0;
+          for (const c of effectiveCandles) {
+            const cl = Number(c.close);
+            if (cl > peak) peak = cl;
+            if (peak > 0) {
+              const dd = ((cl - peak) / peak) * 100;
+              if (dd < worstDd) worstDd = dd;
+            }
+          }
+          maxDrawdown = Number(worstDd.toFixed(2));
+        }
+
         let periodHigh = null;
         let periodLow = null;
         if (effectiveCandles.length > 0) {
@@ -1057,17 +1072,43 @@ export const compareStocks = async (req, res) => {
           periodLow = Math.min(...effectiveCandles.map((c) => Number(c.low || c.close)));
         }
 
+        const validVolumes = effectiveCandles
+          .map((c) => Number(c.volume || 0))
+          .filter((v) => v > 0);
+        const avgVolume =
+          validVolumes.length > 0
+            ? Math.round(validVolumes.reduce((acc, v) => acc + v, 0) / validVolumes.length)
+            : null;
+
         const sampled = downsampleCandles(effectiveCandles, 120);
-        const normalizedSeries = sampled.map((c) => {
+        const ohlcvByDate = new Map();
+        for (const c of sampled) {
+          const isoDate = toIsoDateJakarta(Number(c.time));
           const closeNum = Number(c.close);
+          ohlcvByDate.set(isoDate, {
+            date: isoDate,
+            time: Number(c.time),
+            open: Number((c.open ?? closeNum).toFixed(2)),
+            high: Number((c.high ?? closeNum).toFixed(2)),
+            low: Number((c.low ?? closeNum).toFixed(2)),
+            close: Number(closeNum.toFixed(2)),
+            volume: Number(c.volume || 0),
+          });
+        }
+        const ohlcv = Array.from(ohlcvByDate.values()).sort((a, b) =>
+          a.date.localeCompare(b.date)
+        );
+
+        const normalizedSeries = ohlcv.map((c) => {
           const retPct =
             firstClose && firstClose > 0
-              ? Number((((closeNum - firstClose) / firstClose) * 100).toFixed(2))
+              ? Number((((c.close - firstClose) / firstClose) * 100).toFixed(2))
               : 0;
           return {
-            date: toIsoDateJakarta(Number(c.time)),
-            close: closeNum,
+            date: c.date,
+            close: c.close,
             returnPct: retPct,
+            volume: c.volume,
           };
         });
 
@@ -1090,12 +1131,18 @@ export const compareStocks = async (req, res) => {
               ? Number(dbStock.dailyPrice.changePercent)
               : null;
 
+        const lastCandleVol =
+          effectiveCandles.length > 0
+            ? Number(effectiveCandles[effectiveCandles.length - 1].volume || 0)
+            : 0;
         const volume =
           chartData?.regularMarketVolume !== undefined && chartData?.regularMarketVolume !== null
             ? Number(chartData.regularMarketVolume)
-            : dbStock?.dailyPrice?.volume
-              ? Number(dbStock.dailyPrice.volume)
-              : null;
+            : lastCandleVol > 0
+              ? lastCandleVol
+              : dbStock?.dailyPrice?.volume
+                ? Number(dbStock.dailyPrice.volume)
+                : null;
 
         return {
           symbol: sym,
@@ -1109,6 +1156,7 @@ export const compareStocks = async (req, res) => {
             changeAmount,
             changePercent,
             volume,
+            avgVolume,
             periodHigh,
             periodLow,
           },
@@ -1116,8 +1164,10 @@ export const compareStocks = async (req, res) => {
             range,
             periodReturn,
             annualizedVolatility,
+            maxDrawdown,
             dataPoints: effectiveCandles.length,
           },
+          ohlcv,
           fundamentals: {
             marketCap: baseFund.marketCap ?? null,
             peRatio: baseFund.peRatio ?? null,
@@ -1174,13 +1224,16 @@ export const compareStocks = async (req, res) => {
           lastKnown.set(st.symbol, pt);
           row[st.symbol] = pt.returnPct;
           row[`${st.symbol}_price`] = pt.close;
+          row[`${st.symbol}_volume`] = pt.volume;
         } else if (lastKnown.has(st.symbol)) {
           const prev = lastKnown.get(st.symbol);
           row[st.symbol] = prev.returnPct;
           row[`${st.symbol}_price`] = prev.close;
+          row[`${st.symbol}_volume`] = 0;
         } else {
           row[st.symbol] = null;
           row[`${st.symbol}_price`] = null;
+          row[`${st.symbol}_volume`] = 0;
         }
       }
       return row;
