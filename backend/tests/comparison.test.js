@@ -1,0 +1,124 @@
+import { after, before, describe, it } from "node:test";
+import assert from "node:assert/strict";
+import app from "../src/app.js";
+import prisma from "../src/lib/prisma.js";
+import { normalizeFundamentalCurrency } from "../src/services/comparisonService.js";
+
+let server;
+let apiBase;
+
+before(async () => {
+  await new Promise((resolve) => {
+    server = app.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      apiBase = `http://127.0.0.1:${addr.port}`;
+      resolve();
+    });
+  });
+});
+
+after(async () => {
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  await prisma.$disconnect();
+});
+
+describe("comparisonService unit tests", () => {
+  it("mendeteksi laporan USD yang tersimpan tanpa kolom currency (mis. ITMG)", () => {
+    const norm = normalizeFundamentalCurrency(
+      {
+        marketCap: 25_000_000_000_000,
+        peRatio: 7.01,
+        pbvRatio: 0.9,
+        eps: 0.17,
+        revenue: 1_881_107_000,
+        netIncome: 190_940_000,
+        totalEquity: 1_750_000_000,
+        financialCurrency: "IDR",
+      },
+      22000
+    );
+
+    assert.equal(norm.financialCurrency, "USD");
+    assert.ok(norm.revenueIdr > 25_000_000_000_000);
+    assert.ok(norm.epsIdr > 2000);
+  });
+
+  it("mempertahankan emiten berpelaporan IDR tanpa pengali ganda", () => {
+    const norm = normalizeFundamentalCurrency(
+      {
+        marketCap: 681_000_000_000_000,
+        peRatio: 11.49,
+        pbvRatio: 2.41,
+        eps: 467,
+        revenue: 114_319_648_000_000,
+        totalEquity: 281_466_478_000_000,
+        financialCurrency: "IDR",
+      },
+      6150
+    );
+
+    assert.equal(norm.financialCurrency, "IDR");
+    assert.equal(norm.revenueIdr, 114_319_648_000_000);
+    assert.equal(norm.epsIdr, 467);
+  });
+});
+
+describe("GET /api/stocks/compare API contract & security", () => {
+  it("mengembalikan 200 OK terkompresi, Cache-Control, dan tanpa duplikasi ohlcv untuk 4 emiten IDX80", async () => {
+    const res = await fetch(
+      `${apiBase}/api/stocks/compare?symbols=BBCA,BBRI,BMRI,BBNI&range=1y`,
+      { headers: { "Accept-Encoding": "gzip" } }
+    );
+    assert.equal(res.status, 200);
+    assert.ok(res.headers.get("cache-control")?.includes("max-age=60"));
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+
+    const json = await res.json();
+    assert.equal(json.success, true);
+    assert.equal(json.data.stocks.length, 4);
+    assert.equal(json.data.stocks[0].ohlcv, undefined);
+    assert.ok(json.data.chartSeries.length > 50);
+  });
+
+  it("menormalisasi mata uang USD pada ITMG secara akurat", async () => {
+    const res = await fetch(`${apiBase}/api/stocks/compare?symbols=ADRO,ITMG&range=1y`);
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    const itmg = json.data.stocks.find((s) => s.symbol === "ITMG");
+    assert.ok(itmg);
+    assert.equal(itmg.fundamentals.financialCurrency, "USD");
+    assert.ok(itmg.fundamentals.revenueIdr > itmg.fundamentals.revenue * 1000);
+  });
+
+  it("menolak < 2 atau > 4 saham dengan HTTP 400", async () => {
+    const rLow = await fetch(`${apiBase}/api/stocks/compare?symbols=BBCA&range=1y`);
+    assert.equal(rLow.status, 400);
+
+    const rHigh = await fetch(
+      `${apiBase}/api/stocks/compare?symbols=BBCA,BBRI,BMRI,BBNI,TLKM&range=1y`
+    );
+    assert.equal(rHigh.status, 400);
+  });
+
+  it("menolak ticker non-IDX80 (ZZZZ, YYYY) secara cepat dengan HTTP 400 tanpa spawn Python", async () => {
+    const t0 = performance.now();
+    const res = await fetch(`${apiBase}/api/stocks/compare?symbols=ZZZZ,YYYY&range=1y`);
+    const elapsedMs = performance.now() - t0;
+    assert.equal(res.status, 400);
+    assert.ok(elapsedMs < 1500, `Terlalu lambat (${Math.round(elapsedMs)}ms), indikasi subprocess`);
+  });
+
+  it("menolak payload SQLi/Path Traversal dengan HTTP 400", async () => {
+    const res = await fetch(
+      `${apiBase}/api/stocks/compare?symbols=../../etc/passwd,BBCA';DROP%20TABLE%20stocks;--&range=1y`
+    );
+    assert.equal(res.status, 400);
+  });
+
+  it("memproteksi endpoint /api/stocks/sync-idx80 dari akses tanpa token admin (HTTP 401)", async () => {
+    const res = await fetch(`${apiBase}/api/stocks/sync-idx80`);
+    assert.equal(res.status, 401);
+  });
+});

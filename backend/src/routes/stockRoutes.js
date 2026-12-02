@@ -1,4 +1,5 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import {
   searchStocks,
   getAllStocks,
@@ -15,12 +16,24 @@ import {
   syncIdx80Endpoint,
 } from "../controllers/stockController.js";
 import { getLatestNews } from "../controllers/newsController.js";
+import { authenticateToken, verifyAdmin } from "../middleware/authMiddleware.js";
 
 const router = Router();
 
-// Endpoint sinkronisasi otomatis daftar konstituen IDX80 & deteksi delisting
-router.get("/sync-idx80", syncIdx80Endpoint);
-router.post("/sync-idx80", syncIdx80Endpoint);
+const compareRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Terlalu banyak permintaan komparasi. Coba lagi dalam 1 menit.",
+  },
+});
+
+// Endpoint sinkronisasi otomatis daftar konstituen IDX80 & deteksi delisting (khusus Admin)
+router.get("/sync-idx80", authenticateToken, verifyAdmin, syncIdx80Endpoint);
+router.post("/sync-idx80", authenticateToken, verifyAdmin, syncIdx80Endpoint);
 
 // Endpoint Ringkasan Indeks Pasar (Market Overview: IHSG, IDX80)
 router.get("/market-overview", getMarketOverview);
@@ -34,8 +47,8 @@ router.get("/search", searchStocks);
 // Endpoint penyaringan saham IDX80 dengan filter fundamental & null-safe query
 router.get("/screener", screenStocks);
 
-// Endpoint perbandingan fundamental & performa historis 2-4 emiten secara side-by-side
-router.get("/compare", compareStocks);
+// Endpoint perbandingan fundamental & performa historis 2-4 emiten IDX80 secara side-by-side
+router.get("/compare", compareRateLimiter, compareStocks);
 
 // Endpoint katalog seluruh saham (IDX80)
 router.get("/", getAllStocks);

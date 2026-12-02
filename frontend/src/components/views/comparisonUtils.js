@@ -264,6 +264,7 @@ export const COMPARISON_METRICS = [
     direction: "higher",
     note: "Besarnya laba bersih perusahaan yang dialokasikan untuk setiap lembar saham beredar.",
     extract: (s) => s?.fundamentals?.eps ?? null,
+    compareExtract: (s) => s?.fundamentals?.epsIdr ?? s?.fundamentals?.eps ?? null,
     format: (v, s) => formatEps(v, s?.fundamentals?.financialCurrency),
   },
 
@@ -330,6 +331,7 @@ export const COMPARISON_METRICS = [
     direction: "higher",
     note: "Total pendapatan periode audit terbaru",
     extract: (s) => s?.fundamentals?.revenue ?? null,
+    compareExtract: (s) => s?.fundamentals?.revenueIdr ?? s?.fundamentals?.revenue ?? null,
     format: (v, s) => formatCompactCurrency(v, s?.fundamentals?.financialCurrency),
   },
   {
@@ -339,6 +341,7 @@ export const COMPARISON_METRICS = [
     direction: "higher",
     note: "Total laba bersih tahunan terbaru",
     extract: (s) => s?.fundamentals?.netIncome ?? null,
+    compareExtract: (s) => s?.fundamentals?.netIncomeIdr ?? s?.fundamentals?.netIncome ?? null,
     format: (v, s) => formatCompactCurrency(v, s?.fundamentals?.financialCurrency),
   },
   {
@@ -348,6 +351,7 @@ export const COMPARISON_METRICS = [
     direction: "neutral",
     note: "Total aset konsolidasian",
     extract: (s) => s?.fundamentals?.totalAssets ?? null,
+    compareExtract: (s) => s?.fundamentals?.totalAssetsIdr ?? s?.fundamentals?.totalAssets ?? null,
     format: (v, s) => formatCompactCurrency(v, s?.fundamentals?.financialCurrency),
   },
   {
@@ -357,6 +361,7 @@ export const COMPARISON_METRICS = [
     direction: "neutral",
     note: "Nilai buku ekuitas pemegang saham",
     extract: (s) => s?.fundamentals?.totalEquity ?? null,
+    compareExtract: (s) => s?.fundamentals?.totalEquityIdr ?? s?.fundamentals?.totalEquity ?? null,
     format: (v, s) => formatCompactCurrency(v, s?.fundamentals?.financialCurrency),
   },
   {
@@ -366,6 +371,8 @@ export const COMPARISON_METRICS = [
     direction: "higher",
     note: "Likuiditas kas perusahaan",
     extract: (s) => s?.fundamentals?.cashEquivalents ?? null,
+    compareExtract: (s) =>
+      s?.fundamentals?.cashEquivalentsIdr ?? s?.fundamentals?.cashEquivalents ?? null,
     format: (v, s) => formatCompactCurrency(v, s?.fundamentals?.financialCurrency),
   },
 
@@ -447,7 +454,7 @@ export function getMetricLeader(stocks, metric) {
 
   const candidates = stocks
     .map((stock) => {
-      const raw = metric.extract(stock);
+      const raw = metric.compareExtract ? metric.compareExtract(stock) : metric.extract(stock);
       const val = raw === null || raw === undefined ? null : Number(raw);
       return { symbol: stock.symbol, val };
     })
@@ -584,6 +591,100 @@ const avgValid = (arr) => {
 };
 
 /**
+ * Sumber kalibrasi tunggal untuk skor fundamental per emiten.
+ * Dipakai bersama oleh Radar 6 Pilar dan Skor Laporan Keuangan agar selalu konsisten.
+ */
+function computeCorePillarScores(st) {
+  const f = st.fundamentals || {};
+  const p = st.performance || {};
+  const isFinancial = /financ|bank/i.test(`${st.sector || ""} ${st.industry || ""}`);
+  const cur = f.financialCurrency || "IDR";
+
+  const peVal = Number(f.peRatio);
+  const pbvVal = Number(f.pbvRatio);
+  const peScore =
+    f.peRatio !== null && f.peRatio !== undefined && peVal > 0
+      ? mapLinear(peVal, 5, 35, 94, 18)
+      : null;
+  const pbvScore =
+    f.pbvRatio !== null && f.pbvRatio !== undefined && pbvVal > 0
+      ? mapLinear(pbvVal, 0.7, 6.5, 94, 18)
+      : null;
+  const valRaw = avgValid([peScore, pbvScore]);
+
+  const roeScore = mapLinear(f.roe, 0, 26, 15, 95);
+  const roaScore = mapLinear(f.roa, 0, isFinancial ? 4.5 : 15, 20, 95);
+  const npmScore = mapLinear(f.netProfitMargin, 0, 42, 15, 95);
+  const profRaw = avgValid([roeScore, roaScore, npmScore]);
+
+  const revGScore = mapLinear(f.revenueGrowth, -15, 25, 16, 95);
+  const niGScore = mapLinear(f.netIncomeGrowth, -20, 30, 16, 95);
+  const grwRaw = avgValid([revGScore, niGScore]);
+
+  const derVal = Number(f.der);
+  const derScore =
+    f.der !== null && f.der !== undefined && Number.isFinite(derVal) && derVal >= 0
+      ? isFinancial
+        ? mapLinear(derVal, 2.5, 11, 92, 24)
+        : mapLinear(derVal, 0.15, 2.8, 95, 18)
+      : null;
+
+  const eqToAsset =
+    f.totalEquity && f.totalAssets && Number(f.totalAssets) > 0
+      ? (Number(f.totalEquity) / Number(f.totalAssets)) * 100
+      : null;
+  const eqScore =
+    eqToAsset !== null
+      ? isFinancial
+        ? mapLinear(eqToAsset, 7, 22, 35, 94)
+        : mapLinear(eqToAsset, 20, 75, 25, 95)
+      : null;
+  const solvReportRaw = avgValid([derScore, eqScore]);
+
+  const epsIdrRaw = f.epsIdr ?? f.eps;
+  const epsIdrNum = epsIdrRaw !== null && epsIdrRaw !== undefined ? Number(epsIdrRaw) : null;
+  const earningsQuality =
+    epsIdrNum !== null && Number.isFinite(epsIdrNum)
+      ? epsIdrNum > 0
+        ? mapLinear(Math.log10(epsIdrNum + 1), 1, 3.2, 55, 92)
+        : 18
+      : null;
+  const growthScaleRaw = avgValid([revGScore, niGScore, earningsQuality]);
+
+  const divRaw =
+    f.dividendYield !== null && f.dividendYield !== undefined ? Number(f.dividendYield) : null;
+  const divScore =
+    divRaw !== null && Number.isFinite(divRaw)
+      ? divRaw <= 0
+        ? 12
+        : mapLinear(divRaw, 0, 8.5, 18, 96)
+      : null;
+
+  const retScore = mapLinear(p.periodReturn, -35, 35, 18, 94);
+  const volScore =
+    p.annualizedVolatility !== null && p.annualizedVolatility !== undefined
+      ? mapLinear(p.annualizedVolatility, 15, 65, 94, 18)
+      : null;
+  const momRaw = avgValid([retScore, volScore]);
+
+  return {
+    f,
+    p,
+    cur,
+    isFinancial,
+    eqToAsset,
+    valRaw,
+    profRaw,
+    grwRaw,
+    derScore,
+    solvReportRaw,
+    growthScaleRaw,
+    divScore,
+    momRaw,
+  };
+}
+
+/**
  * Hitung profil 6 pilar (0–100) per emiten untuk Hexagonal Radar Overview.
  * Murni berbasis data fundamental & statistik harga aktual, bukan rekomendasi beli/jual.
  */
@@ -591,64 +692,16 @@ export function computeRadarProfiles(stocks) {
   if (!Array.isArray(stocks) || stocks.length === 0) return [];
 
   return stocks.map((st) => {
-    const f = st.fundamentals || {};
-    const p = st.performance || {};
-    const isFinancial = /financ|bank/i.test(`${st.sector || ""} ${st.industry || ""}`);
-
-    // 1. VAL — PER & PBV (semakin rendah > 0, skor semakin tinggi)
-    const peVal = Number(f.peRatio);
-    const pbvVal = Number(f.pbvRatio);
-    const peScore = f.peRatio !== null && f.peRatio !== undefined && peVal > 0
-      ? mapLinear(peVal, 5, 35, 94, 18)
-      : null;
-    const pbvScore = f.pbvRatio !== null && f.pbvRatio !== undefined && pbvVal > 0
-      ? mapLinear(pbvVal, 0.7, 6.5, 94, 18)
-      : null;
-    const valScore = avgValid([peScore, pbvScore]);
-
-    // 2. PROF — ROE, Net Profit Margin, ROA
-    const roeScore = mapLinear(f.roe, 0, 26, 15, 95);
-    const npmScore = mapLinear(f.netProfitMargin, 0, 42, 15, 95);
-    const roaScore = mapLinear(f.roa, 0, isFinancial ? 4.5 : 15, 20, 95);
-    const profScore = avgValid([roeScore, npmScore, roaScore]);
-
-    // 3. GRW — Revenue Growth & Net Income Growth
-    const revScore = mapLinear(f.revenueGrowth, -15, 25, 16, 95);
-    const niScore = mapLinear(f.netIncomeGrowth, -20, 30, 16, 95);
-    const grwScore = avgValid([revScore, niScore]);
-
-    // 4. SOLV — DER (dikalibrasi khusus bank vs non-bank)
-    const derVal = Number(f.der);
-    const solvScore =
-      f.der !== null && f.der !== undefined && Number.isFinite(derVal) && derVal >= 0
-        ? isFinancial
-          ? mapLinear(derVal, 2.5, 11, 92, 24)
-          : mapLinear(derVal, 0.15, 2.8, 95, 18)
-        : null;
-
-    // 5. DIV — Dividend Yield
-    const divRaw = f.dividendYield !== null && f.dividendYield !== undefined ? Number(f.dividendYield) : null;
-    const divScore = divRaw !== null && Number.isFinite(divRaw)
-      ? divRaw <= 0
-        ? 12
-        : mapLinear(divRaw, 0, 8.5, 18, 96)
-      : null;
-
-    // 6. MOM — Return Periode & Stabilitas Volatilitas
-    const retScore = mapLinear(p.periodReturn, -35, 35, 18, 94);
-    const volScore =
-      p.annualizedVolatility !== null && p.annualizedVolatility !== undefined
-        ? mapLinear(p.annualizedVolatility, 15, 65, 94, 18)
-        : null;
-    const momScore = avgValid([retScore, volScore]);
+    const core = computeCorePillarScores(st);
+    const { f, p, isFinancial } = core;
 
     const scores = {
-      VAL: valScore !== null ? clampScore(valScore) : 0,
-      PROF: profScore !== null ? clampScore(profScore) : 0,
-      GRW: grwScore !== null ? clampScore(grwScore) : 0,
-      SOLV: solvScore !== null ? clampScore(solvScore) : 0,
-      DIV: divScore !== null ? clampScore(divScore) : 0,
-      MOM: momScore !== null ? clampScore(momScore) : 0,
+      VAL: core.valRaw !== null ? clampScore(core.valRaw) : 0,
+      PROF: core.profRaw !== null ? clampScore(core.profRaw) : 0,
+      GRW: core.grwRaw !== null ? clampScore(core.grwRaw) : 0,
+      SOLV: core.derScore !== null ? clampScore(core.derScore) : 0,
+      DIV: core.divScore !== null ? clampScore(core.divScore) : 0,
+      MOM: core.momRaw !== null ? clampScore(core.momRaw) : 0,
     };
 
     const validAxisValues = Object.values(scores).filter((v) => v > 0);
@@ -701,11 +754,11 @@ export function computeComparisonScoreboard(stocks) {
     ])
   );
 
-  // 1. Hitung Poin Peringkat Multi-Rank (Borda) lintas indikator laporan keuangan
+  // 1. Hitung Poin Peringkat Multi-Rank (Borda) lintas indikator laporan keuangan (dalam mata uang setara IDR)
   for (const metric of fundamentalMetrics) {
     const candidates = stocks
       .map((st) => {
-        const raw = metric.extract(st);
+        const raw = metric.compareExtract ? metric.compareExtract(st) : metric.extract(st);
         const val = raw === null || raw === undefined ? null : Number(raw);
         return { symbol: st.symbol, val };
       })
@@ -723,7 +776,6 @@ export function computeComparisonScoreboard(stocks) {
       while (j + 1 < n && candidates[j + 1].val === candidates[i].val) {
         j += 1;
       }
-      // Peringkat (1-based) & rata-rata poin Borda jika seri (tie)
       const rank = i + 1;
       let ptsSum = 0;
       for (let k = i; k <= j; k += 1) {
@@ -748,86 +800,34 @@ export function computeComparisonScoreboard(stocks) {
     }
   }
 
-  // 2. Hitung Skor Laporan Perusahaan (0–100) murni dari 4 pilar laporan keuangan aktual
+  // 2. Hitung Skor Laporan Perusahaan (0–100) menggunakan sumber kalibrasi tunggal
   return stocks.map((st) => {
-    const f = st.fundamentals || {};
-    const isFinancial = /financ|bank/i.test(`${st.sector || ""} ${st.industry || ""}`);
-    const cur = f.financialCurrency || "IDR";
-
-    // Pilar 1: Valuasi Pasar (PER & PBV)
-    const peNum = Number(f.peRatio);
-    const pbvNum = Number(f.pbvRatio);
-    const peScore =
-      f.peRatio !== null && f.peRatio !== undefined && peNum > 0
-        ? mapLinear(peNum, 5, 35, 94, 18)
-        : null;
-    const pbvScore =
-      f.pbvRatio !== null && f.pbvRatio !== undefined && pbvNum > 0
-        ? mapLinear(pbvNum, 0.7, 6.5, 94, 18)
-        : null;
-    const valRaw = avgValid([peScore, pbvScore]);
-
-    // Pilar 2: Profitabilitas (ROE, ROA, Net Profit Margin)
-    const roeScore = mapLinear(f.roe, 0, 26, 15, 95);
-    const roaScore = mapLinear(f.roa, 0, isFinancial ? 4.5 : 15, 20, 95);
-    const npmScore = mapLinear(f.netProfitMargin, 0, 42, 15, 95);
-    const profRaw = avgValid([roeScore, roaScore, npmScore]);
-
-    // Pilar 3: Solvabilitas (DER + rasio Ekuitas terhadap Aset)
-    const derNum = Number(f.der);
-    const derScore =
-      f.der !== null && f.der !== undefined && Number.isFinite(derNum) && derNum >= 0
-        ? isFinancial
-          ? mapLinear(derNum, 2.5, 11, 92, 24)
-          : mapLinear(derNum, 0.15, 2.8, 95, 18)
-        : null;
-    const eqToAsset =
-      f.totalEquity && f.totalAssets && Number(f.totalAssets) > 0
-        ? (Number(f.totalEquity) / Number(f.totalAssets)) * 100
-        : null;
-    const eqScore =
-      eqToAsset !== null
-        ? isFinancial
-          ? mapLinear(eqToAsset, 7, 22, 35, 94)
-          : mapLinear(eqToAsset, 20, 75, 25, 95)
-        : null;
-    const solvRaw = avgValid([derScore, eqScore]);
-
-    // Pilar 4: Pertumbuhan & Skala Laporan (Revenue Growth, Net Income Growth, EPS positif, Kas/Laba)
-    const revGScore = mapLinear(f.revenueGrowth, -15, 25, 16, 95);
-    const niGScore = mapLinear(f.netIncomeGrowth, -20, 30, 16, 95);
-    const epsNum = f.eps !== null && f.eps !== undefined ? Number(f.eps) : null;
-    const earningsQuality =
-      epsNum !== null && Number.isFinite(epsNum)
-        ? epsNum > 0
-          ? mapLinear(Math.log10(epsNum + 1), 1, 3.2, 55, 92)
-          : 18
-        : null;
-    const growthScaleRaw = avgValid([revGScore, niGScore, earningsQuality]);
+    const core = computeCorePillarScores(st);
+    const { f, cur, eqToAsset } = core;
 
     const pillarBreakdown = [
       {
         id: "valuation",
         label: "Valuasi",
-        score: valRaw !== null ? clampScore(valRaw) : 0,
+        score: core.valRaw !== null ? clampScore(core.valRaw) : 0,
         detail: `PER ${formatRatioX(f.peRatio)}, PBV ${formatRatioX(f.pbvRatio)}`,
       },
       {
         id: "profitability",
         label: "Profitabilitas",
-        score: profRaw !== null ? clampScore(profRaw) : 0,
+        score: core.profRaw !== null ? clampScore(core.profRaw) : 0,
         detail: `ROE ${formatPct(f.roe)}, ROA ${formatPct(f.roa)}, NPM ${formatPct(f.netProfitMargin)}`,
       },
       {
         id: "solvency",
         label: "Solvabilitas",
-        score: solvRaw !== null ? clampScore(solvRaw) : 0,
+        score: core.solvReportRaw !== null ? clampScore(core.solvReportRaw) : 0,
         detail: `DER ${formatRatioX(f.der)}${eqToAsset !== null ? `, Ekuitas/Aset ${eqToAsset.toFixed(1)}%` : ""}`,
       },
       {
         id: "growthScale",
         label: "Pertumbuhan & Skala",
-        score: growthScaleRaw !== null ? clampScore(growthScaleRaw) : 0,
+        score: core.growthScaleRaw !== null ? clampScore(core.growthScaleRaw) : 0,
         detail: `Rev ${formatCompactCurrency(f.revenue, cur)} (${formatPct(f.revenueGrowth, { signed: true })}), Laba ${formatCompactCurrency(f.netIncome, cur)} (${formatPct(f.netIncomeGrowth, { signed: true })})`,
       },
     ];
