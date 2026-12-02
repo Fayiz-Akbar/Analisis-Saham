@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import {
   ResponsiveContainer,
+  BarChart,
+  Bar,
   ScatterChart,
   Scatter,
   XAxis,
@@ -16,9 +18,11 @@ import {
   SERIES_PALETTE,
   RADAR_AXES,
   BAR_METRICS,
+  GROUPED_BAR_GROUPS,
   computeRadarProfiles,
   getMetricLeader,
   formatPct,
+  formatRatioX,
 } from "./comparisonUtils";
 
 // Konversi sudut (derajat, mulai dari puncak atas -90°) ke koordinat SVG
@@ -31,6 +35,46 @@ const polarPoint = (cx, cy, radius, axisIndex, totalAxes = 6) => {
 };
 
 const pointsToAttr = (pts) => pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+
+function GroupedBarTooltip({ active, payload, label, stocks, unit, isDarkMode }) {
+  if (!active || !payload || payload.length === 0) return null;
+  const row = payload[0]?.payload || {};
+
+  return (
+    <div className="rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#11141c] px-3 py-2.5 shadow-md text-xs min-w-[180px]">
+      <p className="font-semibold text-slate-900 dark:text-white mb-2 pb-1.5 border-b border-slate-100 dark:border-white/[0.08]">
+        {label}
+      </p>
+      <div className="space-y-1.5">
+        {stocks.map((st, idx) => {
+          const val = row[st.symbol];
+          const color =
+            SERIES_PALETTE[idx % SERIES_PALETTE.length][isDarkMode ? "dark" : "light"];
+          const formatted =
+            val === null || val === undefined
+              ? "-"
+              : unit === "x"
+                ? formatRatioX(val)
+                : formatPct(val);
+          return (
+            <div key={st.symbol} className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-2.5 h-2 rounded-[1px] shrink-0"
+                  style={{ backgroundColor: color }}
+                />
+                <span className="font-semibold text-slate-900 dark:text-white">{st.symbol}</span>
+              </div>
+              <span className="font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-100">
+                {formatted}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 function RiskReturnTooltip({ active, payload }) {
   if (!active || !payload || payload.length === 0) return null;
@@ -79,8 +123,26 @@ export default function ComparisonStatsPanel({
   const [focusedRadarSym, setFocusedRadarSym] = useState(null);
   const [showRadarInfo, setShowRadarInfo] = useState(false);
   const [selectedAxisKey, setSelectedAxisKey] = useState(null);
-  const [rightTab, setRightTab] = useState("bars"); // "bars" | "scatter"
+  const [rightTab, setRightTab] = useState("grouped"); // "grouped" | "bars" | "scatter"
+  const [activeGroupId, setActiveGroupId] = useState("valuation");
   const [activeBarMetricId, setActiveBarMetricId] = useState("peRatio");
+
+  const activeGroup = useMemo(
+    () => GROUPED_BAR_GROUPS.find((g) => g.id === activeGroupId) || GROUPED_BAR_GROUPS[0],
+    [activeGroupId]
+  );
+
+  const groupedChartData = useMemo(() => {
+    return activeGroup.metrics.map((m) => {
+      const row = { metric: m.key };
+      for (const st of stocks) {
+        const raw = m.extract(st);
+        const n = raw === null || raw === undefined ? null : Number(raw);
+        row[st.symbol] = Number.isFinite(n) ? Number(n.toFixed(2)) : null;
+      }
+      return row;
+    });
+  }, [activeGroup, stocks]);
 
   const radarProfiles = useMemo(() => computeRadarProfiles(stocks), [stocks]);
 
@@ -449,22 +511,39 @@ export default function ComparisonStatsPanel({
       </div>
 
       {/* ========================================================
-          KANAN (6 KOLOM): KOMPARASI RASIO VISUAL & RISIKO VS RETURN
+          KANAN (6 KOLOM): GROUPED BAR CHART, RASIO BAR & RISIKO VS RETURN
           ======================================================== */}
       <div className="lg:col-span-6 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] p-4 sm:p-5 flex flex-col justify-between gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
             <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-              {rightTab === "bars" ? "Komparasi Rasio Visual" : "Peta Risiko vs Return"}
+              {rightTab === "grouped"
+                ? "Perbandingan Rasio (Grouped Bar)"
+                : rightTab === "bars"
+                  ? "Komparasi Rasio per Metrik"
+                  : "Peta Risiko vs Return"}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {rightTab === "bars"
-                ? activeBarMetric.note
-                : `Posisi return periode ${activeRangeLabel} terhadap volatilitas tahunan.`}
+              {rightTab === "grouped"
+                ? activeGroup.note
+                : rightTab === "bars"
+                  ? activeBarMetric.note
+                  : `Posisi return periode ${activeRangeLabel} terhadap volatilitas tahunan.`}
             </p>
           </div>
 
           <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-100 dark:bg-white/[0.04] p-0.5 self-start shrink-0">
+            <button
+              type="button"
+              onClick={() => setRightTab("grouped")}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                rightTab === "grouped"
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
+              }`}
+            >
+              Grup Rasio
+            </button>
             <button
               type="button"
               onClick={() => setRightTab("bars")}
@@ -474,7 +553,7 @@ export default function ComparisonStatsPanel({
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
               }`}
             >
-              Rasio Bar
+              Per Metrik
             </button>
             <button
               type="button"
@@ -490,7 +569,111 @@ export default function ComparisonStatsPanel({
           </div>
         </div>
 
-        {rightTab === "bars" ? (
+        {rightTab === "grouped" ? (
+          <>
+            {/* Pilihan Grup Rasio (Valuasi / Profitabilitas / Pertumbuhan) + Legenda */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex flex-wrap gap-1.5">
+                {GROUPED_BAR_GROUPS.map((grp) => (
+                  <button
+                    key={grp.id}
+                    type="button"
+                    onClick={() => setActiveGroupId(grp.id)}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
+                      activeGroupId === grp.id
+                        ? "bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-950 dark:border-white"
+                        : "bg-slate-50 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20"
+                    }`}
+                  >
+                    {grp.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                {stocks.map((st, idx) => {
+                  const color =
+                    SERIES_PALETTE[idx % SERIES_PALETTE.length][isDarkMode ? "dark" : "light"];
+                  return (
+                    <span key={st.symbol} className="inline-flex items-center gap-1.5">
+                      <span
+                        className="w-2.5 h-2 rounded-[1px] shrink-0"
+                        style={{ backgroundColor: color }}
+                      />
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">
+                        {st.symbol}
+                      </span>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Recharts Grouped Bar Chart */}
+            <div className="w-full h-[245px] my-auto">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={groupedChartData}
+                  margin={{ top: 12, right: 8, left: 0, bottom: 4 }}
+                  barGap={4}
+                  barCategoryGap="24%"
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke={isDarkMode ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.07)"}
+                  />
+                  <XAxis
+                    dataKey="metric"
+                    tick={{ fontSize: 11, fontWeight: 600, fill: isDarkMode ? "#cbd5e1" : "#334155" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    orientation="right"
+                    width={48}
+                    tickFormatter={(v) =>
+                      activeGroup.unit === "x" ? `${Number(v).toFixed(0)}x` : `${Number(v).toFixed(0)}%`
+                    }
+                    tick={{ fontSize: 11, fill: isDarkMode ? "#94a3b8" : "#64748b" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <ReferenceLine
+                    y={0}
+                    stroke={isDarkMode ? "rgba(255,255,255,0.16)" : "rgba(15,23,42,0.16)"}
+                  />
+                  <Tooltip
+                    cursor={{
+                      fill: isDarkMode ? "rgba(255,255,255,0.04)" : "rgba(15,23,42,0.04)",
+                    }}
+                    content={
+                      <GroupedBarTooltip
+                        stocks={stocks}
+                        unit={activeGroup.unit}
+                        isDarkMode={isDarkMode}
+                      />
+                    }
+                  />
+                  {stocks.map((st, idx) => (
+                    <Bar
+                      key={st.symbol}
+                      dataKey={st.symbol}
+                      fill={
+                        SERIES_PALETTE[idx % SERIES_PALETTE.length][
+                          isDarkMode ? "dark" : "light"
+                        ]
+                      }
+                      radius={[3, 3, 0, 0]}
+                      maxBarSize={28}
+                      isAnimationActive={false}
+                    />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </>
+        ) : rightTab === "bars" ? (
           <>
             {/* Pilihan Metrik Rasio */}
             <div className="flex flex-wrap gap-1.5">

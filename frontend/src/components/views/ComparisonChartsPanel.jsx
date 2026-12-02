@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ResponsiveContainer,
   LineChart,
@@ -11,8 +11,7 @@ import {
   Tooltip,
   ReferenceLine,
 } from "recharts";
-import { createChart, CandlestickSeries, ColorType } from "lightweight-charts";
-import { TrendingUp, CandlestickChart as CandlestickIcon, BarChart3 } from "lucide-react";
+import { TrendingUp, BarChart3 } from "lucide-react";
 import {
   SERIES_PALETTE,
   COMPARE_RANGES,
@@ -22,9 +21,8 @@ import {
 } from "./comparisonUtils";
 
 const CHART_MODES = [
-  { id: "line", label: "Historical Price", hint: "Line Chart", icon: TrendingUp },
-  { id: "candlestick", label: "Candlestick", hint: "OHLC", icon: CandlestickIcon },
-  { id: "volume", label: "Trading Volume", hint: "Bar Chart", icon: BarChart3 },
+  { id: "line", label: "Historical Price", icon: TrendingUp },
+  { id: "volume", label: "Trading Volume", icon: BarChart3 },
 ];
 
 const formatDateLabel = (iso, range) => {
@@ -127,7 +125,10 @@ function VolumeBarTooltip({ active, payload, label, visibleStocks, allStocks, is
           return (
             <div key={st.symbol} className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2 rounded-[1px] shrink-0" style={{ backgroundColor: color }} />
+                <span
+                  className="w-2.5 h-2 rounded-[1px] shrink-0"
+                  style={{ backgroundColor: color }}
+                />
                 <span className="font-semibold text-slate-900 dark:text-white">{st.symbol}</span>
               </div>
               <span className="font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-100">
@@ -141,107 +142,6 @@ function VolumeBarTooltip({ active, payload, label, visibleStocks, allStocks, is
   );
 }
 
-function OhlcCandlestickCanvas({ candles, isDarkMode, onHoverCandle }) {
-  const containerRef = useRef(null);
-  const hoverCbRef = useRef(onHoverCandle);
-
-  useEffect(() => {
-    hoverCbRef.current = onHoverCandle;
-  }, [onHoverCandle]);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el || !Array.isArray(candles) || candles.length === 0) return undefined;
-
-    const chart = createChart(el, {
-      layout: {
-        background: { type: ColorType.Solid, color: "transparent" },
-        textColor: isDarkMode ? "#94a3b8" : "#64748b",
-        fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
-        fontSize: 11,
-      },
-      grid: {
-        vertLines: { visible: false },
-        horzLines: {
-          color: isDarkMode ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.06)",
-        },
-      },
-      rightPriceScale: {
-        borderVisible: false,
-      },
-      timeScale: {
-        borderVisible: false,
-        timeVisible: false,
-      },
-      crosshair: {
-        vertLine: {
-          color: isDarkMode ? "rgba(255,255,255,0.22)" : "rgba(15,23,42,0.22)",
-          labelBackgroundColor: isDarkMode ? "#1e293b" : "#0f172a",
-        },
-        horzLine: {
-          color: isDarkMode ? "rgba(255,255,255,0.22)" : "rgba(15,23,42,0.22)",
-          labelBackgroundColor: isDarkMode ? "#1e293b" : "#0f172a",
-        },
-      },
-      width: el.clientWidth,
-      height: el.clientHeight || 300,
-    });
-
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: isDarkMode ? "#34d399" : "#15803d",
-      downColor: isDarkMode ? "#fb7185" : "#e11d48",
-      borderUpColor: isDarkMode ? "#34d399" : "#15803d",
-      borderDownColor: isDarkMode ? "#fb7185" : "#e11d48",
-      wickUpColor: isDarkMode ? "#34d399" : "#15803d",
-      wickDownColor: isDarkMode ? "#fb7185" : "#e11d48",
-    });
-
-    const byDate = new Map();
-    const formatted = candles.map((c) => {
-      byDate.set(c.date, c);
-      return {
-        time: c.date,
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
-      };
-    });
-
-    candleSeries.setData(formatted);
-    chart.timeScale().fitContent();
-
-    chart.subscribeCrosshairMove((param) => {
-      if (!param || !param.time) {
-        hoverCbRef.current?.(null);
-        return;
-      }
-      const key =
-        typeof param.time === "string"
-          ? param.time
-          : `${param.time.year}-${String(param.time.month).padStart(2, "0")}-${String(
-              param.time.day
-            ).padStart(2, "0")}`;
-      hoverCbRef.current?.(byDate.get(key) || null);
-    });
-
-    const ro = new ResizeObserver((entries) => {
-      const rect = entries[0]?.contentRect;
-      if (rect && rect.width > 0) {
-        chart.applyOptions({ width: Math.floor(rect.width), height: Math.floor(rect.height) });
-      }
-    });
-    ro.observe(el);
-
-    return () => {
-      ro.disconnect();
-      chart.remove();
-    };
-  }, [candles, isDarkMode]);
-
-  return <div ref={containerRef} className="w-full h-[300px] sm:h-[320px]" />;
-}
-
 export default function ComparisonChartsPanel({
   stocks = [],
   chartSeries = [],
@@ -250,17 +150,9 @@ export default function ComparisonChartsPanel({
   isDarkMode = false,
   isLoading = false,
 }) {
-  const [chartMode, setChartMode] = useState("line"); // "line" | "candlestick" | "volume"
+  const [chartMode, setChartMode] = useState("line"); // "line" | "volume"
   const [lineUnit, setLineUnit] = useState("pct"); // "pct" | "price"
-  const [selectedCandleSym, setSelectedCandleSym] = useState(null);
   const [volumeFilter, setVolumeFilter] = useState("all"); // "all" | symbol
-  const [hoveredCandle, setHoveredCandle] = useState(null);
-
-  const activeCandleStock = useMemo(() => {
-    if (stocks.length === 0) return null;
-    const found = stocks.find((s) => s.symbol === selectedCandleSym);
-    return found || stocks[0];
-  }, [stocks, selectedCandleSym]);
 
   const activeVolumeFilter = useMemo(() => {
     if (volumeFilter === "all") return "all";
@@ -271,9 +163,6 @@ export default function ComparisonChartsPanel({
     if (activeVolumeFilter === "all") return stocks;
     return stocks.filter((s) => s.symbol === activeVolumeFilter);
   }, [stocks, activeVolumeFilter]);
-
-  const activeCandles = useMemo(() => activeCandleStock?.ohlcv || [], [activeCandleStock]);
-  const displayCandle = hoveredCandle || activeCandles[activeCandles.length - 1] || null;
 
   const activeRangeLabel =
     COMPARE_RANGES.find((r) => r.id === range)?.label || range.toUpperCase();
@@ -290,10 +179,7 @@ export default function ComparisonChartsPanel({
               <button
                 key={mode.id}
                 type="button"
-                onClick={() => {
-                  setChartMode(mode.id);
-                  setHoveredCandle(null);
-                }}
+                onClick={() => setChartMode(mode.id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   active
                     ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950"
@@ -328,7 +214,7 @@ export default function ComparisonChartsPanel({
 
       {/* Sub-Control Bar per Chart Mode */}
       <div className="px-4 sm:px-5 py-3 border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/60 dark:bg-white/[0.015] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-        {chartMode === "line" && (
+        {chartMode === "line" ? (
           <>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
               {stocks.map((st, idx) => {
@@ -382,75 +268,7 @@ export default function ComparisonChartsPanel({
               </button>
             </div>
           </>
-        )}
-
-        {chartMode === "candlestick" && (
-          <>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {stocks.map((st, idx) => {
-                const isSelected = activeCandleStock?.symbol === st.symbol;
-                const accent =
-                  SERIES_PALETTE[idx % SERIES_PALETTE.length][isDarkMode ? "dark" : "light"];
-                return (
-                  <button
-                    key={st.symbol}
-                    type="button"
-                    onClick={() => {
-                      setSelectedCandleSym(st.symbol);
-                      setHoveredCandle(null);
-                    }}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
-                      isSelected
-                        ? "bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-950 dark:border-white"
-                        : "bg-white dark:bg-[#0c0e14] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:border-slate-300"
-                    }`}
-                  >
-                    <span className="w-2 h-0.5 shrink-0" style={{ backgroundColor: accent }} />
-                    <span>{st.symbol}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {displayCandle && (
-              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono tabular-nums text-[11px]">
-                <span className="text-slate-500 dark:text-slate-400">{displayCandle.date}</span>
-                <span>
-                  <span className="text-slate-400 mr-1">O</span>
-                  <strong className="text-slate-900 dark:text-white">
-                    {formatIdrPrice(displayCandle.open)}
-                  </strong>
-                </span>
-                <span>
-                  <span className="text-slate-400 mr-1">H</span>
-                  <strong className="text-emerald-600 dark:text-emerald-400">
-                    {formatIdrPrice(displayCandle.high)}
-                  </strong>
-                </span>
-                <span>
-                  <span className="text-slate-400 mr-1">L</span>
-                  <strong className="text-rose-600 dark:text-rose-400">
-                    {formatIdrPrice(displayCandle.low)}
-                  </strong>
-                </span>
-                <span>
-                  <span className="text-slate-400 mr-1">C</span>
-                  <strong className="text-slate-900 dark:text-white">
-                    {formatIdrPrice(displayCandle.close)}
-                  </strong>
-                </span>
-                <span>
-                  <span className="text-slate-400 mr-1">Vol</span>
-                  <strong className="text-slate-700 dark:text-slate-300">
-                    {formatVolume(displayCandle.volume)}
-                  </strong>
-                </span>
-              </div>
-            )}
-          </>
-        )}
-
-        {chartMode === "volume" && (
+        ) : (
           <>
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -479,7 +297,10 @@ export default function ComparisonChartsPanel({
                         : "bg-white dark:bg-[#0c0e14] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08]"
                     }`}
                   >
-                    <span className="w-2 h-2 rounded-[1px] shrink-0" style={{ backgroundColor: color }} />
+                    <span
+                      className="w-2 h-2 rounded-[1px] shrink-0"
+                      style={{ backgroundColor: color }}
+                    />
                     <span>{st.symbol}</span>
                   </button>
                 );
@@ -500,7 +321,7 @@ export default function ComparisonChartsPanel({
 
       {/* Main Chart Canvas */}
       <div className={`p-4 sm:p-5 ${isLoading ? "opacity-60 transition-opacity" : ""}`}>
-        {chartMode === "line" && (
+        {chartMode === "line" ? (
           <div className="w-full h-[300px] sm:h-[320px]">
             {chartSeries.length > 1 ? (
               <ResponsiveContainer width="100%" height="100%">
@@ -571,23 +392,7 @@ export default function ComparisonChartsPanel({
               </div>
             )}
           </div>
-        )}
-
-        {chartMode === "candlestick" && (
-          activeCandles.length > 1 ? (
-            <OhlcCandlestickCanvas
-              candles={activeCandles}
-              isDarkMode={isDarkMode}
-              onHoverCandle={setHoveredCandle}
-            />
-          ) : (
-            <div className="h-[300px] sm:h-[320px] flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
-              Data candlestick OHLC untuk {activeCandleStock?.symbol || "emiten"} belum tersedia.
-            </div>
-          )
-        )}
-
-        {chartMode === "volume" && (
+        ) : (
           <div className="w-full h-[300px] sm:h-[320px]">
             {chartSeries.length > 1 ? (
               <ResponsiveContainer width="100%" height="100%">

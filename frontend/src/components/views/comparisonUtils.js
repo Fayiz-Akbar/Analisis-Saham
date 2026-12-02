@@ -241,7 +241,7 @@ export const COMPARISON_METRICS = [
     group: "valuation",
     direction: "lower",
     positiveOnly: true,
-    note: "Lebih rendah (> 0) cenderung lebih murah relatif terhadap laba",
+    note: "Perbandingan harga saham terhadap laba per saham; nilai positif yang lebih rendah umumnya menandakan valuasi relatif lebih murah.",
     extract: (s) => s?.fundamentals?.peRatio ?? null,
     format: (v) => formatRatioX(v),
     barMetric: true,
@@ -252,7 +252,7 @@ export const COMPARISON_METRICS = [
     group: "valuation",
     direction: "lower",
     positiveOnly: true,
-    note: "Rasio harga terhadap nilai buku ekuitas",
+    note: "Perbandingan harga saham terhadap nilai buku ekuitas per saham untuk menilai seberapa mahal pasar menghargai aset bersih perusahaan.",
     extract: (s) => s?.fundamentals?.pbvRatio ?? null,
     format: (v) => formatRatioX(v),
     barMetric: true,
@@ -262,7 +262,7 @@ export const COMPARISON_METRICS = [
     label: "EPS (Laba per Saham)",
     group: "valuation",
     direction: "higher",
-    note: "Laba bersih per lembar saham",
+    note: "Besarnya laba bersih perusahaan yang dialokasikan untuk setiap lembar saham beredar.",
     extract: (s) => s?.fundamentals?.eps ?? null,
     format: (v, s) => formatEps(v, s?.fundamentals?.financialCurrency),
   },
@@ -273,7 +273,7 @@ export const COMPARISON_METRICS = [
     label: "Return on Equity (ROE)",
     group: "profitability",
     direction: "higher",
-    note: "Efisiensi menghasilkan laba dari modal ekuitas",
+    note: "Mengukur seberapa efektif perusahaan menghasilkan laba bersih dari modal sendiri (ekuitas) pemegang saham.",
     extract: (s) => s?.fundamentals?.roe ?? null,
     format: (v) => formatPct(v),
     barMetric: true,
@@ -283,7 +283,7 @@ export const COMPARISON_METRICS = [
     label: "Return on Assets (ROA)",
     group: "profitability",
     direction: "higher",
-    note: "Efisiensi pemanfaatan total aset perusahaan",
+    note: "Mengukur efisiensi perusahaan dalam memanfaatkan seluruh asetnya untuk menghasilkan laba bersih.",
     extract: (s) => s?.fundamentals?.roa ?? null,
     format: (v) => formatPct(v),
     barMetric: true,
@@ -293,7 +293,7 @@ export const COMPARISON_METRICS = [
     label: "Net Profit Margin",
     group: "profitability",
     direction: "higher",
-    note: "Persentase laba bersih dari total pendapatan",
+    note: "Persentase laba bersih yang berhasil dipertahankan perusahaan dari setiap rupiah pendapatan.",
     extract: (s) => s?.fundamentals?.netProfitMargin ?? null,
     format: (v) => formatPct(v),
     barMetric: true,
@@ -405,6 +405,40 @@ export const COMPARISON_METRICS = [
 ];
 
 export const BAR_METRICS = COMPARISON_METRICS.filter((m) => m.barMetric);
+
+export const GROUPED_BAR_GROUPS = [
+  {
+    id: "valuation",
+    label: "Valuasi (x)",
+    unit: "x",
+    note: "Perbandingan PER dan PBV berdampingan — nilai positif lebih rendah menandakan valuasi relatif lebih murah.",
+    metrics: [
+      { key: "PER", extract: (s) => s?.fundamentals?.peRatio ?? null },
+      { key: "PBV", extract: (s) => s?.fundamentals?.pbvRatio ?? null },
+    ],
+  },
+  {
+    id: "profitability",
+    label: "Profitabilitas (%)",
+    unit: "%",
+    note: "Perbandingan ROE, ROA, dan Net Margin berdampingan untuk melihat efisiensi cetak laba antaremiten.",
+    metrics: [
+      { key: "ROE", extract: (s) => s?.fundamentals?.roe ?? null },
+      { key: "ROA", extract: (s) => s?.fundamentals?.roa ?? null },
+      { key: "Net Margin", extract: (s) => s?.fundamentals?.netProfitMargin ?? null },
+    ],
+  },
+  {
+    id: "growth",
+    label: "Pertumbuhan (%)",
+    unit: "%",
+    note: "Perbandingan laju pertumbuhan pendapatan dan laba bersih tahunan (YoY).",
+    metrics: [
+      { key: "Rev. Growth", extract: (s) => s?.fundamentals?.revenueGrowth ?? null },
+      { key: "Laba Growth", extract: (s) => s?.fundamentals?.netIncomeGrowth ?? null },
+    ],
+  },
+];
 
 export function getMetricLeader(stocks, metric) {
   if (!Array.isArray(stocks) || stocks.length < 2 || !metric || metric.direction === "neutral") {

@@ -936,11 +936,20 @@ async function fetchComparisonChart(sym, rangeKey) {
   const prevClose =
     Number(meta.chartPreviousClose || meta.previousClose) ||
     (candles.length >= 2 ? candles[candles.length - 2].close : currentPrice);
-  const dailyPrev = candles.length >= 2 ? candles[candles.length - 2].close : prevClose;
+  const isDailyInterval = cfg.yahooInterval === "1d";
+  const dailyPrev = isDailyInterval
+    ? candles.length >= 2
+      ? candles[candles.length - 2].close
+      : prevClose
+    : null;
   const changeAmount =
-    currentPrice !== null && dailyPrev ? Number((currentPrice - dailyPrev).toFixed(2)) : null;
+    isDailyInterval && currentPrice !== null && dailyPrev
+      ? Number((currentPrice - dailyPrev).toFixed(2))
+      : null;
   const changePercent =
-    changeAmount !== null && dailyPrev > 0 ? Number(((changeAmount / dailyPrev) * 100).toFixed(2)) : null;
+    isDailyInterval && changeAmount !== null && dailyPrev > 0
+      ? Number(((changeAmount / dailyPrev) * 100).toFixed(2))
+      : null;
 
   const payload = {
     longName: meta.longName || meta.shortName || sym,
