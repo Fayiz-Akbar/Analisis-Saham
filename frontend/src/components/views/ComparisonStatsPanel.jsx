@@ -437,8 +437,8 @@ export default function ComparisonStatsPanel({
                     fill={
                       isSelectedAxis
                         ? isDarkMode
-                          ? "#34d399"
-                          : "#15803d"
+                          ? "#818cf8"
+                          : "#4f46e5"
                         : isDarkMode
                           ? "#f8fafc"
                           : "#0f172a"
