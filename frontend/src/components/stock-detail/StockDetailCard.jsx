@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Star } from "lucide-react";
+import { GitCompareArrows, Star } from "lucide-react";
 import { useWatchlist } from "@/lib/watchlist";
 import TradingViewChart from "./TradingViewChart";
 import CompanyProfileSection from "./CompanyProfileSection";
@@ -7,6 +7,7 @@ import FundamentalPillars from "./FundamentalPillars";
 import FinancialStatementsTable from "./FinancialStatementsTable";
 import FundamentalGlossary from "./FundamentalGlossary";
 import CompanyNewsSection from "./CompanyNewsSection";
+import StockPeerComparisonSection from "./StockPeerComparisonSection";
 
 export default function StockDetailCard({
   stockData,
@@ -15,6 +16,8 @@ export default function StockDetailCard({
   onRangeChange,
   subTab,
   onSubTabChange,
+  onCompareStocks,
+  onSelectStock,
   isDarkMode,
   isLoading,
   error,
@@ -235,6 +238,7 @@ export default function StockDetailCard({
     { id: "all", label: "Semua Analisis" },
     { id: "pillars", label: "4 Pilar Fundamental" },
     { id: "statements", label: "Laporan Keuangan" },
+    { id: "compare", label: "Komparasi" },
     { id: "glossary", label: "Panduan Indikator" },
     { id: "news", label: "Berita Emiten" },
   ];
@@ -285,6 +289,15 @@ export default function StockDetailCard({
                   aria-hidden="true"
                 />
                 <span>{isWatched ? "Di Watchlist" : "Watchlist"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSubTab("compare")}
+                title={`Bandingkan ${normalizedSymbol} dengan emiten lain`}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer bg-slate-50 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-100 dark:hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+              >
+                <GitCompareArrows className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                <span>Bandingkan</span>
               </button>
             </div>
 
@@ -666,6 +679,17 @@ export default function StockDetailCard({
               isLoadingHistory={isLoadingHistory}
               historyError={historyError}
               onRetryHistory={() => fetchFinancialHistory(quote.symbol)}
+            />
+          </section>
+        )}
+
+        {(activeSubTab === "all" || activeSubTab === "compare") && (
+          <section id="peer-comparison">
+            <StockPeerComparisonSection
+              symbol={quote.symbol}
+              sector={stock?.sector}
+              onCompareFull={(symbols) => onCompareStocks?.(symbols)}
+              onSelectStock={onSelectStock}
             />
           </section>
         )}

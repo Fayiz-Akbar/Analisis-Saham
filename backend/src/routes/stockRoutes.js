@@ -11,6 +11,7 @@ import {
   getMarketOverview,
   getStockFinancialHistory,
   getStockProfile,
+  compareStocks,
   syncIdx80Endpoint,
 } from "../controllers/stockController.js";
 import { getLatestNews } from "../controllers/newsController.js";
@@ -32,6 +33,9 @@ router.get("/search", searchStocks);
 
 // Endpoint penyaringan saham IDX80 dengan filter fundamental & null-safe query
 router.get("/screener", screenStocks);
+
+// Endpoint perbandingan fundamental & performa historis 2-4 emiten secara side-by-side
+router.get("/compare", compareStocks);
 
 // Endpoint katalog seluruh saham (IDX80)
 router.get("/", getAllStocks);

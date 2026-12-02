@@ -16,6 +16,7 @@ import DashboardView from "./components/dashboard/DashboardView";
 const StockDetailCard = lazy(() => import("./components/stock-detail/StockDetailCard"));
 const StockTableView = lazy(() => import("./components/views/StockTableView"));
 const WatchlistView = lazy(() => import("./components/views/WatchlistView"));
+const ComparisonView = lazy(() => import("./components/views/ComparisonView"));
 const PlaceholderView = lazy(() => import("./components/views/PlaceholderView"));
 const AdminDashboardPage = lazy(() => import("./components/admin/AdminDashboardPage"));
 const AdminLoginPage = lazy(() => import("./components/admin/AdminLoginPage"));
@@ -23,7 +24,7 @@ const UserLearningPage = lazy(() => import("./components/learning/UserLearningPa
 
 const THEME_STORAGE_KEY = "investpedia_theme";
 const VALID_RANGES = new Set(["1d", "1mo", "3mo", "1y", "5y", "max"]);
-const VALID_DETAIL_TABS = new Set(["all", "pillars", "statements", "glossary", "news"]);
+const VALID_DETAIL_TABS = new Set(["all", "pillars", "statements", "compare", "glossary", "news"]);
 
 const TAB_TO_PATH = {
   landing: "/",
@@ -563,6 +564,8 @@ export default function App() {
                       onRangeChange={handleRangeChange}
                       subTab={detailSubTab}
                       onSubTabChange={handleDetailSubTabChange}
+                      onCompareStocks={handleCompareStocks}
+                      onSelectStock={handleSelectFromAnywhere}
                       isDarkMode={darkMode}
                       isLoading={isLoading}
                       error={loadError}
@@ -598,21 +601,23 @@ export default function App() {
                 )}
 
                 {/* ========================================================
-                    6. STOCK COMPARISON (MASIH DALAM PENGEMBANGAN)
+                    6. STOCK COMPARISON (PERBANDINGAN MULTI-EMITEN 2–4 SAHAM)
                     ======================================================== */}
                 {activeTab === "komparasi" && (
-                  <PlaceholderView
-                    title="Stock Comparison"
-                    description={
-                      route.compareSymbols?.length > 0
-                        ? `Halaman perbandingan fundamental multi-emiten (${route.compareSymbols.join(", ")}) masih dalam tahap pengembangan dan akan hadir pada pembaruan mendatang.`
-                        : "Halaman perbandingan fundamental multi-emiten (2–4 saham) secara side-by-side masih dalam tahap pengembangan dan akan hadir pada pembaruan mendatang."
+                  <ComparisonView
+                    initialSymbols={route.compareSymbols}
+                    onSymbolsChange={(nextSymbols) =>
+                      commitRoute(
+                        (prev) => ({
+                          ...prev,
+                          tab: "komparasi",
+                          compareSymbols: nextSymbols,
+                        }),
+                        { replace: true }
+                      )
                     }
-                    onBackToDashboard={() => setActiveTab("dashboard")}
-                    secondaryLabel={route.compareSymbols?.length > 0 ? "← Kembali ke Stock Screener" : undefined}
-                    onSecondaryAction={
-                      route.compareSymbols?.length > 0 ? () => setActiveTab("screener") : undefined
-                    }
+                    onSelectStock={handleSelectFromAnywhere}
+                    isDarkMode={darkMode}
                   />
                 )}
 
