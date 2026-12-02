@@ -673,3 +673,191 @@ export function computeRadarProfiles(stocks) {
     };
   });
 }
+
+/**
+ * Menyusun rekap poin faktual tiap emiten berbasis nilai laporan perusahaan:
+ * 1) Skor Laporan Keuangan (0–100) dari 4 pilar fundamental perusahaan (Valuasi, Profitabilitas, Solvabilitas, Pertumbuhan & Skala)
+ * 2) Poin Peringkat Multi-Rank (Borda: Peringkat #1 = N poin, #2 = N-1 poin, ..., #N = 1 poin) agar posisi Top 2, Top 3, dst. ikut dihitung
+ * 3) Distribusi peringkat (#1, #2, #3, #4) dan rincian nilai laporan per pilar
+ */
+export function computeComparisonScoreboard(stocks) {
+  if (!Array.isArray(stocks) || stocks.length === 0) return [];
+
+  const fundamentalMetrics = COMPARISON_METRICS.filter(
+    (m) => m.group !== "price" && m.direction !== "neutral"
+  );
+
+  const statsBySymbol = new Map(
+    stocks.map((s) => [
+      s.symbol,
+      {
+        rankPoints: 0,
+        maxRankPoints: 0,
+        evaluatedCount: 0,
+        rankCounts: { 1: 0, 2: 0, 3: 0, 4: 0 },
+        top1Metrics: [],
+        top2Metrics: [],
+      },
+    ])
+  );
+
+  // 1. Hitung Poin Peringkat Multi-Rank (Borda) lintas indikator laporan keuangan
+  for (const metric of fundamentalMetrics) {
+    const candidates = stocks
+      .map((st) => {
+        const raw = metric.extract(st);
+        const val = raw === null || raw === undefined ? null : Number(raw);
+        return { symbol: st.symbol, val };
+      })
+      .filter(({ val }) => val !== null && Number.isFinite(val) && (!metric.positiveOnly || val > 0));
+
+    if (candidates.length < 2) continue;
+
+    candidates.sort((a, b) => (metric.direction === "lower" ? a.val - b.val : b.val - a.val));
+    const n = candidates.length;
+    const cleanLabel = metric.label.replace(/\s*\(.*?\)/g, "");
+
+    let i = 0;
+    while (i < n) {
+      let j = i;
+      while (j + 1 < n && candidates[j + 1].val === candidates[i].val) {
+        j += 1;
+      }
+      // Peringkat (1-based) & rata-rata poin Borda jika seri (tie)
+      const rank = i + 1;
+      let ptsSum = 0;
+      for (let k = i; k <= j; k += 1) {
+        ptsSum += n - k;
+      }
+      const avgPts = ptsSum / (j - i + 1);
+
+      for (let k = i; k <= j; k += 1) {
+        const entry = statsBySymbol.get(candidates[k].symbol);
+        if (!entry) continue;
+        entry.rankPoints += avgPts;
+        entry.maxRankPoints += n;
+        entry.evaluatedCount += 1;
+        if (rank >= 1 && rank <= 4) {
+          entry.rankCounts[rank] += 1;
+        }
+        if (rank === 1) entry.top1Metrics.push(cleanLabel);
+        if (rank === 2) entry.top2Metrics.push(cleanLabel);
+      }
+
+      i = j + 1;
+    }
+  }
+
+  // 2. Hitung Skor Laporan Perusahaan (0–100) murni dari 4 pilar laporan keuangan aktual
+  return stocks.map((st) => {
+    const f = st.fundamentals || {};
+    const isFinancial = /financ|bank/i.test(`${st.sector || ""} ${st.industry || ""}`);
+    const cur = f.financialCurrency || "IDR";
+
+    // Pilar 1: Valuasi Pasar (PER & PBV)
+    const peNum = Number(f.peRatio);
+    const pbvNum = Number(f.pbvRatio);
+    const peScore =
+      f.peRatio !== null && f.peRatio !== undefined && peNum > 0
+        ? mapLinear(peNum, 5, 35, 94, 18)
+        : null;
+    const pbvScore =
+      f.pbvRatio !== null && f.pbvRatio !== undefined && pbvNum > 0
+        ? mapLinear(pbvNum, 0.7, 6.5, 94, 18)
+        : null;
+    const valRaw = avgValid([peScore, pbvScore]);
+
+    // Pilar 2: Profitabilitas (ROE, ROA, Net Profit Margin)
+    const roeScore = mapLinear(f.roe, 0, 26, 15, 95);
+    const roaScore = mapLinear(f.roa, 0, isFinancial ? 4.5 : 15, 20, 95);
+    const npmScore = mapLinear(f.netProfitMargin, 0, 42, 15, 95);
+    const profRaw = avgValid([roeScore, roaScore, npmScore]);
+
+    // Pilar 3: Solvabilitas (DER + rasio Ekuitas terhadap Aset)
+    const derNum = Number(f.der);
+    const derScore =
+      f.der !== null && f.der !== undefined && Number.isFinite(derNum) && derNum >= 0
+        ? isFinancial
+          ? mapLinear(derNum, 2.5, 11, 92, 24)
+          : mapLinear(derNum, 0.15, 2.8, 95, 18)
+        : null;
+    const eqToAsset =
+      f.totalEquity && f.totalAssets && Number(f.totalAssets) > 0
+        ? (Number(f.totalEquity) / Number(f.totalAssets)) * 100
+        : null;
+    const eqScore =
+      eqToAsset !== null
+        ? isFinancial
+          ? mapLinear(eqToAsset, 7, 22, 35, 94)
+          : mapLinear(eqToAsset, 20, 75, 25, 95)
+        : null;
+    const solvRaw = avgValid([derScore, eqScore]);
+
+    // Pilar 4: Pertumbuhan & Skala Laporan (Revenue Growth, Net Income Growth, EPS positif, Kas/Laba)
+    const revGScore = mapLinear(f.revenueGrowth, -15, 25, 16, 95);
+    const niGScore = mapLinear(f.netIncomeGrowth, -20, 30, 16, 95);
+    const epsNum = f.eps !== null && f.eps !== undefined ? Number(f.eps) : null;
+    const earningsQuality =
+      epsNum !== null && Number.isFinite(epsNum)
+        ? epsNum > 0
+          ? mapLinear(Math.log10(epsNum + 1), 1, 3.2, 55, 92)
+          : 18
+        : null;
+    const growthScaleRaw = avgValid([revGScore, niGScore, earningsQuality]);
+
+    const pillarBreakdown = [
+      {
+        id: "valuation",
+        label: "Valuasi",
+        score: valRaw !== null ? clampScore(valRaw) : 0,
+        detail: `PER ${formatRatioX(f.peRatio)}, PBV ${formatRatioX(f.pbvRatio)}`,
+      },
+      {
+        id: "profitability",
+        label: "Profitabilitas",
+        score: profRaw !== null ? clampScore(profRaw) : 0,
+        detail: `ROE ${formatPct(f.roe)}, ROA ${formatPct(f.roa)}, NPM ${formatPct(f.netProfitMargin)}`,
+      },
+      {
+        id: "solvency",
+        label: "Solvabilitas",
+        score: solvRaw !== null ? clampScore(solvRaw) : 0,
+        detail: `DER ${formatRatioX(f.der)}${eqToAsset !== null ? `, Ekuitas/Aset ${eqToAsset.toFixed(1)}%` : ""}`,
+      },
+      {
+        id: "growthScale",
+        label: "Pertumbuhan & Skala",
+        score: growthScaleRaw !== null ? clampScore(growthScaleRaw) : 0,
+        detail: `Rev ${formatCompactCurrency(f.revenue, cur)} (${formatPct(f.revenueGrowth, { signed: true })}), Laba ${formatCompactCurrency(f.netIncome, cur)} (${formatPct(f.netIncomeGrowth, { signed: true })})`,
+      },
+    ];
+
+    const validPillars = pillarBreakdown.filter((p) => p.score > 0);
+    const reportScore =
+      validPillars.length > 0
+        ? Math.round(validPillars.reduce((acc, p) => acc + p.score, 0) / validPillars.length)
+        : 0;
+
+    const sortedPillars = [...validPillars].sort((a, b) => b.score - a.score);
+    const rankStats = statsBySymbol.get(st.symbol);
+    const rankPointsRounded = Number((rankStats?.rankPoints || 0).toFixed(1));
+    const maxRankPoints = rankStats?.maxRankPoints || 0;
+    const rankScorePct =
+      maxRankPoints > 0 ? Math.round(((rankStats?.rankPoints || 0) / maxRankPoints) * 100) : 0;
+
+    return {
+      symbol: st.symbol,
+      financialPeriod: f.financialPeriod || "FY Audit",
+      reportScore,
+      rankPoints: rankPointsRounded,
+      maxRankPoints,
+      rankScorePct,
+      evaluatedCount: rankStats?.evaluatedCount || 0,
+      rankCounts: rankStats?.rankCounts || { 1: 0, 2: 0, 3: 0, 4: 0 },
+      top1Metrics: rankStats?.top1Metrics || [],
+      top2Metrics: rankStats?.top2Metrics || [],
+      pillarBreakdown,
+      topPillars: sortedPillars.slice(0, 2),
+    };
+  });
+}
