@@ -1,16 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Eye,
   FileQuestion,
   FolderKanban,
   Layers,
   Plus,
   Search,
-  Trash2,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
