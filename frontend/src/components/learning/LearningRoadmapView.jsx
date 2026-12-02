@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Circle,
+  Lock,
   RefreshCw,
   Search,
   X,
@@ -18,7 +19,15 @@ import {
 } from "../../utils/learningHelpers";
 import ProgressBarWidget from "./ProgressBarWidget";
 
-function StatusMarker({ status }) {
+function StatusMarker({ status, locked }) {
+  if (locked) {
+    return (
+      <Lock
+        className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0"
+        aria-hidden="true"
+      />
+    );
+  }
   if (status === "COMPLETED") {
     return (
       <CheckCircle2
@@ -57,6 +66,7 @@ export default function LearningRoadmapView({
   onToggleModuleCompleted,
   isUpdatingProgress,
   recommendedLesson,
+  onRequestLogin,
 }) {
   const [selectedLevel, setSelectedLevel] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -121,7 +131,7 @@ export default function LearningRoadmapView({
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10 pb-24 space-y-7">
-      {/* Header Ringkas: Judul di Kiri + Progress Widget di Kanan */}
+      {/* Header Ringkas: Judul di Kiri + Progress / Login Prompt di Kanan */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -132,16 +142,20 @@ export default function LearningRoadmapView({
           </p>
         </div>
 
-        <ProgressBarWidget stats={stats} isAuthenticated={isAuthenticated} />
+        <ProgressBarWidget
+          stats={stats}
+          isAuthenticated={isAuthenticated}
+          onRequestLogin={onRequestLogin}
+        />
       </div>
 
-      {/* Bar Lanjutkan: hanya muncul jika masih ada materi yang belum selesai */}
-      {recommendedLesson && !isLoading && !error && (
+      {/* Bar Lanjutkan: hanya muncul untuk user login yang masih punya materi belum selesai */}
+      {isAuthenticated && recommendedLesson && !isLoading && !error && (
         <div className="px-4 py-2.5 rounded-lg border border-slate-200 dark:border-[#242424] bg-white dark:bg-[#0e0e0e] flex items-center justify-between gap-3">
           <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 truncate">
             <span className="text-slate-400 dark:text-slate-500 mr-1.5">
               {recommendedLesson.progressStatus === "IN_PROGRESS"
-                ? "Lanjutkan:"
+                ? "Lanjutkan sesi:"
                 : "Berikutnya:"}
             </span>
             <span className="font-semibold text-slate-900 dark:text-white">
@@ -305,7 +319,7 @@ export default function LearningRoadmapView({
         </div>
       )}
 
-      {/* Daftar 3 Tingkat Kurikulum Minimalis */}
+      {/* Daftar 3 Tingkat Kurikulum */}
       {!isLoading && !error && totalVisibleModules > 0 && (
         <div className="space-y-8">
           {groupedTracks.map((track) => (
@@ -327,28 +341,25 @@ export default function LearningRoadmapView({
                   </h2>
                 </div>
                 <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                  {track.levelStats.completedModules}/
-                  {track.levelStats.totalModules} selesai
+                  {isAuthenticated
+                    ? `${track.levelStats.completedModules}/${track.levelStats.totalModules} selesai`
+                    : `${track.modules.length} modul`}
                 </span>
               </div>
 
               <div className="rounded-xl border border-slate-200 dark:border-[#222222] bg-white dark:bg-[#0e0e0e] divide-y divide-slate-100 dark:divide-[#1a1a1a] overflow-hidden">
                 {track.modules.map((mod) => {
                   const lessons = mod.lessons || [];
-                  const modStatus = getEffectiveModuleStatus(
-                    mod,
-                    isAuthenticated,
-                    guestProgressMap
-                  );
-                  const targetLesson =
-                    lessons.find(
-                      (l) =>
-                        getEffectiveLessonStatus(
-                          l,
-                          isAuthenticated,
-                          guestProgressMap
-                        ) !== "COMPLETED"
-                    ) || lessons[0];
+                  const modStatus = isAuthenticated
+                    ? getEffectiveModuleStatus(mod, true, guestProgressMap)
+                    : "NOT_STARTED";
+                  const targetLesson = isAuthenticated
+                    ? lessons.find(
+                        (l) =>
+                          getEffectiveLessonStatus(l, true, guestProgressMap) !==
+                          "COMPLETED"
+                      ) || lessons[0]
+                    : lessons[0];
                   const totalMins = lessons.reduce(
                     (acc, l) =>
                       acc + Number(l.estimatedDuration || l.estimatedMinutes || 5),
@@ -368,24 +379,30 @@ export default function LearningRoadmapView({
                   return (
                     <div key={mod.id}>
                       <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3.5 hover:bg-slate-50/90 dark:hover:bg-[#141414] transition-colors">
-                        <button
-                          type="button"
-                          disabled={isUpdatingProgress}
-                          onClick={() => onToggleModuleCompleted(mod)}
-                          aria-label={
-                            modStatus === "COMPLETED"
-                              ? `Batalkan tanda selesai ${mod.title}`
-                              : `Tandai selesai ${mod.title}`
-                          }
-                          title={
-                            modStatus === "COMPLETED"
-                              ? "Selesai dibaca (klik untuk ubah)"
-                              : "Tandai selesai dibaca"
-                          }
-                          className="w-10 h-10 -ml-1.5 rounded-lg flex items-center justify-center shrink-0 hover:bg-slate-100 dark:hover:bg-[#1e1e1e] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
-                        >
-                          <StatusMarker status={modStatus} />
-                        </button>
+                        {isAuthenticated ? (
+                          <button
+                            type="button"
+                            disabled={isUpdatingProgress}
+                            onClick={() => onToggleModuleCompleted(mod)}
+                            aria-label={
+                              modStatus === "COMPLETED"
+                                ? `Batalkan tanda selesai ${mod.title}`
+                                : `Tandai selesai ${mod.title}`
+                            }
+                            title={
+                              modStatus === "COMPLETED"
+                                ? "Selesai dibaca (klik untuk ubah)"
+                                : "Tandai selesai dibaca"
+                            }
+                            className="w-10 h-10 -ml-1.5 rounded-lg flex items-center justify-center shrink-0 hover:bg-slate-100 dark:hover:bg-[#1e1e1e] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+                          >
+                            <StatusMarker status={modStatus} locked={false} />
+                          </button>
+                        ) : (
+                          <span className="w-7 h-10 flex items-center justify-center shrink-0">
+                            <StatusMarker status="NOT_STARTED" locked={true} />
+                          </span>
+                        )}
 
                         {targetLesson ? (
                           <a
@@ -411,6 +428,11 @@ export default function LearningRoadmapView({
                               <span className="hidden sm:inline text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">
                                 {metaParts.join(" · ")}
                               </span>
+                              {!isAuthenticated && (
+                                <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 hidden sm:inline">
+                                  Login untuk buka
+                                </span>
+                              )}
                               <ChevronRight
                                 className="w-4 h-4 text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-colors"
                                 aria-hidden="true"
@@ -426,15 +448,16 @@ export default function LearningRoadmapView({
                         )}
                       </div>
 
-                      {/* Sub-list hanya ditampilkan bila modul punya > 1 materi */}
                       {lessons.length > 1 && (
                         <div className="pl-12 pr-4 pb-2.5 space-y-1">
                           {lessons.map((lesson) => {
-                            const lesStatus = getEffectiveLessonStatus(
-                              lesson,
-                              isAuthenticated,
-                              guestProgressMap
-                            );
+                            const lesStatus = isAuthenticated
+                              ? getEffectiveLessonStatus(
+                                  lesson,
+                                  true,
+                                  guestProgressMap
+                                )
+                              : "NOT_STARTED";
                             const displayTitle = getDisplayLessonTitle(
                               lesson,
                               mod
@@ -450,7 +473,10 @@ export default function LearningRoadmapView({
                                 className="min-h-[36px] px-2.5 py-1 rounded-md flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#171717] hover:text-slate-900 dark:hover:text-white cursor-pointer"
                               >
                                 <span className="flex items-center gap-2 min-w-0">
-                                  <StatusMarker status={lesStatus} />
+                                  <StatusMarker
+                                    status={lesStatus}
+                                    locked={!isAuthenticated}
+                                  />
                                   <span className="truncate">{displayTitle}</span>
                                 </span>
                                 <span className="font-mono tabular-nums text-[11px] text-slate-400 shrink-0">

@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { learningApi } from "../services/apiClient";
 import {
-  GUEST_NOTES_STORAGE_KEY,
-  GUEST_PROGRESS_STORAGE_KEY,
   computeCurriculumStats,
   findLessonContextBySlug,
   getEffectiveLessonStatus,
@@ -10,22 +8,7 @@ import {
   getRecommendedNextLesson,
 } from "../utils/learningHelpers";
 
-const readGuestStorage = (key, fallback) => {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-const writeGuestStorage = (key, value) => {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Abaikan jika storage penuh atau diblokir browser
-  }
-};
+const EMPTY_PROGRESS_MAP = {};
 
 export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
   const [courses, setCourses] = useState([]);
@@ -38,9 +21,6 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
   const [lessonErrorState, setLessonErrorState] = useState(null);
   const [lessonNonce, setLessonNonce] = useState(0);
 
-  const [guestProgressMap, setGuestProgressMap] = useState(() =>
-    readGuestStorage(GUEST_PROGRESS_STORAGE_KEY, {})
-  );
   const [isUpdatingProgress, setIsUpdatingProgress] = useState(false);
   const [progressFeedback, setProgressFeedback] = useState(null);
 
@@ -56,7 +36,7 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
     setLessonNonce((prev) => prev + 1);
   }, []);
 
-  // 1. Muat katalog kurikulum 3 level (AbortController cleanup)
+  // 1. Muat katalog kurikulum 3 tingkat (publik untuk metadata, dengan progres bila login)
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
@@ -71,7 +51,9 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
         }
       } catch (err) {
         if (err.name === "AbortError" || cancelled) return;
-        setCatalogError(err.message || "Gagal memuat katalog kurikulum pembelajaran.");
+        setCatalogError(
+          err.message || "Gagal memuat katalog kurikulum pembelajaran."
+        );
       } finally {
         if (!cancelled) {
           setIsLoadingCatalog(false);
@@ -86,9 +68,9 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
     };
   }, [catalogNonce, isAuthenticated]);
 
-  // 2. Muat detail materi saat activeLessonSlug berubah
+  // 2. Muat isi materi lengkap HANYA jika user sudah login
   useEffect(() => {
-    if (!activeLessonSlug) return undefined;
+    if (!activeLessonSlug || !isAuthenticated) return undefined;
 
     const controller = new AbortController();
     let cancelled = false;
@@ -102,7 +84,25 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
           signal: controller.signal,
         });
         if (!cancelled) {
-          setLessonDetailState(res?.data?.lesson || null);
+          const loaded = res?.data?.lesson || null;
+          setLessonDetailState(loaded);
+
+          // Sinkronkan status sesi belajar (IN_PROGRESS / COMPLETED) ke state katalog
+          if (loaded?.id && loaded?.progressStatus) {
+            setCourses((prev) =>
+              prev.map((course) => ({
+                ...course,
+                modules: (course.modules || []).map((mod) => ({
+                  ...mod,
+                  lessons: (mod.lessons || []).map((les) =>
+                    les.id === loaded.id
+                      ? { ...les, progressStatus: loaded.progressStatus }
+                      : les
+                  ),
+                })),
+              }))
+            );
+          }
         }
       } catch (err) {
         if (err.name === "AbortError" || cancelled) return;
@@ -124,21 +124,17 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
     };
   }, [activeLessonSlug, lessonNonce, isAuthenticated]);
 
-  const lessonDetail = activeLessonSlug ? lessonDetailState : null;
-  const isLoadingLesson = activeLessonSlug ? isLoadingLessonState : false;
-  const lessonError = activeLessonSlug ? lessonErrorState : null;
+  const canReadLesson = Boolean(activeLessonSlug && isAuthenticated);
+  const lessonDetail = canReadLesson ? lessonDetailState : null;
+  const isLoadingLesson = canReadLesson ? isLoadingLessonState : false;
+  const lessonError = canReadLesson ? lessonErrorState : null;
   const activeLessonId = lessonDetail?.id || null;
 
-  // 3. Muat catatan belajar untuk materi aktif secara sinkron dengan API/storage
+  // 3. Muat catatan belajar pengguna yang sudah login
   const refreshNotes = useCallback(
     async (lessonId) => {
-      if (!lessonId) {
+      if (!lessonId || !isAuthenticated) {
         setNotesState([]);
-        return;
-      }
-      if (!isAuthenticated) {
-        const allGuest = readGuestStorage(GUEST_NOTES_STORAGE_KEY, []);
-        setNotesState(allGuest.filter((n) => n.lessonId === lessonId));
         return;
       }
       try {
@@ -154,19 +150,12 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
   );
 
   useEffect(() => {
-    if (!activeLessonId) return undefined;
+    if (!activeLessonId || !isAuthenticated) return undefined;
 
     const controller = new AbortController();
     let cancelled = false;
 
     const fetchNotesForLesson = async () => {
-      if (!isAuthenticated) {
-        const allGuest = readGuestStorage(GUEST_NOTES_STORAGE_KEY, []);
-        if (!cancelled) {
-          setNotesState(allGuest.filter((n) => n.lessonId === activeLessonId));
-        }
-        return;
-      }
       try {
         setNoteError(null);
         const res = await learningApi.getNotes(activeLessonId, {
@@ -189,17 +178,20 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
     };
   }, [activeLessonId, isAuthenticated]);
 
-  const notes = activeLessonId ? notesState : [];
+  const notes = canReadLesson && activeLessonId ? notesState : [];
 
   // 4. Statistik progres 3 tingkat + konteks materi aktif
   const stats = useMemo(
-    () => computeCurriculumStats(courses, isAuthenticated, guestProgressMap),
-    [courses, isAuthenticated, guestProgressMap]
+    () => computeCurriculumStats(courses, isAuthenticated, EMPTY_PROGRESS_MAP),
+    [courses, isAuthenticated]
   );
 
   const recommendedLesson = useMemo(
-    () => getRecommendedNextLesson(courses, isAuthenticated, guestProgressMap),
-    [courses, isAuthenticated, guestProgressMap]
+    () =>
+      isAuthenticated
+        ? getRecommendedNextLesson(courses, true, EMPTY_PROGRESS_MAP)
+        : null,
+    [courses, isAuthenticated]
   );
 
   const lessonContext = useMemo(
@@ -208,21 +200,21 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
         courses,
         activeLessonSlug,
         isAuthenticated,
-        guestProgressMap
+        EMPTY_PROGRESS_MAP
       ),
-    [courses, activeLessonSlug, isAuthenticated, guestProgressMap]
+    [courses, activeLessonSlug, isAuthenticated]
   );
 
-  // 5. Toggle status selesai baca materi (persisten DB / fallback guest localStorage)
+  // 5. Toggle status selesai baca materi ke database (khusus user login)
   const toggleLessonCompleted = useCallback(
     async (targetLesson = lessonDetail) => {
       const targetId = targetLesson?.id;
-      if (!targetId || isUpdatingProgress) return;
+      if (!isAuthenticated || !targetId || isUpdatingProgress) return false;
 
       const currentStatus = getEffectiveLessonStatus(
         targetLesson,
-        isAuthenticated,
-        guestProgressMap
+        true,
+        EMPTY_PROGRESS_MAP
       );
       const nextStatus = currentStatus === "COMPLETED" ? "IN_PROGRESS" : "COMPLETED";
       const nextPercent = nextStatus === "COMPLETED" ? 100 : 50;
@@ -231,32 +223,24 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
         setIsUpdatingProgress(true);
         setProgressFeedback(null);
 
-        if (isAuthenticated) {
-          await learningApi.updateLessonProgress(targetId, {
-            status: nextStatus,
-            progressPercent: nextPercent,
-          });
-          setCourses((prev) =>
-            prev.map((course) => ({
-              ...course,
-              modules: (course.modules || []).map((mod) => ({
-                ...mod,
-                lessons: (mod.lessons || []).map((les) =>
-                  les.id === targetId
-                    ? { ...les, progressStatus: nextStatus }
-                    : les
-                ),
-              })),
-            }))
-          );
-        } else {
-          const updatedMap = {
-            ...guestProgressMap,
-            [targetId]: nextStatus,
-          };
-          setGuestProgressMap(updatedMap);
-          writeGuestStorage(GUEST_PROGRESS_STORAGE_KEY, updatedMap);
-        }
+        await learningApi.updateLessonProgress(targetId, {
+          status: nextStatus,
+          progressPercent: nextPercent,
+        });
+
+        setCourses((prev) =>
+          prev.map((course) => ({
+            ...course,
+            modules: (course.modules || []).map((mod) => ({
+              ...mod,
+              lessons: (mod.lessons || []).map((les) =>
+                les.id === targetId
+                  ? { ...les, progressStatus: nextStatus }
+                  : les
+              ),
+            })),
+          }))
+        );
 
         if (activeLessonId === targetId) {
           setLessonDetailState((prev) =>
@@ -271,32 +255,28 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
               ? "Materi ditandai selesai dibaca."
               : "Status baca dikembalikan ke sedang dipelajari.",
         });
+        return true;
       } catch (err) {
         setProgressFeedback({
           type: "error",
           message: err.message || "Gagal memperbarui status selesai baca.",
         });
+        return false;
       } finally {
         setIsUpdatingProgress(false);
       }
     },
-    [
-      lessonDetail,
-      activeLessonId,
-      isUpdatingProgress,
-      isAuthenticated,
-      guestProgressMap,
-    ]
+    [lessonDetail, activeLessonId, isAuthenticated, isUpdatingProgress]
   );
 
-  // 6. Toggle status selesai baca seluruh modul
+  // 6. Toggle status selesai baca seluruh modul ke database (khusus user login)
   const toggleModuleCompleted = useCallback(
     async (mod) => {
-      if (!mod?.id || isUpdatingProgress) return;
+      if (!isAuthenticated || !mod?.id || isUpdatingProgress) return false;
       const currentModStatus = getEffectiveModuleStatus(
         mod,
-        isAuthenticated,
-        guestProgressMap
+        true,
+        EMPTY_PROGRESS_MAP
       );
       const nextCompleted = currentModStatus !== "COMPLETED";
       const nextLessonStatus = nextCompleted ? "COMPLETED" : "IN_PROGRESS";
@@ -305,74 +285,55 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
         setIsUpdatingProgress(true);
         setProgressFeedback(null);
 
-        if (isAuthenticated) {
-          await learningApi.updateModuleProgress(mod.id, {
-            completed: nextCompleted,
-          });
-          setCourses((prev) =>
-            prev.map((course) => ({
-              ...course,
-              modules: (course.modules || []).map((m) =>
-                m.id === mod.id
-                  ? {
-                      ...m,
-                      isCompleted: nextCompleted,
-                      lessons: (m.lessons || []).map((les) => ({
-                        ...les,
-                        progressStatus: nextLessonStatus,
-                      })),
-                    }
-                  : m
-              ),
-            }))
-          );
-        } else {
-          const updatedMap = { ...guestProgressMap };
-          for (const les of mod.lessons || []) {
-            updatedMap[les.id] = nextLessonStatus;
-          }
-          setGuestProgressMap(updatedMap);
-          writeGuestStorage(GUEST_PROGRESS_STORAGE_KEY, updatedMap);
-        }
+        await learningApi.updateModuleProgress(mod.id, {
+          completed: nextCompleted,
+        });
+
+        setCourses((prev) =>
+          prev.map((course) => ({
+            ...course,
+            modules: (course.modules || []).map((m) =>
+              m.id === mod.id
+                ? {
+                    ...m,
+                    isCompleted: nextCompleted,
+                    lessons: (m.lessons || []).map((les) => ({
+                      ...les,
+                      progressStatus: nextLessonStatus,
+                    })),
+                  }
+                : m
+            ),
+          }))
+        );
+        return true;
       } catch (err) {
         setProgressFeedback({
           type: "error",
           message: err.message || "Gagal memperbarui progres modul.",
         });
+        return false;
       } finally {
         setIsUpdatingProgress(false);
       }
     },
-    [isUpdatingProgress, isAuthenticated, guestProgressMap]
+    [isAuthenticated, isUpdatingProgress]
   );
 
-  // 7. CRUD Catatan Belajar
+  // 7. CRUD Catatan Belajar ke database (khusus user login)
   const createNote = useCallback(
     async (content) => {
       const trimmed = String(content || "").trim();
-      if (!trimmed || !activeLessonId) return false;
+      if (!isAuthenticated || !trimmed || !activeLessonId) return false;
 
       try {
         setIsSavingNote(true);
         setNoteError(null);
-        if (isAuthenticated) {
-          await learningApi.createNote({
-            lessonId: activeLessonId,
-            content: trimmed,
-          });
-          await refreshNotes(activeLessonId);
-        } else {
-          const all = readGuestStorage(GUEST_NOTES_STORAGE_KEY, []);
-          const newNote = {
-            id: `guest-note-${Date.now()}`,
-            lessonId: activeLessonId,
-            content: trimmed,
-            updatedAt: new Date().toISOString(),
-          };
-          const updated = [newNote, ...all];
-          writeGuestStorage(GUEST_NOTES_STORAGE_KEY, updated);
-          setNotesState(updated.filter((n) => n.lessonId === activeLessonId));
-        }
+        await learningApi.createNote({
+          lessonId: activeLessonId,
+          content: trimmed,
+        });
+        await refreshNotes(activeLessonId);
         return true;
       } catch (err) {
         setNoteError(err.message || "Gagal menyimpan catatan.");
@@ -381,30 +342,19 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
         setIsSavingNote(false);
       }
     },
-    [activeLessonId, isAuthenticated, refreshNotes]
+    [isAuthenticated, activeLessonId, refreshNotes]
   );
 
   const updateNote = useCallback(
     async (noteId, content) => {
       const trimmed = String(content || "").trim();
-      if (!trimmed || !activeLessonId) return false;
+      if (!isAuthenticated || !trimmed || !activeLessonId) return false;
 
       try {
         setIsSavingNote(true);
         setNoteError(null);
-        if (isAuthenticated) {
-          await learningApi.updateNote(noteId, { content: trimmed });
-          await refreshNotes(activeLessonId);
-        } else {
-          const all = readGuestStorage(GUEST_NOTES_STORAGE_KEY, []);
-          const updated = all.map((n) =>
-            n.id === noteId
-              ? { ...n, content: trimmed, updatedAt: new Date().toISOString() }
-              : n
-          );
-          writeGuestStorage(GUEST_NOTES_STORAGE_KEY, updated);
-          setNotesState(updated.filter((n) => n.lessonId === activeLessonId));
-        }
+        await learningApi.updateNote(noteId, { content: trimmed });
+        await refreshNotes(activeLessonId);
         return true;
       } catch (err) {
         setNoteError(err.message || "Gagal memperbarui catatan.");
@@ -413,30 +363,23 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
         setIsSavingNote(false);
       }
     },
-    [activeLessonId, isAuthenticated, refreshNotes]
+    [isAuthenticated, activeLessonId, refreshNotes]
   );
 
   const deleteNote = useCallback(
     async (noteId) => {
-      if (!activeLessonId) return false;
+      if (!isAuthenticated || !activeLessonId) return false;
       try {
         setNoteError(null);
-        if (isAuthenticated) {
-          await learningApi.deleteNote(noteId);
-          await refreshNotes(activeLessonId);
-        } else {
-          const all = readGuestStorage(GUEST_NOTES_STORAGE_KEY, []);
-          const updated = all.filter((n) => n.id !== noteId);
-          writeGuestStorage(GUEST_NOTES_STORAGE_KEY, updated);
-          setNotesState(updated.filter((n) => n.lessonId === activeLessonId));
-        }
+        await learningApi.deleteNote(noteId);
+        await refreshNotes(activeLessonId);
         return true;
       } catch (err) {
         setNoteError(err.message || "Gagal menghapus catatan.");
         return false;
       }
     },
-    [activeLessonId, isAuthenticated, refreshNotes]
+    [isAuthenticated, activeLessonId, refreshNotes]
   );
 
   return {
@@ -451,7 +394,7 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
     lessonContext,
     stats,
     recommendedLesson,
-    guestProgressMap,
+    guestProgressMap: EMPTY_PROGRESS_MAP,
     isUpdatingProgress,
     progressFeedback,
     toggleLessonCompleted,

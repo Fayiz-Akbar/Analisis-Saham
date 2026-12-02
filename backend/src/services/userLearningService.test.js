@@ -408,4 +408,91 @@ describe("userLearningService", () => {
     assert.equal(detail.lesson.title, "Mengenal Saham BEI dan Satuan Lot");
     assert.equal(detail.lesson.siblingLessons[0].title, "Mengenal Saham BEI dan Satuan Lot");
   });
+
+  it("getPublicLessonDetail persists IN_PROGRESS study session for authenticated user and preserves COMPLETED status", async () => {
+    const upsertCalls = [];
+    const lessonRecord = {
+      id: "les-1",
+      moduleId: "mod-1",
+      title: "Konsep Saham",
+      slug: "konsep-saham",
+      summary: "Ringkasan",
+      estimatedDuration: 5,
+      difficultyLevel: "BEGINNER",
+      learningObjectives: [],
+      keywords: [],
+      tags: [],
+      references: [],
+      contentBlocks: { schemaVersion: 1, blocks: [] },
+      contentBody: "Isi",
+      status: "PUBLISHED",
+      version: 1,
+      orderIndex: 1,
+      module: {
+        id: "mod-1",
+        title: "Modul 1",
+        slug: "modul-1",
+        level: "BEGINNER",
+        isPublished: true,
+        courseId: "course-beg",
+        course: { id: "course-beg", title: "Pemula", slug: "pemula" },
+        lessons: [],
+        _count: { quizQuestions: 0 },
+      },
+    };
+
+    // Case 1: first open -> creates IN_PROGRESS session
+    const firstVisitDb = {
+      learningLesson: { findFirst: async () => lessonRecord },
+      learningModule: { findFirst: async () => null },
+      learningLessonProgress: {
+        findUnique: async () => null,
+        upsert: async (args) => {
+          upsertCalls.push(args);
+          return {
+            status: args.create.status,
+            completedAt: null,
+            lastAccessedAt: args.create.lastAccessedAt,
+          };
+        },
+      },
+    };
+
+    const firstRes = await getPublicLessonDetail("konsep-saham", "user-1", {
+      db: firstVisitDb,
+    });
+    assert.equal(firstRes.lesson.progressStatus, "IN_PROGRESS");
+    assert.ok(firstRes.lesson.lastAccessedAt);
+    assert.equal(upsertCalls.length, 1);
+    assert.equal(upsertCalls[0].create.status, "IN_PROGRESS");
+
+    // Case 2: already COMPLETED -> updates lastAccessedAt without downgrading COMPLETED
+    const completedAt = new Date("2026-01-01T00:00:00Z");
+    const repeatVisitDb = {
+      learningLesson: { findFirst: async () => lessonRecord },
+      learningModule: { findFirst: async () => null },
+      learningLessonProgress: {
+        findUnique: async () => ({
+          status: "COMPLETED",
+          progressPercent: 100,
+          completedAt,
+          startedAt: completedAt,
+        }),
+        upsert: async (args) => {
+          upsertCalls.push(args);
+          return {
+            status: args.update.status,
+            completedAt,
+            lastAccessedAt: args.update.lastAccessedAt,
+          };
+        },
+      },
+    };
+
+    const repeatRes = await getPublicLessonDetail("konsep-saham", "user-1", {
+      db: repeatVisitDb,
+    });
+    assert.equal(repeatRes.lesson.progressStatus, "COMPLETED");
+    assert.equal(repeatRes.lesson.completedAt, completedAt);
+  });
 });

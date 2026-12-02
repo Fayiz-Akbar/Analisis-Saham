@@ -1,4 +1,5 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, Lock } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useLearningCurriculum } from "../../hooks/useLearningCurriculum";
 import { learningApi } from "../../services/apiClient";
@@ -14,9 +15,8 @@ export default function UserLearningPage({
   initialLessonSlug = null,
   onLessonSlugChange = null,
 }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading: isAuthLoading, openAuthModal } = useAuth();
 
-  // Sinkronkan slug aktif dengan App.jsx bila tersedia, atau kelola internal jika standalone
   const [internalLessonSlug, setInternalLessonSlug] = useState(
     initialLessonSlug || null
   );
@@ -24,6 +24,7 @@ export default function UserLearningPage({
     ? initialLessonSlug || null
     : internalLessonSlug;
 
+  const pendingLessonSlugRef = useRef(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   // State modal kuis evaluasi modul
@@ -49,6 +50,31 @@ export default function UserLearningPage({
       }
     },
     [onLessonSlugChange]
+  );
+
+  // Arahkan otomatis ke materi yang tadi diklik setelah user berhasil login
+  useEffect(() => {
+    if (isAuthenticated && pendingLessonSlugRef.current) {
+      const targetSlug = pendingLessonSlugRef.current;
+      pendingLessonSlugRef.current = null;
+      navigateToLesson(targetSlug);
+    }
+  }, [isAuthenticated, navigateToLesson]);
+
+  const handleOpenLesson = useCallback(
+    (slug) => {
+      if (!slug) {
+        navigateToLesson(null);
+        return;
+      }
+      if (!isAuthenticated) {
+        pendingLessonSlugRef.current = slug;
+        openAuthModal("login");
+        return;
+      }
+      navigateToLesson(slug);
+    },
+    [isAuthenticated, navigateToLesson, openAuthModal]
   );
 
   const {
@@ -87,33 +113,40 @@ export default function UserLearningPage({
     (course) => {
       const firstLesson = course?.modules?.[0]?.lessons?.[0];
       if (firstLesson?.slug) {
-        navigateToLesson(firstLesson.slug);
+        handleOpenLesson(firstLesson.slug);
       }
     },
-    [navigateToLesson]
+    [handleOpenLesson]
   );
 
-  const handleOpenQuiz = useCallback(async (moduleId) => {
-    if (!moduleId) return;
-    setQuizModuleId(moduleId);
-    setQuizModalOpen(true);
-    setIsLoadingQuiz(true);
-    setQuizError(null);
-    setQuizResult(null);
-    setQuizAnswers({});
+  const handleOpenQuiz = useCallback(
+    async (moduleId) => {
+      if (!moduleId) return;
+      if (!isAuthenticated) {
+        openAuthModal("login");
+        return;
+      }
+      setQuizModuleId(moduleId);
+      setQuizModalOpen(true);
+      setIsLoadingQuiz(true);
+      setQuizError(null);
+      setQuizResult(null);
+      setQuizAnswers({});
 
-    try {
-      const res = await learningApi.getModuleQuiz(moduleId);
-      setQuizData(res?.data || null);
-    } catch (err) {
-      setQuizError(err.message || "Gagal memuat instrumen kuis modul.");
-    } finally {
-      setIsLoadingQuiz(false);
-    }
-  }, []);
+      try {
+        const res = await learningApi.getModuleQuiz(moduleId);
+        setQuizData(res?.data || null);
+      } catch (err) {
+        setQuizError(err.message || "Gagal memuat instrumen kuis modul.");
+      } finally {
+        setIsLoadingQuiz(false);
+      }
+    },
+    [isAuthenticated, openAuthModal]
+  );
 
   const handleSubmitQuiz = useCallback(async () => {
-    if (!quizData?.module?.id) return;
+    if (!quizData?.module?.id || !isAuthenticated) return;
     const questions = quizData.questions || [];
     const formattedAnswers = questions.map((q) => ({
       questionId: q.id,
@@ -134,7 +167,7 @@ export default function UserLearningPage({
     } finally {
       setIsSubmittingQuiz(false);
     }
-  }, [quizAnswers, quizData]);
+  }, [isAuthenticated, quizAnswers, quizData]);
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-[#080808] text-slate-900 dark:text-slate-100">
@@ -147,13 +180,79 @@ export default function UserLearningPage({
           isLoading={isLoadingCatalog}
           error={catalogError}
           onRetry={reloadCatalog}
-          onOpenLesson={navigateToLesson}
+          onOpenLesson={handleOpenLesson}
           onToggleModuleCompleted={toggleModuleCompleted}
           isUpdatingProgress={isUpdatingProgress}
           recommendedLesson={recommendedLesson}
+          onRequestLogin={() => openAuthModal("login")}
         />
+      ) : isAuthLoading ? (
+        <div
+          className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-4 animate-pulse"
+          aria-busy="true"
+          aria-label="Memeriksa sesi login"
+        >
+          <div className="h-6 w-48 rounded bg-slate-200 dark:bg-[#222222]" />
+          <div className="h-44 rounded-xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222]" />
+        </div>
+      ) : !isAuthenticated ? (
+        <div className="max-w-md mx-auto px-4 py-16">
+          <div className="rounded-xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222] p-6 sm:p-8 space-y-5 text-center">
+            <div className="w-11 h-11 rounded-lg bg-slate-100 dark:bg-[#181818] border border-slate-200 dark:border-[#272727] flex items-center justify-center mx-auto">
+              <Lock
+                className="w-5 h-5 text-slate-700 dark:text-slate-300"
+                aria-hidden="true"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <h1 className="text-lg font-bold text-slate-900 dark:text-white">
+                Masuk untuk Membaca Materi
+              </h1>
+              {lessonContext?.module?.title && (
+                <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {lessonContext.module.title}
+                </p>
+              )}
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                Akses isi artikel, catatan belajar, dan kuis tersedia setelah Anda masuk akun agar seluruh sesi belajar tersimpan otomatis.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => openAuthModal("login")}
+                className="min-h-[44px] px-5 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold cursor-pointer"
+              >
+                Masuk Akun
+              </button>
+              <button
+                type="button"
+                onClick={() => openAuthModal("register")}
+                className="min-h-[44px] px-5 rounded-lg border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#141414] hover:bg-slate-50 dark:hover:bg-[#1a1a1a] text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+              >
+                Daftar Akun
+              </button>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 dark:border-[#1c1c1c]">
+              <a
+                href="/learn"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateToLesson(null);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Kembali ke Daftar Kurikulum</span>
+              </a>
+            </div>
+          </div>
+        </div>
       ) : (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 flex flex-col lg:flex-row items-start gap-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 flex flex-col lg:flex-row items-start gap-6">
           <LearningSidebar
             activeCourse={activeCourse}
             courses={courses}
@@ -161,7 +260,7 @@ export default function UserLearningPage({
             stats={stats}
             isAuthenticated={isAuthenticated}
             guestProgressMap={guestProgressMap}
-            onSelectLesson={navigateToLesson}
+            onSelectLesson={handleOpenLesson}
             onSelectCourse={handleSelectCourse}
             onBackToRoadmap={() => navigateToLesson(null)}
             notes={notes}
@@ -182,7 +281,7 @@ export default function UserLearningPage({
             error={lessonError}
             onRetry={reloadLesson}
             onBackToRoadmap={() => navigateToLesson(null)}
-            onSelectLesson={navigateToLesson}
+            onSelectLesson={handleOpenLesson}
             onToggleCompleted={toggleLessonCompleted}
             isUpdatingProgress={isUpdatingProgress}
             progressFeedback={progressFeedback}
@@ -192,31 +291,35 @@ export default function UserLearningPage({
         </div>
       )}
 
-      <AiTutorDrawer
-        defaultOpen={defaultOpenAi}
-        activeCourse={activeCourse}
-        lessonDetail={lessonDetail}
-      />
+      {isAuthenticated && (
+        <>
+          <AiTutorDrawer
+            defaultOpen={defaultOpenAi}
+            activeCourse={activeCourse}
+            lessonDetail={lessonDetail}
+          />
 
-      <ModuleQuizModal
-        open={quizModalOpen}
-        onClose={() => setQuizModalOpen(false)}
-        quizData={quizData}
-        quizAnswers={quizAnswers}
-        onSelectAnswer={(qId, letter) =>
-          setQuizAnswers((prev) => ({ ...prev, [qId]: letter }))
-        }
-        quizResult={quizResult}
-        isLoadingQuiz={isLoadingQuiz}
-        isSubmittingQuiz={isSubmittingQuiz}
-        quizError={quizError}
-        onRetryLoadQuiz={() => handleOpenQuiz(quizModuleId)}
-        onSubmitQuiz={handleSubmitQuiz}
-        onResetQuiz={() => {
-          setQuizResult(null);
-          setQuizAnswers({});
-        }}
-      />
+          <ModuleQuizModal
+            open={quizModalOpen}
+            onClose={() => setQuizModalOpen(false)}
+            quizData={quizData}
+            quizAnswers={quizAnswers}
+            onSelectAnswer={(qId, letter) =>
+              setQuizAnswers((prev) => ({ ...prev, [qId]: letter }))
+            }
+            quizResult={quizResult}
+            isLoadingQuiz={isLoadingQuiz}
+            isSubmittingQuiz={isSubmittingQuiz}
+            quizError={quizError}
+            onRetryLoadQuiz={() => handleOpenQuiz(quizModuleId)}
+            onSubmitQuiz={handleSubmitQuiz}
+            onResetQuiz={() => {
+              setQuizResult(null);
+              setQuizAnswers({});
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

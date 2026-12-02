@@ -221,10 +221,12 @@ export const openApiSpec = {
     "/api/learning/modules/{idOrSlug}": {
       get: {
         tags: ["User Learning"],
-        summary: "Ambil detail modul pembelajaran beserta seluruh materi terbitnya",
+        summary: "Ambil detail modul pembelajaran beserta seluruh materi terbitnya (khusus user login)",
+        security: [{ bearerAuth: [] }],
         parameters: [{ name: "idOrSlug", in: "path", required: true, schema: { type: "string" } }],
         responses: {
           200: { description: "Detail modul pembelajaran" },
+          401: { description: "Akses ditolak karena pengguna belum login" },
           404: { description: "Modul tidak ditemukan atau belum dipublikasikan" },
         },
       },
@@ -255,10 +257,12 @@ export const openApiSpec = {
     "/api/learning/lessons/{idOrSlug}": {
       get: {
         tags: ["User Learning"],
-        summary: "Ambil detail materi terstruktur untuk dirender pada halaman belajar pengguna",
+        summary: "Ambil detail materi terstruktur untuk dirender pada halaman belajar pengguna (khusus user login)",
+        security: [{ bearerAuth: [] }],
         parameters: [{ name: "idOrSlug", in: "path", required: true, schema: { type: "string" } }],
         responses: {
-          200: { description: "Detail materi pembelajaran" },
+          200: { description: "Detail materi pembelajaran dan sesi belajar" },
+          401: { description: "Akses ditolak karena pengguna belum login" },
           404: { description: "Materi tidak ditemukan atau berstatus Draft" },
         },
       },

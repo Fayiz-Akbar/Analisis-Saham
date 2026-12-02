@@ -4,12 +4,33 @@ export default function ProgressBarWidget({
   stats,
   compact = false,
   isAuthenticated = false,
+  onRequestLogin = null,
 }) {
   const overall = stats?.overall || {
     totalLessons: 0,
     completedLessons: 0,
     percentage: 0,
   };
+
+  if (!isAuthenticated) {
+    if (compact) return null;
+    return (
+      <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+        <span className="text-xs text-slate-500 dark:text-slate-400">
+          Masuk untuk mengakses materi dan menyimpan progres
+        </span>
+        {onRequestLogin && (
+          <button
+            type="button"
+            onClick={onRequestLogin}
+            className="min-h-[38px] px-3.5 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+          >
+            Masuk
+          </button>
+        )}
+      </div>
+    );
+  }
 
   if (compact) {
     return (
@@ -64,12 +85,6 @@ export default function ProgressBarWidget({
           style={{ width: `${overall.percentage}%` }}
         />
       </div>
-
-      {!isAuthenticated && (
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 sm:text-right">
-          Masuk akun agar progres tersimpan permanen.
-        </p>
-      )}
     </div>
   );
 }

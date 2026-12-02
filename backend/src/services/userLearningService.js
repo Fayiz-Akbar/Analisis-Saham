@@ -501,7 +501,7 @@ export const getPublicLessonDetail = async (
 
   let progress = null;
   if (userId) {
-    progress = await db.learningLessonProgress.findUnique({
+    const existingProgress = await db.learningLessonProgress.findUnique({
       where: {
         userId_lessonId: {
           userId,
@@ -509,14 +509,69 @@ export const getPublicLessonDetail = async (
         },
       },
     });
+
+    const now = new Date();
+    if (typeof db.learningLessonProgress?.upsert === "function") {
+      if (!existingProgress) {
+        progress = await db.learningLessonProgress.upsert({
+          where: {
+            userId_lessonId: {
+              userId,
+              lessonId: lesson.id,
+            },
+          },
+          update: {
+            lastAccessedAt: now,
+          },
+          create: {
+            userId,
+            courseId: lesson.module.courseId,
+            moduleId: lesson.moduleId,
+            lessonId: lesson.id,
+            status: "IN_PROGRESS",
+            progressPercent: 10,
+            startedAt: now,
+            lastAccessedAt: now,
+          },
+        });
+      } else {
+        const preservedStatus = existingProgress.status || "IN_PROGRESS";
+        progress = await db.learningLessonProgress.upsert({
+          where: {
+            userId_lessonId: {
+              userId,
+              lessonId: lesson.id,
+            },
+          },
+          update: {
+            status: preservedStatus,
+            lastAccessedAt: now,
+          },
+          create: {
+            userId,
+            courseId: lesson.module.courseId,
+            moduleId: lesson.moduleId,
+            lessonId: lesson.id,
+            status: preservedStatus,
+            progressPercent: existingProgress.progressPercent ?? 10,
+            startedAt: existingProgress.startedAt || now,
+            completedAt: existingProgress.completedAt || null,
+            lastAccessedAt: now,
+          },
+        });
+      }
+    } else {
+      progress = existingProgress;
+    }
   }
 
   return {
     lesson: {
       ...formatLessonDetail(lesson, lesson.module, lesson.module.course),
       quizCount: lesson.module._count?.quizQuestions ?? 0,
-      progressStatus: progress?.status || "NOT_STARTED",
+      progressStatus: progress?.status || (userId ? "IN_PROGRESS" : "NOT_STARTED"),
       completedAt: progress?.completedAt || null,
+      lastAccessedAt: progress?.lastAccessedAt || null,
       siblingLessons: Array.isArray(lesson.module.lessons)
         ? lesson.module.lessons.map((sib) => ({
             ...sib,

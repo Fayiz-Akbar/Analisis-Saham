@@ -7,7 +7,7 @@ import {
 
 const router = Router();
 
-// Katalog kurikulum terstruktur (Courses -> Modules -> Lessons)
+// Katalog kurikulum publik 3 level (hanya metadata daftar modul, tanpa isi materi)
 router.get("/", optionalAuthenticateToken, learningController.getCatalog);
 router.get("/courses", optionalAuthenticateToken, learningController.getCatalog);
 router.get(
@@ -15,9 +15,9 @@ router.get(
   optionalAuthenticateToken,
   learningController.getCourseLessons
 );
-
-// Katalog & progres modul 3 tingkat (KF-02, KF-03)
 router.get("/modules", optionalAuthenticateToken, learningController.getModules);
+
+// Akses isi materi, progres sesi belajar, kuis, dan catatan belajar WAJIB login
 router.post(
   "/modules/:id/progress",
   authenticateToken,
@@ -25,29 +25,28 @@ router.post(
 );
 router.get(
   "/modules/:id/quiz",
-  optionalAuthenticateToken,
+  authenticateToken,
   learningController.getModuleQuiz
 );
 router.post(
   "/modules/:id/quiz/submit",
-  optionalAuthenticateToken,
+  authenticateToken,
   learningController.submitModuleQuiz
 );
 router.get(
   "/modules/:idOrSlug",
-  optionalAuthenticateToken,
+  authenticateToken,
   learningController.getModuleDetail
 );
 
-// Reader artikel/lesson & pelacakan progres per materi
 router.get(
   "/lessons/:idOrSlug",
-  optionalAuthenticateToken,
+  authenticateToken,
   learningController.getLessonDetail
 );
 router.get(
   "/lessons/:idOrSlug/content",
-  optionalAuthenticateToken,
+  authenticateToken,
   learningController.getLessonDetail
 );
 router.post(
@@ -56,7 +55,6 @@ router.post(
   learningController.updateLessonProgress
 );
 
-// Catatan belajar pengguna (Study Notes - private per userId)
 router.get("/notes", authenticateToken, learningController.getNotes);
 router.post("/notes", authenticateToken, learningController.createNote);
 router.put("/notes/:id", authenticateToken, learningController.updateNote);
