@@ -105,7 +105,7 @@ function MiniSparkline({ candles = [], periodReturn = null, isDarkMode = false }
   const strokeColor = isPositive
     ? isDarkMode
       ? "#34d399"
-      : "#15803d"
+      : "#16a34a"
     : isNegative
       ? isDarkMode
         ? "#fb7185"
