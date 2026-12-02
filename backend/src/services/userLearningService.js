@@ -11,6 +11,14 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const LEVELS = ["BEGINNER", "INTERMEDIATE", "ADVANCED"];
 
+const resolveDisplayTitle = (rawTitle, fallbackTitle) => {
+  const trimmed = String(rawTitle || "").trim();
+  if (!trimmed || trimmed.toLowerCase() === "materi tanpa judul") {
+    return String(fallbackTitle || "").trim() || "Materi Pembelajaran";
+  }
+  return trimmed;
+};
+
 const sanitizeContentBlocksForReader = (rawBlocks) => {
   if (!rawBlocks || typeof rawBlocks !== "object") {
     return { schemaVersion: 1, blocks: [] };
@@ -40,7 +48,7 @@ const formatLessonDetail = (lesson, mod = null, course = null) => ({
   courseTitle: course?.title || "",
   courseSlug: course?.slug || "",
   submoduleTitle: lesson.submoduleTitle || mod?.submoduleTitle || "",
-  title: lesson.title,
+  title: resolveDisplayTitle(lesson.title, mod?.title),
   slug: lesson.slug,
   summary: lesson.summary || "",
   estimatedDuration: lesson.estimatedDuration || mod?.estimatedMinutes || 5,
@@ -248,7 +256,7 @@ export const getPublicLearningCatalog = async (
             moduleId: mod.id,
             courseId: course.id,
             submoduleTitle: les.submoduleTitle || mod.submoduleTitle || "Materi",
-            title: les.title,
+            title: resolveDisplayTitle(les.title, mod.title),
             slug: les.slug,
             summary: les.summary || "",
             estimatedDuration: les.estimatedDuration || mod.estimatedMinutes || 5,
@@ -510,7 +518,10 @@ export const getPublicLessonDetail = async (
       progressStatus: progress?.status || "NOT_STARTED",
       completedAt: progress?.completedAt || null,
       siblingLessons: Array.isArray(lesson.module.lessons)
-        ? lesson.module.lessons
+        ? lesson.module.lessons.map((sib) => ({
+            ...sib,
+            title: resolveDisplayTitle(sib.title, lesson.module.title),
+          }))
         : [],
     },
   };

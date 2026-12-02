@@ -13,7 +13,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { getEffectiveLessonStatus } from "../../utils/learningHelpers";
+import {
+  getDisplayLessonTitle,
+  getEffectiveLessonStatus,
+} from "../../utils/learningHelpers";
 import ProgressBarWidget from "./ProgressBarWidget";
 
 function LessonRowIcon({ status, isActive }) {
@@ -235,7 +238,7 @@ export default function LearningSidebar({
                 const filteredLessons = (mod.lessons || []).filter(
                   (l) =>
                     !normalizedQuery ||
-                    l.title.toLowerCase().includes(normalizedQuery) ||
+                    getDisplayLessonTitle(l, mod).toLowerCase().includes(normalizedQuery) ||
                     mod.title.toLowerCase().includes(normalizedQuery)
                 );
                 if (filteredLessons.length === 0) return null;
@@ -291,7 +294,7 @@ export default function LearningSidebar({
                                 isActive={isActive}
                               />
                               <span className="flex-1 line-clamp-2">
-                                {lesson.title}
+                                {getDisplayLessonTitle(lesson, mod)}
                               </span>
                             </a>
                           );

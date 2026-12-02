@@ -8,32 +8,26 @@ export const LEVEL_DETAILS = {
     id: "BEGINNER",
     trackNumber: "01",
     shortLabel: "Pemula",
-    title: "Level Pemula",
-    subtitle:
-      "Pengenalan pasar modal Indonesia, bursa efek IDX, mekanisme 1 lot (100 lembar), kapitalisasi pasar, capital gain, dan dividen.",
+    title: "Pemula",
   },
   INTERMEDIATE: {
     id: "INTERMEDIATE",
     trackNumber: "02",
     shortLabel: "Menengah",
-    title: "Level Menengah",
-    subtitle:
-      "Pembacaan laporan keuangan dan analisis fundamental 4 pilar: Valuasi (PER, PBV), Profitabilitas (ROE, NPM), Solvabilitas (DER), serta sentimen berita.",
+    title: "Menengah",
   },
   ADVANCED: {
     id: "ADVANCED",
     trackNumber: "03",
     shortLabel: "Mahir",
-    title: "Level Mahir",
-    subtitle:
-      "Manajemen risiko portofolio, diversifikasi lintas sektor, volatilitas imbal hasil, serta strategi Dollar-Cost Averaging (DCA) vs Lump Sum.",
+    title: "Mahir",
   },
 };
 
 export const PROGRESS_META = {
   COMPLETED: {
     status: "COMPLETED",
-    label: "Selesai Dibaca",
+    label: "Selesai",
     badgeClass:
       "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399]",
   },
@@ -49,6 +43,14 @@ export const PROGRESS_META = {
     badgeClass:
       "bg-slate-100 border-slate-200 text-slate-600 dark:bg-[#161616] dark:border-[#272727] dark:text-slate-400",
   },
+};
+
+export const getDisplayLessonTitle = (lesson, mod = null) => {
+  const raw = String(lesson?.title || "").trim();
+  if (!raw || raw.toLowerCase() === "materi tanpa judul") {
+    return String(mod?.title || lesson?.moduleTitle || "").trim() || "Materi Pembelajaran";
+  }
+  return raw;
 };
 
 export const getEffectiveLessonStatus = (
@@ -191,6 +193,7 @@ export const findLessonContextBySlug = (
       for (const lesson of mod.lessons || []) {
         flatLessons.push({
           ...lesson,
+          title: getDisplayLessonTitle(lesson, mod),
           progressStatus: getEffectiveLessonStatus(
             lesson,
             isAuthenticated,
@@ -238,7 +241,6 @@ export const getRecommendedNextLesson = (
   guestProgressMap = {}
 ) => {
   let firstUnfinished = null;
-  let firstLesson = null;
 
   for (const course of courses) {
     for (const mod of course.modules || []) {
@@ -248,14 +250,16 @@ export const getRecommendedNextLesson = (
           isAuthenticated,
           guestProgressMap
         );
+        if (status === "COMPLETED") continue;
+
         const enriched = {
           ...lesson,
+          title: getDisplayLessonTitle(lesson, mod),
           courseTitle: course.title,
           moduleTitle: mod.title,
           level: lesson.difficultyLevel || mod.level || course.learningLevel,
           progressStatus: status,
         };
-        if (!firstLesson) firstLesson = enriched;
         if (status === "IN_PROGRESS") return enriched;
         if (status === "NOT_STARTED" && !firstUnfinished) {
           firstUnfinished = enriched;
@@ -264,5 +268,5 @@ export const getRecommendedNextLesson = (
     }
   }
 
-  return firstUnfinished || firstLesson;
+  return firstUnfinished;
 };

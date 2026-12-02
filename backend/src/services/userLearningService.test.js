@@ -345,4 +345,67 @@ describe("userLearningService", () => {
       (err) => err instanceof NotFoundError
     );
   });
+
+  it("replaces 'Materi Tanpa Judul' placeholder with parent module title in catalog and detail", async () => {
+    const coursesWithUntitled = buildMockCourses();
+    coursesWithUntitled[0].modules[0].lessons[0].title = "Materi Tanpa Judul";
+
+    const mockDb = {
+      learningCourse: { findMany: async () => coursesWithUntitled },
+      learningLessonProgress: { findMany: async () => [] },
+      learningProgress: { findMany: async () => [] },
+      quizAttempt: { findMany: async () => [] },
+      learningLesson: {
+        findFirst: async () => ({
+          id: "les-1",
+          moduleId: "mod-1",
+          title: "Materi Tanpa Judul",
+          slug: "konsep-saham-dan-bei",
+          summary: "",
+          estimatedDuration: 4,
+          difficultyLevel: "BEGINNER",
+          learningObjectives: [],
+          keywords: [],
+          tags: [],
+          references: [],
+          contentBlocks: { schemaVersion: 1, blocks: [] },
+          contentBody: "Isi",
+          status: "PUBLISHED",
+          version: 1,
+          orderIndex: 1,
+          module: {
+            id: "mod-1",
+            title: "Mengenal Saham BEI dan Satuan Lot",
+            slug: "mengenal-saham-bei-dan-satuan-lot",
+            level: "BEGINNER",
+            isPublished: true,
+            courseId: "course-beg",
+            course: { id: "course-beg", title: "Pemula", slug: "pemula" },
+            lessons: [
+              {
+                id: "les-1",
+                title: "Materi Tanpa Judul",
+                slug: "konsep-saham-dan-bei",
+                orderIndex: 1,
+                estimatedDuration: 4,
+              },
+            ],
+            _count: { quizQuestions: 0 },
+          },
+        }),
+      },
+      learningModule: { findFirst: async () => null },
+      learningLessonProgress: { findMany: async () => [], findUnique: async () => null },
+    };
+
+    const catalog = await getPublicLearningCatalog(null, {}, { db: mockDb });
+    assert.equal(
+      catalog.courses[0].modules[0].lessons[0].title,
+      "Mengenal Saham BEI dan Satuan Lot"
+    );
+
+    const detail = await getPublicLessonDetail("konsep-saham-dan-bei", null, { db: mockDb });
+    assert.equal(detail.lesson.title, "Mengenal Saham BEI dan Satuan Lot");
+    assert.equal(detail.lesson.siblingLessons[0].title, "Mengenal Saham BEI dan Satuan Lot");
+  });
 });
