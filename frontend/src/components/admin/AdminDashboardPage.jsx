@@ -79,7 +79,7 @@ export default function AdminDashboardPage({
     }
     return null;
   });
-  const [hasUnsavedEditorChanges, setHasUnsavedEditorChanges] = useState(false);
+  const [_hasUnsavedEditorChanges, setHasUnsavedEditorChanges] = useState(false);
 
   // Data
   const [modules, setModules] = useState([]);
@@ -164,6 +164,15 @@ export default function AdminDashboardPage({
       .slice(0, 4);
   }, [modules]);
 
+  const filteredMedia = useMemo(() => {
+    if (!mediaSearch.trim()) return customMediaItems;
+    const q = mediaSearch.trim().toLowerCase();
+    return customMediaItems.filter(
+      (m) =>
+        m.title.toLowerCase().includes(q) || m.category.toLowerCase().includes(q)
+    );
+  }, [customMediaItems, mediaSearch]);
+
   if (!isAuthenticated || !isAdmin) {
     return (
       <AdminLoginPage
@@ -235,15 +244,6 @@ export default function AdminDashboardPage({
     };
     reader.readAsDataURL(file);
   };
-
-  const filteredMedia = useMemo(() => {
-    if (!mediaSearch.trim()) return customMediaItems;
-    const q = mediaSearch.trim().toLowerCase();
-    return customMediaItems.filter(
-      (m) =>
-        m.title.toLowerCase().includes(q) || m.category.toLowerCase().includes(q)
-    );
-  }, [customMediaItems, mediaSearch]);
 
   const isKontenSubActive = ["studio", "curriculum", "quizzes"].includes(
     activeView
