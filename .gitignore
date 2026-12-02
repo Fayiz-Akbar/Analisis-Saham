@@ -82,7 +82,8 @@ ehthumbs.db
 # ==========================================
 # AI Assistant & Tooling (Antigravity/Gemini)
 # ==========================================
-.agents/
+.agents/*
+!.agents/skills/
 .gemini/
 
 # ==========================================
