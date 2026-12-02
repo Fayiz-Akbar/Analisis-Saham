@@ -188,7 +188,68 @@ export const openApiSpec = {
       get: {
         tags: ["User Learning"],
         summary: "Ambil katalog Course, Module, dan Lesson yang berstatus PUBLISHED beserta progres belajar",
+        parameters: [
+          {
+            name: "level",
+            in: "query",
+            required: false,
+            schema: { type: "string", enum: ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+          },
+          { name: "search", in: "query", required: false, schema: { type: "string" } },
+        ],
         responses: { 200: { description: "Katalog pembelajaran publik" } },
+      },
+    },
+    "/api/learning/modules": {
+      get: {
+        tags: ["User Learning"],
+        summary: "Ambil katalog modul 3 tingkat pembelajaran beserta ringkasan progres dan paginasi",
+        parameters: [
+          {
+            name: "level",
+            in: "query",
+            required: false,
+            schema: { type: "string", enum: ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+          },
+          { name: "search", in: "query", required: false, schema: { type: "string" } },
+          { name: "page", in: "query", required: false, schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 50 } },
+        ],
+        responses: { 200: { description: "Daftar modul terbit dengan metadata progres 3 tingkat" } },
+      },
+    },
+    "/api/learning/modules/{idOrSlug}": {
+      get: {
+        tags: ["User Learning"],
+        summary: "Ambil detail modul pembelajaran beserta seluruh materi terbitnya",
+        parameters: [{ name: "idOrSlug", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          200: { description: "Detail modul pembelajaran" },
+          404: { description: "Modul tidak ditemukan atau belum dipublikasikan" },
+        },
+      },
+    },
+    "/api/learning/modules/{id}/progress": {
+      post: {
+        tags: ["User Learning"],
+        summary: "Perbarui status selesai baca seluruh modul secara atomik (independen dari nilai kuis)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  completed: { type: "boolean", example: true },
+                  status: { type: "string", enum: ["NOT_STARTED", "IN_PROGRESS", "COMPLETED"] },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: "Progres modul tersimpan di database" } },
       },
     },
     "/api/learning/lessons/{idOrSlug}": {
@@ -205,9 +266,9 @@ export const openApiSpec = {
     "/api/learning/lessons/{id}/progress": {
       post: {
         tags: ["User Learning"],
-        summary: "Perbarui status progres belajar materi (IN_PROGRESS / COMPLETED)",
+        summary: "Perbarui status progres belajar materi (NOT_STARTED / IN_PROGRESS / COMPLETED)",
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
         requestBody: {
           required: true,
           content: {
@@ -216,6 +277,7 @@ export const openApiSpec = {
                 type: "object",
                 properties: {
                   status: { type: "string", enum: ["NOT_STARTED", "IN_PROGRESS", "COMPLETED"] },
+                  completed: { type: "boolean" },
                   progressPercent: { type: "integer", example: 100 },
                 },
               },
@@ -230,7 +292,10 @@ export const openApiSpec = {
         tags: ["User Learning"],
         summary: "Ambil daftar catatan belajar pengguna",
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: "lessonId", in: "query", required: false, schema: { type: "string" } }],
+        parameters: [
+          { name: "lessonId", in: "query", required: false, schema: { type: "string", format: "uuid" } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 50 } },
+        ],
         responses: { 200: { description: "Daftar catatan belajar" } },
       },
       post: {
@@ -245,7 +310,7 @@ export const openApiSpec = {
                 type: "object",
                 required: ["lessonId", "content"],
                 properties: {
-                  lessonId: { type: "string" },
+                  lessonId: { type: "string", format: "uuid" },
                   title: { type: "string" },
                   content: { type: "string" },
                 },
@@ -254,6 +319,22 @@ export const openApiSpec = {
           },
         },
         responses: { 201: { description: "Catatan berhasil dibuat" } },
+      },
+    },
+    "/api/learning/notes/{id}": {
+      put: {
+        tags: ["User Learning"],
+        summary: "Perbarui catatan belajar milik pengguna",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        responses: { 200: { description: "Catatan berhasil diperbarui" } },
+      },
+      delete: {
+        tags: ["User Learning"],
+        summary: "Hapus catatan belajar milik pengguna",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        responses: { 200: { description: "Catatan berhasil dihapus" } },
       },
     },
     "/api/ai/knowledge/lessons/{lessonId}": {

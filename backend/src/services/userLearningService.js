@@ -1,0 +1,891 @@
+import prisma from "../lib/prisma.js";
+import { NotFoundError, ValidationError } from "../utils/appError.js";
+import { sanitizeText } from "../utils/textSanitizer.js";
+import {
+  sanitizeHttpUrl,
+  sanitizeImageUrl,
+  sanitizeReferences,
+} from "../utils/urlSanitizer.js";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const LEVELS = ["BEGINNER", "INTERMEDIATE", "ADVANCED"];
+
+const sanitizeContentBlocksForReader = (rawBlocks) => {
+  if (!rawBlocks || typeof rawBlocks !== "object") {
+    return { schemaVersion: 1, blocks: [] };
+  }
+  const blocks = Array.isArray(rawBlocks.blocks) ? rawBlocks.blocks : [];
+  return {
+    schemaVersion: rawBlocks.schemaVersion || 1,
+    blocks: blocks.map((block) => {
+      if (!block || typeof block !== "object") return block;
+      if (block.type === "image") {
+        return { ...block, url: sanitizeImageUrl(block.url) };
+      }
+      if (block.type === "video" || block.type === "attachment") {
+        return { ...block, url: sanitizeHttpUrl(block.url) };
+      }
+      return block;
+    }),
+  };
+};
+
+const formatLessonDetail = (lesson, mod = null, course = null) => ({
+  id: lesson.id,
+  moduleId: lesson.moduleId,
+  moduleTitle: mod?.title || "",
+  moduleSlug: mod?.slug || "",
+  courseId: course?.id || mod?.courseId || null,
+  courseTitle: course?.title || "",
+  courseSlug: course?.slug || "",
+  submoduleTitle: lesson.submoduleTitle || mod?.submoduleTitle || "",
+  title: lesson.title,
+  slug: lesson.slug,
+  summary: lesson.summary || "",
+  estimatedDuration: lesson.estimatedDuration || mod?.estimatedMinutes || 5,
+  estimatedMinutes: lesson.estimatedDuration || mod?.estimatedMinutes || 5,
+  difficultyLevel: lesson.difficultyLevel || mod?.level || "BEGINNER",
+  level: lesson.difficultyLevel || mod?.level || "BEGINNER",
+  learningObjectives: Array.isArray(lesson.learningObjectives)
+    ? lesson.learningObjectives
+    : [],
+  keywords: Array.isArray(lesson.keywords) ? lesson.keywords : [],
+  tags: Array.isArray(lesson.tags) ? lesson.tags : [],
+  references: sanitizeReferences(lesson.references),
+  contentBlocks: sanitizeContentBlocksForReader(lesson.contentBlocks),
+  contentBody: lesson.contentBody || "",
+  plainTextContent: lesson.plainTextContent || "",
+  accessLevel: lesson.accessLevel || "PUBLIC",
+  status: lesson.status,
+  isPublished: lesson.status === "PUBLISHED",
+  version: lesson.version || 1,
+  orderIndex: lesson.orderIndex || 1,
+  publishedAt: lesson.publishedAt,
+  createdAt: lesson.createdAt,
+  updatedAt: lesson.updatedAt,
+});
+
+const loadUserProgressMaps = async (db, userId) => {
+  const lessonProgressMap = {};
+  const moduleProgressMap = {};
+  const quizAttemptMap = {};
+
+  if (!userId) {
+    return { lessonProgressMap, moduleProgressMap, quizAttemptMap };
+  }
+
+  const [lessonProgs, modProgs, quizAttempts] = await Promise.all([
+    db.learningLessonProgress.findMany({
+      where: { userId },
+      select: {
+        lessonId: true,
+        status: true,
+        progressPercent: true,
+        completedAt: true,
+        lastAccessedAt: true,
+      },
+    }),
+    db.learningProgress.findMany({
+      where: { userId },
+      select: {
+        moduleId: true,
+        isCompleted: true,
+        completedAt: true,
+      },
+    }),
+    db.quizAttempt.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: {
+        moduleId: true,
+        scorePercentage: true,
+      },
+    }),
+  ]);
+
+  for (const lp of lessonProgs) {
+    lessonProgressMap[lp.lessonId] = lp;
+  }
+  for (const mp of modProgs) {
+    moduleProgressMap[mp.moduleId] = mp;
+  }
+  for (const qa of quizAttempts) {
+    const score = Number(qa.scorePercentage);
+    if (quizAttemptMap[qa.moduleId] === undefined || score > quizAttemptMap[qa.moduleId]) {
+      quizAttemptMap[qa.moduleId] = score;
+    }
+  }
+
+  return { lessonProgressMap, moduleProgressMap, quizAttemptMap };
+};
+
+const createEmptyLevelsSummary = () => {
+  const summary = {};
+  for (const lvl of LEVELS) {
+    summary[lvl] = {
+      level: lvl,
+      totalModules: 0,
+      completedModules: 0,
+      totalLessons: 0,
+      completedLessons: 0,
+      progressPercent: 0,
+    };
+  }
+  return summary;
+};
+
+/**
+ * Ambil katalog pembelajaran terstruktur (Courses -> Modules -> Lessons)
+ * Menggunakan narrow `select` agar list payload tidak memuat JSONB contentBlocks/contentChunks yang berat.
+ */
+export const getPublicLearningCatalog = async (
+  userId = null,
+  filters = {},
+  { db = prisma } = {}
+) => {
+  const levelFilter = LEVELS.includes(filters?.level) ? filters.level : null;
+  const searchQuery = String(filters?.search || "")
+    .trim()
+    .toLowerCase();
+
+  const courses = await db.learningCourse.findMany({
+    where: {
+      status: "PUBLISHED",
+      ...(levelFilter ? { learningLevel: levelFilter } : {}),
+    },
+    orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
+    select: {
+      id: true,
+      title: true,
+      slug: true,
+      description: true,
+      learningLevel: true,
+      learningObjectives: true,
+      tags: true,
+      orderIndex: true,
+      modules: {
+        where: { isPublished: true },
+        orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          courseId: true,
+          submoduleTitle: true,
+          title: true,
+          slug: true,
+          level: true,
+          summary: true,
+          estimatedMinutes: true,
+          orderIndex: true,
+          _count: {
+            select: { quizQuestions: true },
+          },
+          lessons: {
+            where: { status: "PUBLISHED" },
+            orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
+            select: {
+              id: true,
+              moduleId: true,
+              submoduleTitle: true,
+              title: true,
+              slug: true,
+              summary: true,
+              estimatedDuration: true,
+              difficultyLevel: true,
+              learningObjectives: true,
+              keywords: true,
+              orderIndex: true,
+              version: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const { lessonProgressMap, moduleProgressMap, quizAttemptMap } =
+    await loadUserProgressMaps(db, userId);
+
+  const levelsSummary = createEmptyLevelsSummary();
+  let globalTotalLessons = 0;
+  let globalCompletedLessons = 0;
+  let globalTotalModules = 0;
+  let globalCompletedModules = 0;
+  const flatModules = [];
+
+  const formattedCourses = courses.map((course) => {
+    let courseTotalLessons = 0;
+    let courseCompletedLessons = 0;
+
+    const modules = (course.modules || [])
+      .map((mod) => {
+        const modLevel = mod.level || course.learningLevel || "BEGINNER";
+        const modCompletedExplicit = Boolean(moduleProgressMap[mod.id]?.isCompleted);
+        const modCompletedAt = moduleProgressMap[mod.id]?.completedAt || null;
+
+        const lessons = (mod.lessons || []).map((les) => {
+          const lp = lessonProgressMap[les.id];
+          const status = lp?.status || (modCompletedExplicit ? "COMPLETED" : "NOT_STARTED");
+          const isDone = status === "COMPLETED";
+
+          courseTotalLessons += 1;
+          globalTotalLessons += 1;
+          if (levelsSummary[modLevel]) {
+            levelsSummary[modLevel].totalLessons += 1;
+          }
+
+          if (isDone) {
+            courseCompletedLessons += 1;
+            globalCompletedLessons += 1;
+            if (levelsSummary[modLevel]) {
+              levelsSummary[modLevel].completedLessons += 1;
+            }
+          }
+
+          return {
+            id: les.id,
+            moduleId: mod.id,
+            courseId: course.id,
+            submoduleTitle: les.submoduleTitle || mod.submoduleTitle || "Materi",
+            title: les.title,
+            slug: les.slug,
+            summary: les.summary || "",
+            estimatedDuration: les.estimatedDuration || mod.estimatedMinutes || 5,
+            estimatedMinutes: les.estimatedDuration || mod.estimatedMinutes || 5,
+            difficultyLevel: les.difficultyLevel || modLevel,
+            level: les.difficultyLevel || modLevel,
+            learningObjectives: Array.isArray(les.learningObjectives)
+              ? les.learningObjectives
+              : [],
+            keywords: Array.isArray(les.keywords) ? les.keywords : [],
+            version: les.version || 1,
+            orderIndex: les.orderIndex || 1,
+            progressStatus: status,
+            completedAt: lp?.completedAt || null,
+            lastAccessedAt: lp?.lastAccessedAt || null,
+          };
+        });
+
+        const isModuleCompleted =
+          modCompletedExplicit ||
+          (lessons.length > 0 && lessons.every((l) => l.progressStatus === "COMPLETED"));
+
+        globalTotalModules += 1;
+        if (levelsSummary[modLevel]) {
+          levelsSummary[modLevel].totalModules += 1;
+        }
+        if (isModuleCompleted) {
+          globalCompletedModules += 1;
+          if (levelsSummary[modLevel]) {
+            levelsSummary[modLevel].completedModules += 1;
+          }
+        }
+
+        const completedCountInMod = lessons.filter(
+          (l) => l.progressStatus === "COMPLETED"
+        ).length;
+        const modProgressPercent =
+          lessons.length > 0
+            ? Math.round((completedCountInMod / lessons.length) * 100)
+            : isModuleCompleted
+              ? 100
+              : 0;
+
+        const formattedModule = {
+          id: mod.id,
+          courseId: course.id,
+          courseTitle: course.title,
+          courseSlug: course.slug,
+          submoduleTitle: mod.submoduleTitle || "Modul Pembelajaran",
+          title: mod.title,
+          slug: mod.slug,
+          level: modLevel,
+          summary: mod.summary || "",
+          estimatedMinutes: mod.estimatedMinutes || 5,
+          orderIndex: mod.orderIndex || 1,
+          quizCount: mod._count?.quizQuestions ?? 0,
+          bestQuizScore: quizAttemptMap[mod.id] ?? null,
+          isCompleted: isModuleCompleted,
+          completedAt: modCompletedAt,
+          completedLessonsCount: completedCountInMod,
+          totalLessonsCount: lessons.length,
+          progressPercent: modProgressPercent,
+          lessons,
+        };
+
+        const matchesSearch =
+          !searchQuery ||
+          mod.title.toLowerCase().includes(searchQuery) ||
+          (mod.summary || "").toLowerCase().includes(searchQuery) ||
+          (mod.submoduleTitle || "").toLowerCase().includes(searchQuery) ||
+          course.title.toLowerCase().includes(searchQuery) ||
+          lessons.some((l) => l.title.toLowerCase().includes(searchQuery));
+
+        if (matchesSearch) {
+          flatModules.push(formattedModule);
+        }
+
+        return matchesSearch ? formattedModule : null;
+      })
+      .filter(Boolean);
+
+    const progressPercent =
+      courseTotalLessons > 0
+        ? Math.round((courseCompletedLessons / courseTotalLessons) * 100)
+        : 0;
+
+    return {
+      id: course.id,
+      title: course.title,
+      slug: course.slug,
+      description: course.description || "",
+      learningLevel: course.learningLevel,
+      level: course.learningLevel,
+      learningObjectives: Array.isArray(course.learningObjectives)
+        ? course.learningObjectives
+        : [],
+      tags: Array.isArray(course.tags) ? course.tags : [],
+      orderIndex: course.orderIndex,
+      totalLessons: courseTotalLessons,
+      completedLessons: courseCompletedLessons,
+      progressPercent,
+      modules,
+    };
+  });
+
+  for (const lvl of LEVELS) {
+    const s = levelsSummary[lvl];
+    s.progressPercent =
+      s.totalLessons > 0
+        ? Math.round((s.completedLessons / s.totalLessons) * 100)
+        : 0;
+  }
+
+  return {
+    courses: formattedCourses,
+    modules: flatModules,
+    levelsSummary,
+    overallProgress: {
+      totalLessons: globalTotalLessons,
+      completedLessons: globalCompletedLessons,
+      totalModules: globalTotalModules,
+      completedModules: globalCompletedModules,
+      progressPercent:
+        globalTotalLessons > 0
+          ? Math.round((globalCompletedLessons / globalTotalLessons) * 100)
+          : 0,
+    },
+  };
+};
+
+/**
+ * Ambil katalog modul 3 tingkat dengan paginasi terikat (GET /api/learning/modules)
+ */
+export const getPublishedModulesCatalog = async (
+  userId = null,
+  { level, search, page = 1, limit = 50 } = {},
+  { db = prisma } = {}
+) => {
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+
+  const catalog = await getPublicLearningCatalog(
+    userId,
+    { level, search },
+    { db }
+  );
+
+  const total = catalog.modules.length;
+  const totalPages = Math.max(1, Math.ceil(total / safeLimit));
+  const offset = (safePage - 1) * safeLimit;
+  const paginatedModules = catalog.modules.slice(offset, offset + safeLimit);
+
+  return {
+    modules: paginatedModules,
+    levelsSummary: catalog.levelsSummary,
+    overallProgress: catalog.overallProgress,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages,
+    },
+  };
+};
+
+/**
+ * Ambil detail 1 materi yang dipublikasikan (berdasarkan ID/Slug lesson atau slug modul)
+ */
+export const getPublicLessonDetail = async (
+  idOrSlug,
+  userId = null,
+  { db = prisma } = {}
+) => {
+  const isUuid = UUID_REGEX.test(idOrSlug);
+
+  let lesson = await db.learningLesson.findFirst({
+    where: {
+      ...(isUuid ? { id: idOrSlug } : { slug: idOrSlug }),
+      status: "PUBLISHED",
+    },
+    include: {
+      module: {
+        include: {
+          course: true,
+          lessons: {
+            where: { status: "PUBLISHED" },
+            orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
+            select: {
+              id: true,
+              title: true,
+              slug: true,
+              orderIndex: true,
+              estimatedDuration: true,
+            },
+          },
+          _count: { select: { quizQuestions: true } },
+        },
+      },
+    },
+  });
+
+  // Fallback jika user membuka /learn/:moduleSlug
+  if (!lesson && typeof db.learningModule?.findFirst === "function") {
+    const fallbackModule = await db.learningModule.findFirst({
+      where: {
+        ...(isUuid ? { id: idOrSlug } : { slug: idOrSlug }),
+        isPublished: true,
+      },
+      include: {
+        course: true,
+        lessons: {
+          where: { status: "PUBLISHED" },
+          orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
+        },
+        _count: { select: { quizQuestions: true } },
+      },
+    });
+
+    if (fallbackModule && fallbackModule.lessons?.length > 0) {
+      const first = fallbackModule.lessons[0];
+      lesson = {
+        ...first,
+        module: {
+          ...fallbackModule,
+          lessons: fallbackModule.lessons.map((l) => ({
+            id: l.id,
+            title: l.title,
+            slug: l.slug,
+            orderIndex: l.orderIndex,
+            estimatedDuration: l.estimatedDuration,
+          })),
+        },
+      };
+    }
+  }
+
+  if (!lesson || !lesson.module?.isPublished) {
+    throw new NotFoundError(
+      "Materi pembelajaran tidak ditemukan atau belum dipublikasikan."
+    );
+  }
+
+  let progress = null;
+  if (userId) {
+    progress = await db.learningLessonProgress.findUnique({
+      where: {
+        userId_lessonId: {
+          userId,
+          lessonId: lesson.id,
+        },
+      },
+    });
+  }
+
+  return {
+    lesson: {
+      ...formatLessonDetail(lesson, lesson.module, lesson.module.course),
+      quizCount: lesson.module._count?.quizQuestions ?? 0,
+      progressStatus: progress?.status || "NOT_STARTED",
+      completedAt: progress?.completedAt || null,
+      siblingLessons: Array.isArray(lesson.module.lessons)
+        ? lesson.module.lessons
+        : [],
+    },
+  };
+};
+
+/**
+ * Ambil detail 1 modul terbit beserta materi-materinya (GET /api/learning/modules/:idOrSlug)
+ */
+export const getPublicModuleDetail = async (
+  idOrSlug,
+  userId = null,
+  { db = prisma } = {}
+) => {
+  const isUuid = UUID_REGEX.test(idOrSlug);
+
+  const mod = await db.learningModule.findFirst({
+    where: {
+      ...(isUuid ? { id: idOrSlug } : { slug: idOrSlug }),
+      isPublished: true,
+    },
+    include: {
+      course: true,
+      lessons: {
+        where: { status: "PUBLISHED" },
+        orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
+      },
+      _count: { select: { quizQuestions: true } },
+    },
+  });
+
+  if (!mod) {
+    throw new NotFoundError("Modul pembelajaran tidak ditemukan atau belum dipublikasikan.");
+  }
+
+  let modProgress = null;
+  const lessonProgMap = {};
+  if (userId) {
+    const [mp, lps] = await Promise.all([
+      db.learningProgress.findUnique({
+        where: { userId_moduleId: { userId, moduleId: mod.id } },
+      }),
+      db.learningLessonProgress.findMany({
+        where: { userId, moduleId: mod.id },
+      }),
+    ]);
+    modProgress = mp;
+    for (const lp of lps) {
+      lessonProgMap[lp.lessonId] = lp;
+    }
+  }
+
+  const formattedLessons = mod.lessons.map((les) => {
+    const lp = lessonProgMap[les.id];
+    const progressStatus =
+      lp?.status || (modProgress?.isCompleted ? "COMPLETED" : "NOT_STARTED");
+    return {
+      ...formatLessonDetail(les, mod, mod.course),
+      progressStatus,
+      completedAt: lp?.completedAt || null,
+    };
+  });
+
+  const isCompleted =
+    Boolean(modProgress?.isCompleted) ||
+    (formattedLessons.length > 0 &&
+      formattedLessons.every((l) => l.progressStatus === "COMPLETED"));
+
+  return {
+    module: {
+      id: mod.id,
+      courseId: mod.courseId,
+      courseTitle: mod.course?.title || "",
+      courseSlug: mod.course?.slug || "",
+      submoduleTitle: mod.submoduleTitle || "Modul Pembelajaran",
+      title: mod.title,
+      slug: mod.slug,
+      level: mod.level,
+      summary: mod.summary || "",
+      estimatedMinutes: mod.estimatedMinutes || 5,
+      orderIndex: mod.orderIndex || 1,
+      quizCount: mod._count?.quizQuestions ?? 0,
+      isCompleted,
+      completedAt: modProgress?.completedAt || null,
+      lessons: formattedLessons,
+    },
+  };
+};
+
+/**
+ * Catat progres belajar pengguna per lesson secara atomik di $transaction (KF-03)
+ * Status baca independen dari nilai kuis evaluasi.
+ */
+export const updateUserLessonProgress = async (
+  userId,
+  lessonId,
+  { status = "COMPLETED", progressPercent = 100 } = {},
+  { db = prisma } = {}
+) => {
+  const lesson = await db.learningLesson.findFirst({
+    where: { id: lessonId, status: "PUBLISHED" },
+    include: {
+      module: {
+        include: {
+          lessons: {
+            where: { status: "PUBLISHED" },
+            select: { id: true },
+          },
+        },
+      },
+    },
+  });
+
+  if (!lesson || !lesson.module?.isPublished) {
+    throw new NotFoundError("Materi pembelajaran tidak ditemukan.");
+  }
+
+  const normalizedStatus = ["NOT_STARTED", "IN_PROGRESS", "COMPLETED"].includes(status)
+    ? status
+    : "COMPLETED";
+  const normalizedPercent =
+    normalizedStatus === "COMPLETED"
+      ? 100
+      : normalizedStatus === "NOT_STARTED"
+        ? 0
+        : Math.min(99, Math.max(1, Number(progressPercent || 50)));
+
+  const now = new Date();
+  const publishedLessonIds = lesson.module.lessons.map((l) => l.id);
+  const totalLessonsInModule = publishedLessonIds.length || 1;
+
+  return db.$transaction(async (tx) => {
+    const lessonProgress = await tx.learningLessonProgress.upsert({
+      where: {
+        userId_lessonId: {
+          userId,
+          lessonId: lesson.id,
+        },
+      },
+      update: {
+        status: normalizedStatus,
+        progressPercent: normalizedPercent,
+        completedAt: normalizedStatus === "COMPLETED" ? now : null,
+        lastAccessedAt: now,
+      },
+      create: {
+        userId,
+        courseId: lesson.module.courseId,
+        moduleId: lesson.moduleId,
+        lessonId: lesson.id,
+        status: normalizedStatus,
+        progressPercent: normalizedPercent,
+        startedAt: now,
+        completedAt: normalizedStatus === "COMPLETED" ? now : null,
+        lastAccessedAt: now,
+      },
+    });
+
+    const completedLessonsInModule = await tx.learningLessonProgress.count({
+      where: {
+        userId,
+        moduleId: lesson.moduleId,
+        lessonId: { in: publishedLessonIds },
+        status: "COMPLETED",
+      },
+    });
+
+    const isModuleCompleted = completedLessonsInModule >= totalLessonsInModule;
+
+    await tx.learningProgress.upsert({
+      where: {
+        userId_moduleId: {
+          userId,
+          moduleId: lesson.moduleId,
+        },
+      },
+      update: {
+        isCompleted: isModuleCompleted,
+        completedAt: isModuleCompleted ? now : null,
+      },
+      create: {
+        userId,
+        moduleId: lesson.moduleId,
+        isCompleted: isModuleCompleted,
+        completedAt: isModuleCompleted ? now : null,
+      },
+    });
+
+    return {
+      lessonProgress,
+      isModuleCompleted,
+      completedLessonsInModule,
+      totalLessonsInModule,
+    };
+  });
+};
+
+/**
+ * Catat progres belajar pengguna per modul secara atomik di $transaction (POST /api/learning/modules/:id/progress)
+ */
+export const updateUserModuleProgress = async (
+  userId,
+  moduleId,
+  { completed = true } = {},
+  { db = prisma } = {}
+) => {
+  const mod = await db.learningModule.findFirst({
+    where: { id: moduleId, isPublished: true },
+    include: {
+      lessons: {
+        where: { status: "PUBLISHED" },
+        select: { id: true },
+      },
+    },
+  });
+
+  if (!mod) {
+    throw new NotFoundError("Modul pembelajaran tidak ditemukan.");
+  }
+
+  const isCompleted = Boolean(completed);
+  const targetStatus = isCompleted ? "COMPLETED" : "IN_PROGRESS";
+  const targetPercent = isCompleted ? 100 : 50;
+  const now = new Date();
+
+  return db.$transaction(async (tx) => {
+    const moduleProgress = await tx.learningProgress.upsert({
+      where: {
+        userId_moduleId: {
+          userId,
+          moduleId: mod.id,
+        },
+      },
+      update: {
+        isCompleted,
+        completedAt: isCompleted ? now : null,
+      },
+      create: {
+        userId,
+        moduleId: mod.id,
+        isCompleted,
+        completedAt: isCompleted ? now : null,
+      },
+    });
+
+    for (const les of mod.lessons || []) {
+      await tx.learningLessonProgress.upsert({
+        where: {
+          userId_lessonId: {
+            userId,
+            lessonId: les.id,
+          },
+        },
+        update: {
+          status: targetStatus,
+          progressPercent: targetPercent,
+          completedAt: isCompleted ? now : null,
+          lastAccessedAt: now,
+        },
+        create: {
+          userId,
+          courseId: mod.courseId,
+          moduleId: mod.id,
+          lessonId: les.id,
+          status: targetStatus,
+          progressPercent: targetPercent,
+          startedAt: now,
+          completedAt: isCompleted ? now : null,
+          lastAccessedAt: now,
+        },
+      });
+    }
+
+    return {
+      moduleProgress,
+      isModuleCompleted: isCompleted,
+      updatedLessonsCount: (mod.lessons || []).length,
+    };
+  });
+};
+
+// ============================================================================
+// CATATAN BELAJAR PENGGUNA (Study Notes - Anti-IDOR userId Ownership)
+// ============================================================================
+
+export const getUserLearningNotes = async (
+  userId,
+  lessonIdOrOptions = null,
+  { db = prisma } = {}
+) => {
+  const isOptionsObj =
+    lessonIdOrOptions && typeof lessonIdOrOptions === "object";
+  const lessonId = isOptionsObj
+    ? lessonIdOrOptions.lessonId || null
+    : lessonIdOrOptions || null;
+  const rawLimit = isOptionsObj ? lessonIdOrOptions.limit : 50;
+  const safeLimit = Math.min(100, Math.max(1, Number(rawLimit) || 50));
+
+  const where = { userId };
+  if (lessonId) where.lessonId = lessonId;
+
+  return db.learningNote.findMany({
+    where,
+    include: {
+      lesson: { select: { id: true, title: true, slug: true } },
+    },
+    orderBy: { updatedAt: "desc" },
+    take: safeLimit,
+  });
+};
+
+export const createUserLearningNote = async (
+  userId,
+  { lessonId, title, content },
+  { db = prisma } = {}
+) => {
+  const lesson = await db.learningLesson.findUnique({
+    where: { id: lessonId },
+    select: { id: true, moduleId: true, title: true },
+  });
+  if (!lesson) {
+    throw new NotFoundError("Materi terkait catatan tidak ditemukan.");
+  }
+
+  const trimmedContent = sanitizeText(content || "");
+  if (!trimmedContent) {
+    throw new ValidationError("Isi catatan belajar tidak boleh kosong.");
+  }
+
+  return db.learningNote.create({
+    data: {
+      userId,
+      lessonId,
+      moduleId: lesson.moduleId,
+      title: sanitizeText(title || lesson.title),
+      content: trimmedContent,
+    },
+    include: {
+      lesson: { select: { id: true, title: true, slug: true } },
+    },
+  });
+};
+
+export const updateUserLearningNote = async (
+  userId,
+  noteId,
+  { title, content },
+  { db = prisma } = {}
+) => {
+  const existing = await db.learningNote.findUnique({ where: { id: noteId } });
+  if (!existing || existing.userId !== userId) {
+    throw new NotFoundError("Catatan belajar tidak ditemukan.");
+  }
+
+  return db.learningNote.update({
+    where: { id: noteId },
+    data: {
+      ...(title !== undefined ? { title: sanitizeText(title) } : {}),
+      ...(content !== undefined ? { content: sanitizeText(content) } : {}),
+    },
+    include: {
+      lesson: { select: { id: true, title: true, slug: true } },
+    },
+  });
+};
+
+export const deleteUserLearningNote = async (
+  userId,
+  noteId,
+  { db = prisma } = {}
+) => {
+  const existing = await db.learningNote.findUnique({ where: { id: noteId } });
+  if (!existing || existing.userId !== userId) {
+    throw new NotFoundError("Catatan belajar tidak ditemukan.");
+  }
+
+  await db.learningNote.delete({ where: { id: noteId } });
+  return { id: noteId };
+};

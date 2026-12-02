@@ -36,7 +36,10 @@ export const clearStoredSession = () => {
  * Helper fetch standar yang otomatis menyertakan header Authorization Bearer JWT
  * dan mengekstrak pesan error terstruktur dari backend.
  */
-export async function apiRequest(path, { method = "GET", body, headers = {}, token } = {}) {
+export async function apiRequest(
+  path,
+  { method = "GET", body, headers = {}, token, signal } = {}
+) {
   const activeToken = token !== undefined ? token : getStoredToken();
 
   const requestHeaders = {
@@ -56,6 +59,7 @@ export async function apiRequest(path, { method = "GET", body, headers = {}, tok
     method,
     headers: requestHeaders,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal,
   });
 
   let payload = null;
@@ -140,22 +144,73 @@ export const adminApi = {
 // USER LEARNING EXPERIENCE API
 // ==========================================
 
-export const learningApi = {
-  getCatalog: () => apiRequest("/learning/courses"),
-  getLessonDetail: (idOrSlug) => apiRequest(`/learning/lessons/${encodeURIComponent(idOrSlug)}`),
-  updateLessonProgress: (lessonId, data = { status: "COMPLETED", progressPercent: 100 }) =>
-    apiRequest(`/learning/lessons/${lessonId}/progress`, { method: "POST", body: data }),
+const buildLearningQuery = (params = {}) => {
+  const sp = new URLSearchParams();
+  if (params.level && params.level !== "ALL") sp.set("level", params.level);
+  if (params.search && String(params.search).trim()) {
+    sp.set("search", String(params.search).trim());
+  }
+  if (params.page) sp.set("page", String(params.page));
+  if (params.limit) sp.set("limit", String(params.limit));
+  const qs = sp.toString();
+  return qs ? `?${qs}` : "";
+};
 
-  getNotes: (lessonId) =>
-    apiRequest(`/learning/notes${lessonId ? `?lessonId=${encodeURIComponent(lessonId)}` : ""}`),
+export const learningApi = {
+  getCatalog: (params = {}, options = {}) =>
+    apiRequest(`/learning/courses${buildLearningQuery(params)}`, {
+      signal: options.signal,
+    }),
+  getCourses: (params = {}, options = {}) =>
+    learningApi.getCatalog(params, options),
+  getModules: (params = {}, options = {}) =>
+    apiRequest(`/learning/modules${buildLearningQuery(params)}`, {
+      signal: options.signal,
+    }),
+  getModuleDetail: (idOrSlug, options = {}) =>
+    apiRequest(`/learning/modules/${encodeURIComponent(idOrSlug)}`, {
+      signal: options.signal,
+    }),
+  getLessonDetail: (idOrSlug, options = {}) =>
+    apiRequest(`/learning/lessons/${encodeURIComponent(idOrSlug)}`, {
+      signal: options.signal,
+    }),
+  getLessonBySlug: (slug, options = {}) =>
+    learningApi.getLessonDetail(slug, options),
+  updateLessonProgress: (
+    lessonId,
+    data = { status: "COMPLETED", progressPercent: 100 }
+  ) =>
+    apiRequest(`/learning/lessons/${encodeURIComponent(lessonId)}/progress`, {
+      method: "POST",
+      body: data,
+    }),
+  updateModuleProgress: (moduleId, data = { completed: true }) =>
+    apiRequest(`/learning/modules/${encodeURIComponent(moduleId)}/progress`, {
+      method: "POST",
+      body: data,
+    }),
+
+  getNotes: (lessonId, options = {}) =>
+    apiRequest(
+      `/learning/notes${lessonId ? `?lessonId=${encodeURIComponent(lessonId)}` : ""}`,
+      { signal: options.signal }
+    ),
   createNote: (data) => apiRequest("/learning/notes", { method: "POST", body: data }),
   updateNote: (noteId, data) =>
-    apiRequest(`/learning/notes/${noteId}`, { method: "PUT", body: data }),
-  deleteNote: (noteId) => apiRequest(`/learning/notes/${noteId}`, { method: "DELETE" }),
+    apiRequest(`/learning/notes/${encodeURIComponent(noteId)}`, {
+      method: "PUT",
+      body: data,
+    }),
+  deleteNote: (noteId) =>
+    apiRequest(`/learning/notes/${encodeURIComponent(noteId)}`, {
+      method: "DELETE",
+    }),
 
-  getModuleQuiz: (moduleId) => apiRequest(`/learning/modules/${moduleId}/quiz`),
+  getModuleQuiz: (moduleId) =>
+    apiRequest(`/learning/modules/${encodeURIComponent(moduleId)}/quiz`),
   submitModuleQuiz: (moduleId, answers) =>
-    apiRequest(`/learning/modules/${moduleId}/quiz/submit`, {
+    apiRequest(`/learning/modules/${encodeURIComponent(moduleId)}/quiz/submit`, {
       method: "POST",
       body: { answers },
     }),
