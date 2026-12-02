@@ -8,12 +8,10 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
-  Code2,
   Copy,
   Eye,
   FileQuestion,
   Image as ImageIcon,
-  Info,
   Italic,
   Link2,
   List,
@@ -21,11 +19,9 @@ import {
   Minus,
   MoreHorizontal,
   Plus,
-  Quote,
   Redo2,
   RefreshCw,
   Search,
-  Sparkles,
   Strikethrough,
   Table as TableIcon,
   Trash2,
@@ -36,7 +32,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { adminApi } from "../../services/apiClient";
 import StructuredLessonRenderer from "../learning/StructuredLessonRenderer";
-import { LEVEL_META, LevelBadge, slugifyTitle } from "./adminConstants";
+import { LevelBadge, slugifyTitle } from "./adminConstants";
 
 // ============================================================================
 // CONVERTER: STRUCTURED BLOCKS <-> SINGLE CONTINUOUS WYSIWYG HTML DOCUMENT

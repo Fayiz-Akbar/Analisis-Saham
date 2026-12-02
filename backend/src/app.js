@@ -19,13 +19,25 @@ app.use(
     contentSecurityPolicy: process.env.NODE_ENV === "production" ? undefined : false,
   })
 );
+const allowedOrigins = new Set(
+  [
+    process.env.FRONTEND_URL,
+    ...(process.env.CORS_ORIGINS || "").split(",").map((s) => s.trim()),
+  ].filter(Boolean)
+);
+
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || /^http:\/\/localhost(:\d+)?$/.test(origin)) {
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.has(origin)) return callback(null, true);
+      if (
+        process.env.NODE_ENV !== "production" &&
+        /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+      ) {
         return callback(null, true);
       }
-      callback(null, true);
+      return callback(new Error("Origin tidak diizinkan oleh kebijakan CORS."));
     },
     credentials: true,
   })

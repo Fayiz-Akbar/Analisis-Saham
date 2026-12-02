@@ -2,10 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
-  BookOpen,
   ChevronDown,
   ChevronRight,
-  ExternalLink,
   FileQuestion,
   FileText,
   FolderOpen,
@@ -18,7 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { adminApi } from "../../services/apiClient";
-import { LEVEL_META, LevelBadge, slugifyTitle } from "./adminConstants";
+import { LEVEL_META, slugifyTitle } from "./adminConstants";
 
 function StatusBadge({ status }) {
   const isPublished =
@@ -65,7 +63,7 @@ export default function AdminCurriculumManager({
   const [formSubmodule, setFormSubmodule] = useState("");
   const [formStatus, setFormStatus] = useState("PUBLISHED");
   const [formEstimatedMinutes, setFormEstimatedMinutes] = useState(5);
-  const [formCourseId, setFormCourseId] = useState("");
+  const [_formCourseId, setFormCourseId] = useState("");
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
