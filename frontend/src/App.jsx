@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef, Suspense, lazy } from "react";
+import React, { Component, useState, useEffect, useCallback, useRef, Suspense, lazy } from "react";
 // Context Autentikasi & RBAC
 import { AuthProvider } from "./context/AuthContext";
 import AuthModal from "./components/auth/AuthModal";
@@ -10,11 +10,13 @@ import { Idx80TickerTapeBar } from "./components/ui/stock-market-tracker-chart";
 // Search Components (TradingView Style)
 import SearchModal from "./components/search/SearchModal";
 
-// Feature / View Components (Dashboard dimuat langsung, view sekunder di-lazy load untuk performa bundle)
+// Feature / View Components (Landing & Dashboard dimuat langsung, view sekunder di-lazy load untuk performa bundle)
+import LandingPage from "./components/landing/LandingPage";
 import DashboardView from "./components/dashboard/DashboardView";
 const StockDetailCard = lazy(() => import("./components/stock-detail/StockDetailCard"));
 const StockTableView = lazy(() => import("./components/views/StockTableView"));
 const WatchlistView = lazy(() => import("./components/views/WatchlistView"));
+const ComparisonView = lazy(() => import("./components/views/ComparisonView"));
 const PlaceholderView = lazy(() => import("./components/views/PlaceholderView"));
 const AdminDashboardPage = lazy(() => import("./components/admin/AdminDashboardPage"));
 const AdminLoginPage = lazy(() => import("./components/admin/AdminLoginPage"));
@@ -22,10 +24,11 @@ const UserLearningPage = lazy(() => import("./components/learning/UserLearningPa
 
 const THEME_STORAGE_KEY = "investpedia_theme";
 const VALID_RANGES = new Set(["1d", "1mo", "3mo", "1y", "5y", "max"]);
-const VALID_DETAIL_TABS = new Set(["all", "pillars", "statements", "glossary", "news"]);
+const VALID_DETAIL_TABS = new Set(["all", "pillars", "statements", "compare", "glossary", "news"]);
 
 const TAB_TO_PATH = {
-  dashboard: "/",
+  landing: "/",
+  dashboard: "/dashboard",
   market: "/market",
   screener: "/screener",
   "category-table": "/kategori",
@@ -54,11 +57,12 @@ const getInitialDarkMode = () => {
 
 const parseRouteFromLocation = () => {
   const fallback = {
-    tab: "dashboard",
+    tab: "landing",
     symbol: "BBCA",
     range: "1y",
     detailSubTab: "all",
     sector: "ALL",
+    compareSymbols: [],
   };
   if (typeof window === "undefined") return fallback;
 
@@ -78,9 +82,13 @@ const parseRouteFromLocation = () => {
       range: VALID_RANGES.has(rawRange) ? rawRange : "1y",
       detailSubTab: VALID_DETAIL_TABS.has(rawSubTab) ? rawSubTab : "all",
       sector: "ALL",
+      compareSymbols: [],
     };
   }
 
+  if (lowerPath === "/dashboard") {
+    return { ...fallback, tab: "dashboard" };
+  }
   if (lowerPath === "/admin" || lowerPath.startsWith("/admin/")) {
     return { ...fallback, tab: "admin" };
   }
@@ -97,7 +105,15 @@ const parseRouteFromLocation = () => {
   }
   if (lowerPath === "/watchlist") return { ...fallback, tab: "watchlist" };
   if (lowerPath === "/market") return { ...fallback, tab: "market" };
-  if (lowerPath === "/komparasi") return { ...fallback, tab: "komparasi" };
+  if (lowerPath === "/komparasi") {
+    const rawSyms = params.get("symbols") || "";
+    const compareSymbols = rawSyms
+      .split(",")
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean)
+      .slice(0, 4);
+    return { ...fallback, tab: "komparasi", compareSymbols };
+  }
   if (lowerPath === "/portofolio") return { ...fallback, tab: "portofolio" };
   if (lowerPath === "/simulasi") return { ...fallback, tab: "simulasi" };
   if (lowerPath === "/learning") return { ...fallback, tab: "learning" };
@@ -124,8 +140,64 @@ const buildUrlFromRoute = (route) => {
     return `${basePath}${qs ? `?${qs}` : ""}`;
   }
 
+  if (route.tab === "komparasi") {
+    const syms = Array.isArray(route.compareSymbols)
+      ? route.compareSymbols.filter(Boolean).slice(0, 4)
+      : [];
+    return syms.length > 0 ? `/komparasi?symbols=${encodeURIComponent(syms.join(","))}` : "/komparasi";
+  }
+
   return TAB_TO_PATH[route.tab] || "/";
 };
+
+class RouteErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: "" };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, errorMessage: error?.message || "Terjadi kesalahan saat menampilkan halaman." };
+  }
+
+  componentDidCatch(error, info) {
+    console.error("RouteErrorBoundary menangkap error halaman:", error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="max-w-lg mx-auto my-12 p-6 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-[#0f1014] text-center space-y-3">
+          <h2 className="text-base font-bold text-zinc-900 dark:text-white">
+            Gagal Memuat Halaman
+          </h2>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            {this.state.errorMessage}
+          </p>
+          <div className="flex items-center justify-center gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false, errorMessage: "" })}
+              className="px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 cursor-pointer"
+            >
+              Coba Lagi
+            </button>
+            {this.props.onBackToDashboard && (
+              <button
+                type="button"
+                onClick={this.props.onBackToDashboard}
+                className="px-4 py-2 rounded-lg text-xs font-semibold border border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-300 cursor-pointer"
+              >
+                Ke Dashboard
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function App() {
   const [darkMode, setDarkMode] = useState(getInitialDarkMode);
@@ -175,6 +247,9 @@ export default function App() {
         tab: nextTab,
         sector: nextTab === "screener" ? "ALL" : prev.sector,
       }));
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
     },
     [commitRoute]
   );
@@ -204,7 +279,8 @@ export default function App() {
       learning: "Learning | Investpedia",
       ai: "AI Assistant | Investpedia",
       admin: "Portal Admin | Investpedia",
-      dashboard: "Investpedia",
+      dashboard: "Dashboard Pasar | Investpedia",
+      landing: "Investpedia — Analisis Fundamental & Edukasi Saham IDX",
     };
     document.title = titleMap[activeTab] || "Investpedia";
   }, [activeTab, selectedSymbol, tableSector]);
@@ -374,14 +450,41 @@ export default function App() {
     [commitRoute]
   );
 
+  // Aksi membuka halaman Stock Comparison dengan daftar emiten terpilih dari Screener
+  const handleCompareStocks = useCallback(
+    (symbols = []) => {
+      const cleaned = (Array.isArray(symbols) ? symbols : [])
+        .map((s) => String(s || "").trim().toUpperCase())
+        .filter(Boolean)
+        .slice(0, 4);
+      commitRoute((prev) => ({
+        ...prev,
+        tab: "komparasi",
+        compareSymbols: cleaned,
+      }));
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    },
+    [commitRoute]
+  );
+
   return (
     <AuthProvider>
       <div
-        className={`min-h-screen ${
+        className={`min-h-screen overflow-x-clip ${
           darkMode ? "dark bg-[#080808] text-[#F5F5F5]" : "bg-white text-slate-900"
         } transition-colors duration-200 flex flex-col`}
       >
-        {activeTab === "login" ? (
+        {activeTab === "landing" ? (
+          <LandingPage
+            onNavigateTab={setActiveTab}
+            onSelectStock={handleSelectFromAnywhere}
+            onOpenSearch={() => setShowSearchModal(true)}
+            darkMode={darkMode}
+            toggleDarkMode={toggleDarkMode}
+          />
+        ) : activeTab === "login" ? (
           <Suspense
             fallback={
               <div className="min-h-screen bg-[#F4F6FA] dark:bg-[#080808] flex items-center justify-center text-xs text-slate-500">
@@ -397,7 +500,7 @@ export default function App() {
                   setActiveTab("dashboard");
                 }
               }}
-              onBackToDashboard={() => setActiveTab("dashboard")}
+              onBackToDashboard={() => setActiveTab("landing")}
             />
           </Suspense>
         ) : activeTab === "admin" ? (
@@ -429,12 +532,16 @@ export default function App() {
             <Idx80TickerTapeBar className="w-full" />
 
             {/* Konten Halaman */}
-            <main className="flex-1 max-w-[98%] mx-auto w-full px-3 sm:px-4 lg:px-6 py-6">
-              <Suspense
-                fallback={
-                  <div className="p-6 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse h-80" />
-                }
+            <main className="flex-1 max-w-full sm:max-w-[98%] mx-auto w-full px-3 sm:px-4 lg:px-6 py-4 sm:py-6">
+              <RouteErrorBoundary
+                key={`${activeTab}:${selectedSymbol}`}
+                onBackToDashboard={() => setActiveTab("dashboard")}
               >
+                <Suspense
+                  fallback={
+                    <div className="p-6 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse h-80" />
+                  }
+                >
                 {/* ========================================================
                     1. DASHBOARD: Kartu Geser Saham (Carousel / Slider)
                     ======================================================== */}
@@ -457,6 +564,8 @@ export default function App() {
                       onRangeChange={handleRangeChange}
                       subTab={detailSubTab}
                       onSubTabChange={handleDetailSubTabChange}
+                      onCompareStocks={handleCompareStocks}
+                      onSelectStock={handleSelectFromAnywhere}
                       isDarkMode={darkMode}
                       isLoading={isLoading}
                       error={loadError}
@@ -474,9 +583,10 @@ export default function App() {
                     ======================================================== */}
                 {(activeTab === "category-table" || activeTab === "screener") && (
                   <StockTableView
+                    key={`screener-${tableSector}`}
                     initialSector={tableSector}
                     onSelectStock={handleSelectFromAnywhere}
-                    onBackToDashboard={() => setActiveTab("dashboard")}
+                    onCompareStocks={handleCompareStocks}
                   />
                 )}
 
@@ -491,20 +601,33 @@ export default function App() {
                 )}
 
                 {/* ========================================================
+                    6. STOCK COMPARISON (PERBANDINGAN MULTI-EMITEN 2–4 SAHAM)
+                    ======================================================== */}
+                {activeTab === "komparasi" && (
+                  <ComparisonView
+                    initialSymbols={route.compareSymbols}
+                    onSymbolsChange={(nextSymbols) =>
+                      commitRoute(
+                        (prev) => ({
+                          ...prev,
+                          tab: "komparasi",
+                          compareSymbols: nextSymbols,
+                        }),
+                        { replace: true }
+                      )
+                    }
+                    onSelectStock={handleSelectFromAnywhere}
+                    isDarkMode={darkMode}
+                  />
+                )}
+
+                {/* ========================================================
                     HALAMAN LAIN (Sprint Mendatang)
                     ======================================================== */}
                 {activeTab === "market" && (
                   <PlaceholderView
                     title="Market & Sentiment"
                     description="Dasbor makroekonomi pergerakan IHSG, bursa global, komoditas, dan sentimen berita pasar akan diimplementasikan pada sprint mendatang."
-                    onBackToDashboard={() => setActiveTab("dashboard")}
-                  />
-                )}
-
-                {activeTab === "komparasi" && (
-                  <PlaceholderView
-                    title="Stock Comparison"
-                    description="Komparasi multi-emiten (2–4 saham) secara side-by-side akan diimplementasikan pada sprint mendatang."
                     onBackToDashboard={() => setActiveTab("dashboard")}
                   />
                 )}
@@ -528,7 +651,8 @@ export default function App() {
                 {activeTab === "learning" && <UserLearningPage defaultOpenAi={false} />}
 
                 {activeTab === "ai" && <UserLearningPage defaultOpenAi={true} />}
-              </Suspense>
+                </Suspense>
+              </RouteErrorBoundary>
             </main>
           </>
         )}

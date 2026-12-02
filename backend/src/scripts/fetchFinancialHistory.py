@@ -1,5 +1,8 @@
 import sys
+import re
 import json
+import urllib.parse
+import urllib.request
 import yfinance as yf
 import pandas as pd
 
@@ -11,6 +14,179 @@ def safe_float(val):
         return None if pd.isna(f) else f
     except:
         return None
+
+
+def translate_to_indonesian(text):
+    """Menerjemahkan ringkasan profil perusahaan ke Bahasa Indonesia secara aman."""
+    if not text or not isinstance(text, str):
+        return None
+    cleaned = " ".join(text.split())
+    if not cleaned:
+        return None
+
+    sentences = re.split(r"(?<=[.!?])\s+", cleaned)
+    chunks = []
+    current = ""
+    for sentence in sentences:
+        if len(current) + len(sentence) + 1 <= 1300:
+            current = f"{current} {sentence}".strip()
+        else:
+            if current:
+                chunks.append(current)
+            current = sentence[:1300]
+    if current:
+        chunks.append(current)
+
+    translated_parts = []
+    for chunk in chunks:
+        try:
+            url = (
+                "https://translate.googleapis.com/translate_a/single"
+                f"?client=gtx&sl=en&tl=id&dt=t&q={urllib.parse.quote(chunk)}"
+            )
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
+            )
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            if isinstance(data, list) and data and isinstance(data[0], list):
+                part = "".join(seg[0] for seg in data[0] if isinstance(seg, list) and seg and seg[0])
+                if part.strip():
+                    translated_parts.append(part.strip())
+                    continue
+            return None
+        except Exception:
+            return None
+
+    result = " ".join(translated_parts).strip()
+    return result or None
+
+
+def build_company_profile(info):
+    """Menyusun profil bisnis & jajaran manajemen emiten dari Yahoo Finance API."""
+    if not isinstance(info, dict):
+        return None
+
+    raw_summary = info.get("longBusinessSummary")
+    summary_en = " ".join(str(raw_summary).split()) if isinstance(raw_summary, str) and raw_summary.strip() else None
+    summary_id = translate_to_indonesian(summary_en) if summary_en else None
+
+    raw_officers = info.get("companyOfficers") or []
+    officers = []
+    for off in raw_officers[:6]:
+        if isinstance(off, dict) and off.get("name"):
+            clean_name = " ".join(str(off.get("name")).split())
+            clean_title = " ".join(str(off.get("title") or "").split())
+            officers.append({
+                "name": clean_name,
+                "title": clean_title or "Direksi & Manajemen",
+                "age": off.get("age") if isinstance(off.get("age"), int) else None,
+            })
+
+    address_parts = [
+        " ".join(str(p).split())
+        for p in [info.get("address1"), info.get("address2")]
+        if isinstance(p, str) and p.strip()
+    ]
+
+    emp_raw = info.get("fullTimeEmployees")
+    employees = None
+    try:
+        if emp_raw is not None and not pd.isna(emp_raw):
+            employees = int(emp_raw)
+    except Exception:
+        employees = None
+
+    website = info.get("website")
+    if isinstance(website, str) and website.strip() and not website.startswith(("http://", "https://")):
+        website = f"https://{website.strip()}"
+
+    ir_website = info.get("irWebsite")
+    if isinstance(ir_website, str) and ir_website.strip() and not ir_website.startswith(("http://", "https://")):
+        ir_website = f"https://{ir_website.strip()}"
+
+    return {
+        "longName": info.get("longName") or info.get("shortName"),
+        "sector": info.get("sectorDisp") or info.get("sector"),
+        "industry": info.get("industryDisp") or info.get("industry"),
+        "summaryId": summary_id,
+        "summaryEn": summary_en,
+        "summary": summary_id or summary_en,
+        "website": website.strip() if isinstance(website, str) and website.strip() else None,
+        "irWebsite": ir_website.strip() if isinstance(ir_website, str) and ir_website.strip() else None,
+        "address": ", ".join(address_parts) if address_parts else None,
+        "city": info.get("city"),
+        "country": info.get("country"),
+        "phone": info.get("phone"),
+        "fullTimeEmployees": employees,
+        "officers": officers,
+    }
+
+
+def normalize_info_trailing_eps(
+    info_eps,
+    financial_currency,
+    trading_currency,
+    usd_to_idr,
+    ttm_net_inc,
+    annual_items,
+    quarterly_items,
+    info,
+):
+    ref_usd_eps = None
+    shares = safe_float(info.get("sharesOutstanding"))
+    if ttm_net_inc is not None and shares and shares > 0:
+        ref_usd_eps = ttm_net_inc / shares
+    elif quarterly_items:
+        q_eps_list = [q["eps"] for q in quarterly_items if q.get("eps") is not None]
+        if len(q_eps_list) >= 2:
+            ref_usd_eps = sum(q_eps_list)
+    if ref_usd_eps is None and annual_items:
+        for a in reversed(annual_items):
+            if a.get("eps") is not None:
+                ref_usd_eps = a["eps"]
+                break
+
+    if info_eps is None:
+        if ref_usd_eps is not None:
+            if financial_currency == "USD":
+                eps_usd = round(ref_usd_eps, 4) if abs(ref_usd_eps) < 1 else round(ref_usd_eps, 2)
+                return eps_usd, round(ref_usd_eps * usd_to_idr, 2)
+            return round(ref_usd_eps, 2), round(ref_usd_eps, 2)
+        return None, None
+
+    if financial_currency != "USD":
+        val = round(info_eps, 2)
+        return val, val
+
+    # Yahoo Finance frequently returns trailingEps in trading currency (IDR) while financials are in USD.
+    is_already_idr = False
+    if trading_currency == "IDR":
+        price = safe_float(
+            info.get("currentPrice")
+            or info.get("regularMarketPrice")
+            or info.get("previousClose")
+        )
+        trailing_pe = safe_float(info.get("trailingPE"))
+        if price and trailing_pe and abs(trailing_pe) > 0:
+            implied_idr_eps = price / trailing_pe
+            if abs(info_eps - implied_idr_eps) <= abs(info_eps * usd_to_idr - implied_idr_eps):
+                is_already_idr = True
+        elif ref_usd_eps is not None and abs(ref_usd_eps) > 0:
+            err_as_usd = abs(info_eps - ref_usd_eps) / abs(ref_usd_eps)
+            err_as_idr = abs((info_eps / usd_to_idr) - ref_usd_eps) / abs(ref_usd_eps)
+            if err_as_idr < err_as_usd:
+                is_already_idr = True
+
+    if is_already_idr:
+        eps_idr = round(info_eps, 2)
+        raw_usd = info_eps / usd_to_idr
+        eps_usd = round(raw_usd, 4) if abs(raw_usd) < 1 else round(raw_usd, 2)
+        return eps_usd, eps_idr
+
+    eps_usd = round(info_eps, 4) if abs(info_eps) < 1 else round(info_eps, 2)
+    return eps_usd, round(info_eps * usd_to_idr, 2)
 
 def main():
     if len(sys.argv) < 2:
@@ -288,22 +464,18 @@ def main():
             ttm_liab = latest_q.get('totalLiabilities')
             ttm_cash = latest_q.get('cashEquivalents')
 
-            # Trailing EPS
-            ttm_eps_raw = safe_float(info.get('trailingEps'))
-            if ttm_eps_raw is None and quarterly_items:
-                q_eps_list = [q['eps'] for q in quarterly_items if q.get('eps') is not None]
-                if q_eps_list:
-                    ttm_eps_raw = sum(q_eps_list)
-
-            ttm_eps = None
-            ttm_eps_idr = None
-            if ttm_eps_raw is not None:
-                if financial_currency == 'USD':
-                    ttm_eps = round(ttm_eps_raw, 4) if abs(ttm_eps_raw) < 1 else round(ttm_eps_raw, 2)
-                    ttm_eps_idr = round(ttm_eps_raw * usd_to_idr, 2)
-                else:
-                    ttm_eps = round(ttm_eps_raw, 2)
-                    ttm_eps_idr = ttm_eps
+            # Trailing EPS (deteksi akurat satuan IDR vs USD pada ticker.info)
+            trading_currency = info.get('currency') or 'IDR'
+            ttm_eps, ttm_eps_idr = normalize_info_trailing_eps(
+                safe_float(info.get('trailingEps')),
+                financial_currency,
+                trading_currency,
+                usd_to_idr,
+                ttm_net_inc,
+                annual_items,
+                quarterly_items,
+                info,
+            )
 
             ttm_npm = round((ttm_net_inc / ttm_rev * 100), 2) if (ttm_rev and ttm_net_inc is not None and ttm_rev > 0) else None
             ttm_roe = round((ttm_net_inc / ttm_equity * 100), 2) if (ttm_equity and ttm_net_inc is not None and ttm_equity > 0) else None
@@ -409,7 +581,35 @@ def main():
             pe_ratio = safe_float(info.get('trailingPE'))
             forward_pe = safe_float(info.get('forwardPE'))
             pbv_ratio = safe_float(info.get('priceToBook'))
-            eps = safe_float(info.get('trailingEps'))
+            trading_currency = info.get('currency') or 'IDR'
+            latest_equity_idr = (
+                (ttm_item.get('totalEquityIdr') if ttm_item else None)
+                or (annual_items[-1].get('totalEquityIdr') if annual_items else None)
+            )
+            if (
+                financial_currency == 'USD'
+                and trading_currency == 'IDR'
+                and market_cap
+                and market_cap > 0
+                and latest_equity_idr
+                and latest_equity_idr > 0
+            ):
+                computed_pbv = round(market_cap / latest_equity_idr, 2)
+                if pbv_ratio is None or pbv_ratio > computed_pbv * 50:
+                    pbv_ratio = computed_pbv
+
+            eps_stat, eps_stat_idr = normalize_info_trailing_eps(
+                safe_float(info.get('trailingEps')),
+                financial_currency,
+                trading_currency,
+                usd_to_idr,
+                ttm_item.get('netIncome') if ttm_item else None,
+                annual_items,
+                quarterly_items,
+                info,
+            )
+            eps = eps_stat if eps_stat is not None else (ttm_item.get('eps') if ttm_item else None)
+            eps_idr = eps_stat_idr if eps_stat_idr is not None else (ttm_item.get('epsIdr') if ttm_item else None)
             info_roa_stat = safe_float(info.get('returnOnAssets'))
             roa_stat = round(info_roa_stat * 100, 2) if info_roa_stat is not None else None
 
@@ -425,6 +625,7 @@ def main():
                 "dividendYield": div_yield,
                 "dividendRate": div_rate,
                 "eps": eps,
+                "epsIdr": eps_idr,
                 "roa": roa_stat,
                 "beta": beta,
                 "sector": info.get('sector'),
@@ -452,6 +653,8 @@ def main():
         except Exception:
             pass
 
+        company_profile = build_company_profile(info)
+
         output = {
             "success": True,
             "symbol": raw_symbol,
@@ -459,6 +662,7 @@ def main():
             "financialCurrency": financial_currency,
             "usdToIdrRate": round(usd_to_idr, 2),
             "keyStatistics": key_stats,
+            "companyProfile": company_profile,
             "annual": annual_items,
             "quarterly": quarterly_items,
             "ttm": ttm_item,

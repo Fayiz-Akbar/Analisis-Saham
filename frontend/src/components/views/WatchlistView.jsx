@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Star, RefreshCw, Layers } from "lucide-react";
+import { Star, Layers } from "lucide-react";
+import { useWatchlist } from "@/lib/watchlist";
 
 /**
  * Format Angka Finansial Standar Indonesia (Rupiah, Volume Lembar, & Kap Pasar)
@@ -127,7 +128,7 @@ const ProfessionalCard = ({ isActive, children, className = "" }) => {
             : "border-zinc-200/80 dark:border-white/[0.08] shadow-xs hover:shadow-md"
         } transition-all duration-200`}
       >
-        <div className="relative z-10 p-5">{children}</div>
+        <div className="relative z-10 p-4 sm:p-5">{children}</div>
       </div>
     </div>
   );
@@ -158,7 +159,10 @@ const InteractiveChart = ({ data = [], positive = true, className = "" }) => {
   }, [data]);
 
   // Fallback jika belum ada data riil yang termuat
-  const validPrices = rawPrices.length >= 2 ? rawPrices : [4900, 4920, 4890, 4910, 4930, 4900];
+  const validPrices = useMemo(
+    () => (rawPrices.length >= 2 ? rawPrices : [4900, 4920, 4890, 4910, 4930, 4900]),
+    [rawPrices]
+  );
 
   const minV = Math.min(...validPrices);
   const maxV = Math.max(...validPrices);
@@ -170,12 +174,18 @@ const InteractiveChart = ({ data = [], positive = true, className = "" }) => {
   const domainMax = maxV + padV;
   const domainRange = domainMax - domainMin || 1;
 
-  const xFor = (i) => (validPrices.length <= 1 ? 0 : (i / (validPrices.length - 1)) * innerW);
-  const yFor = (v) => innerH - ((v - domainMin) / domainRange) * innerH;
+  const xFor = useCallback(
+    (i) => (validPrices.length <= 1 ? 0 : (i / (validPrices.length - 1)) * innerW),
+    [validPrices.length, innerW]
+  );
+  const yFor = useCallback(
+    (v) => innerH - ((v - domainMin) / domainRange) * innerH,
+    [innerH, domainMin, domainRange]
+  );
 
   const points = useMemo(() => {
     return validPrices.map((v, i) => [xFor(i), yFor(v)]);
-  }, [validPrices, innerW, innerH, domainMin, domainRange]);
+  }, [validPrices, xFor, yFor]);
 
   const dPath = useMemo(() => {
     if (!points.length) return "";
@@ -469,11 +479,12 @@ const WatchlistStockCard = ({ stock, onToggleWatchlist, onSelectStock, delay = 0
 
             {/* Tombol Matikan Bintang (Unstar dari Watchlist) */}
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleWatchlist(stock.symbol);
               }}
-              className="p-1.5 rounded-xl border border-amber-500/25 bg-amber-500/10 hover:bg-rose-500/15 hover:border-rose-500/35 text-amber-500 hover:text-rose-500 transition-colors cursor-pointer group/star"
+              className="w-9 h-9 flex items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 hover:bg-rose-500/15 hover:border-rose-500/35 text-amber-500 hover:text-rose-500 transition-colors cursor-pointer group/star"
               title="Hapus dari Watchlist"
             >
               <Star className="w-4 h-4 fill-amber-400 text-amber-400 group-hover/star:text-rose-500 group-hover/star:fill-rose-500 transition-colors" />
@@ -541,21 +552,13 @@ export default function WatchlistView({ onSelectStock, onBrowseCatalog }) {
   const [allStocks, setAllStocks] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Watchlist Symbols tersinkronisasi dengan localStorage
-  const [watchlistSymbols, setWatchlistSymbols] = useState(() => {
-    try {
-      const saved = localStorage.getItem("investai_watchlist_symbols");
-      return saved ? JSON.parse(saved) : ["BBCA", "BBRI", "TLKM", "ASII"];
-    } catch {
-      return ["BBCA", "BBRI", "TLKM", "ASII"];
-    }
-  });
+  const { watchlistSymbols, toggleWatchlist: handleToggleWatchlist } = useWatchlist();
 
   // Fetch seluruh katalog saham dari backend
   const fetchAllStocks = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("http://localhost:5000/api/stocks?limit=80");
+      const res = await fetch("http://localhost:5000/api/stocks?limit=200");
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
         setAllStocks(json.data);
@@ -571,46 +574,12 @@ export default function WatchlistView({ onSelectStock, onBrowseCatalog }) {
     fetchAllStocks();
   }, [fetchAllStocks]);
 
-  // Sinkronisasi otomatis saat ada saham dibintangi di StockTableView
-  useEffect(() => {
-    const handleSync = () => {
-      try {
-        const saved = localStorage.getItem("investai_watchlist_symbols");
-        if (saved) setWatchlistSymbols(JSON.parse(saved));
-      } catch (e) {
-        console.warn("Gagal membaca update watchlist:", e);
-      }
-    };
-
-    window.addEventListener("watchlist-updated", handleSync);
-    window.addEventListener("storage", handleSync);
-    return () => {
-      window.removeEventListener("watchlist-updated", handleSync);
-      window.removeEventListener("storage", handleSync);
-    };
-  }, []);
-
-  // Toggle watchlist symbol (Tambah / Hapus)
-  const handleToggleWatchlist = (symbol) => {
-    setWatchlistSymbols((prev) => {
-      const updated = prev.includes(symbol)
-        ? prev.filter((s) => s !== symbol)
-        : [...prev, symbol];
-
-      try {
-        localStorage.setItem("investai_watchlist_symbols", JSON.stringify(updated));
-        window.dispatchEvent(new Event("watchlist-updated"));
-      } catch (err) {
-        console.warn("Gagal menyimpan watchlist:", err);
-      }
-      return updated;
-    });
-  };
-
   // Filter emiten yang ada di dalam watchlist pengguna
   const watchedStocks = useMemo(() => {
     if (!allStocks.length) return [];
-    return allStocks.filter((stock) => watchlistSymbols.includes(stock.symbol));
+    return allStocks.filter((stock) =>
+      watchlistSymbols.includes(String(stock.symbol || "").toUpperCase())
+    );
   }, [allStocks, watchlistSymbols]);
 
   if (loading && allStocks.length === 0) {
@@ -648,7 +617,7 @@ export default function WatchlistView({ onSelectStock, onBrowseCatalog }) {
         <motion.div
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-3xl border border-dashed border-zinc-300 dark:border-zinc-800 p-12 text-center bg-white/40 dark:bg-zinc-950/40 backdrop-blur-sm max-w-xl mx-auto my-12"
+          className="rounded-3xl border border-dashed border-zinc-300 dark:border-zinc-800 p-6 sm:p-12 text-center bg-white/40 dark:bg-zinc-950/40 backdrop-blur-sm max-w-xl mx-auto my-6 sm:my-12"
         >
           <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center mx-auto mb-4">
             <Star className="w-7 h-7 fill-amber-400/40 text-amber-500" />

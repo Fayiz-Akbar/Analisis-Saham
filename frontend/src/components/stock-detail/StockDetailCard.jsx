@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Star } from "lucide-react";
+import { GitCompareArrows, Star } from "lucide-react";
+import { useWatchlist } from "@/lib/watchlist";
 import TradingViewChart from "./TradingViewChart";
+import CompanyProfileSection from "./CompanyProfileSection";
 import FundamentalPillars from "./FundamentalPillars";
 import FinancialStatementsTable from "./FinancialStatementsTable";
 import FundamentalGlossary from "./FundamentalGlossary";
 import CompanyNewsSection from "./CompanyNewsSection";
-
-const WATCHLIST_STORAGE_KEY = "investai_watchlist_symbols";
+import StockPeerComparisonSection from "./StockPeerComparisonSection";
 
 export default function StockDetailCard({
   stockData,
@@ -15,6 +16,8 @@ export default function StockDetailCard({
   onRangeChange,
   subTab,
   onSubTabChange,
+  onCompareStocks,
+  onSelectStock,
   isDarkMode,
   isLoading,
   error,
@@ -31,32 +34,7 @@ export default function StockDetailCard({
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [historyError, setHistoryError] = useState(null);
 
-  const [watchlistSymbols, setWatchlistSymbols] = useState(() => {
-    try {
-      const saved = localStorage.getItem(WATCHLIST_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : ["BBCA", "BBRI", "TLKM", "ASII"];
-    } catch {
-      return ["BBCA", "BBRI", "TLKM", "ASII"];
-    }
-  });
-
-  // Sinkronisasi Watchlist antar komponen/tab
-  useEffect(() => {
-    const syncWatchlist = () => {
-      try {
-        const saved = localStorage.getItem(WATCHLIST_STORAGE_KEY);
-        if (saved) setWatchlistSymbols(JSON.parse(saved));
-      } catch {
-        // Abaikan kegagalan parsing localStorage
-      }
-    };
-    window.addEventListener("watchlist-updated", syncWatchlist);
-    window.addEventListener("storage", syncWatchlist);
-    return () => {
-      window.removeEventListener("watchlist-updated", syncWatchlist);
-      window.removeEventListener("storage", syncWatchlist);
-    };
-  }, []);
+  const { watchlistSymbols, toggleWatchlist } = useWatchlist();
 
   const fetchFinancialHistory = useCallback((sym, signalObj = { active: true }) => {
     if (!sym) return;
@@ -109,7 +87,8 @@ export default function StockDetailCard({
           roa: audit.roa ?? stats.roa ?? prev?.roa ?? null,
           der: audit.der,
           eps: audit.eps !== null && audit.eps !== undefined ? audit.eps : stats.eps,
-          epsTtm: stats.eps ?? json.data.ttm?.eps ?? prev?.epsTtm ?? null,
+          epsTtm: json.data.ttm?.eps ?? stats.eps ?? prev?.epsTtm ?? null,
+          epsTtmIdr: json.data.ttm?.epsIdr ?? stats.epsIdr ?? prev?.epsTtmIdr ?? null,
           revenueGrowth: revGrowth !== null ? revGrowth : prev?.revenueGrowth,
           netIncomeGrowth: netGrowth !== null ? netGrowth : prev?.netIncomeGrowth,
           financialPeriod: `${audit.period} Audit (Konsolidasian)`,
@@ -195,21 +174,11 @@ export default function StockDetailCard({
   }
 
   const { stock, quote } = stockData;
-  const isWatched = watchlistSymbols.includes(quote.symbol);
+  const normalizedSymbol = String(quote.symbol || "").trim().toUpperCase();
+  const isWatched = watchlistSymbols.includes(normalizedSymbol);
 
   const handleToggleWatchlist = () => {
-    setWatchlistSymbols((prev) => {
-      const updated = prev.includes(quote.symbol)
-        ? prev.filter((s) => s !== quote.symbol)
-        : [...prev, quote.symbol];
-      try {
-        localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(updated));
-        window.dispatchEvent(new Event("watchlist-updated"));
-      } catch (err) {
-        console.warn("Gagal menyimpan watchlist:", err);
-      }
-      return updated;
-    });
+    toggleWatchlist(normalizedSymbol);
   };
 
   const changeVal = Number(quote.changeAmount || 0);
@@ -263,11 +232,13 @@ export default function StockDetailCard({
   };
 
   const effectiveFundamentals = fundamentalData || stock?.fundamentals;
+  const effectiveProfile = financialHistory?.companyProfile || stock?.companyProfile || null;
 
   const SUB_TABS = [
     { id: "all", label: "Semua Analisis" },
     { id: "pillars", label: "4 Pilar Fundamental" },
     { id: "statements", label: "Laporan Keuangan" },
+    { id: "compare", label: "Komparasi" },
     { id: "glossary", label: "Panduan Indikator" },
     { id: "news", label: "Berita Emiten" },
   ];
@@ -277,9 +248,9 @@ export default function StockDetailCard({
       {/* ========================================================
           1. STOCK OVERVIEW HEADER
           ======================================================== */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-5 pb-5 border-b border-slate-200 dark:border-white/[0.08]">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3.5 sm:gap-5 pb-4 sm:pb-5 border-b border-slate-200 dark:border-white/[0.08]">
         {/* Kelompok Kiri: Logo, Ticker, Nama Perusahaan, Sektor */}
-        <div className="flex items-start sm:items-center gap-4 min-w-0">
+        <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
           <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-white border border-slate-200 dark:border-white/10 p-1.5 flex items-center justify-center flex-shrink-0 overflow-hidden">
             <img
               src={stock?.logoUrl || `https://assets.stockbit.com/logos/companies/${quote.symbol}.png`}
@@ -319,9 +290,18 @@ export default function StockDetailCard({
                 />
                 <span>{isWatched ? "Di Watchlist" : "Watchlist"}</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveSubTab("compare")}
+                title={`Bandingkan ${normalizedSymbol} dengan emiten lain`}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer bg-slate-50 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-100 dark:hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+              >
+                <GitCompareArrows className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                <span>Bandingkan</span>
+              </button>
             </div>
 
-            <h2 className="text-sm sm:text-base text-slate-700 dark:text-slate-300 font-medium truncate">
+            <h2 className="text-sm sm:text-base text-slate-700 dark:text-slate-300 font-medium line-clamp-2 sm:truncate">
               {stock?.companyName || quote.symbol}
             </h2>
 
@@ -345,7 +325,7 @@ export default function StockDetailCard({
 
         {/* Kelompok Kanan: Harga Terkini, Perubahan Nominal & %, Waktu Pembaruan */}
         <div className="flex flex-col md:items-end justify-start md:text-right shrink-0">
-          <div className="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-slate-900 dark:text-slate-100 tabular-nums leading-none">
+          <div className="text-2xl sm:text-4xl font-extrabold font-mono tracking-tight text-slate-900 dark:text-slate-100 tabular-nums leading-none">
             Rp {Number(quote.regularMarketPrice).toLocaleString("id-ID")}
           </div>
 
@@ -545,6 +525,7 @@ export default function StockDetailCard({
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {(() => {
                   const isForeign = effectiveFundamentals?.financialCurrency === "USD";
+                  const epsValIdr = effectiveFundamentals?.epsTtmIdr;
                   const epsVal =
                     effectiveFundamentals?.epsTtm !== null && effectiveFundamentals?.epsTtm !== undefined
                       ? effectiveFundamentals.epsTtm
@@ -552,6 +533,16 @@ export default function StockDetailCard({
                       ? effectiveFundamentals.eps
                       : quote.eps;
                   if (epsVal === null || epsVal === undefined) return "-";
+                  if (isForeign && epsValIdr !== null && epsValIdr !== undefined) {
+                    return (
+                      <span title={`Asli: $ ${Number(epsVal).toFixed(4)}`}>
+                        Rp {Number(epsValIdr).toLocaleString("id-ID", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </span>
+                    );
+                  }
                   if (isForeign) {
                     return `$ ${Number(epsVal).toFixed(4)}`;
                   }
@@ -618,13 +609,25 @@ export default function StockDetailCard({
       </div>
 
       {/* ========================================================
+          3B. PROFIL PERUSAHAAN & PENJELASAN BISNIS (YAHOO FINANCE API)
+          ======================================================== */}
+      <CompanyProfileSection
+        key={normalizedSymbol}
+        symbol={normalizedSymbol}
+        profile={effectiveProfile}
+        isLoading={isLoadingHistory && !effectiveProfile}
+        error={historyError}
+        onRetry={() => fetchFinancialHistory(quote.symbol)}
+      />
+
+      {/* ========================================================
           4. SUB-TAB NAVIGASI MODUL ANALISIS MENDALAM
           ======================================================== */}
-      <div className="pt-4 border-t border-slate-200 dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="pt-4 border-t border-slate-200 dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
         <div
           role="tablist"
           aria-label="Navigasi modul analisis saham"
-          className="flex items-center gap-1.5 flex-wrap"
+          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-1 sm:pb-0 sm:flex-wrap"
         >
           {SUB_TABS.map((tab) => {
             const isActive = activeSubTab === tab.id;
@@ -635,7 +638,7 @@ export default function StockDetailCard({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveSubTab(tab.id)}
-                className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${
+                className={`min-h-[36px] px-3 sm:px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${
                   isActive
                     ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950 border-transparent font-bold"
                     : "bg-slate-100 dark:bg-[#0c0e14] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/[0.08] hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-white/[0.04] font-semibold"
@@ -676,6 +679,17 @@ export default function StockDetailCard({
               isLoadingHistory={isLoadingHistory}
               historyError={historyError}
               onRetryHistory={() => fetchFinancialHistory(quote.symbol)}
+            />
+          </section>
+        )}
+
+        {(activeSubTab === "all" || activeSubTab === "compare") && (
+          <section id="peer-comparison">
+            <StockPeerComparisonSection
+              symbol={quote.symbol}
+              sector={stock?.sector}
+              onCompareFull={(symbols) => onCompareStocks?.(symbols)}
+              onSelectStock={onSelectStock}
             />
           </section>
         )}
