@@ -13,20 +13,39 @@ import ModuleQuizModal from "./ModuleQuizModal";
 
 export default function UserLearningPage({
   defaultOpenAi = false,
+  learningView = "auto",
   initialLessonSlug = null,
+  onLearningRouteChange = null,
   onLessonSlugChange = null,
 }) {
   const { user, isAuthenticated, isLoading: isAuthLoading, openAuthModal } =
     useAuth();
 
-  const [internalLessonSlug, setInternalLessonSlug] = useState(
-    initialLessonSlug || null
-  );
-  const activeLessonSlug = onLessonSlugChange
-    ? initialLessonSlug || null
-    : internalLessonSlug;
+  const [internalState, setInternalState] = useState({
+    view: initialLessonSlug ? "lesson" : learningView || "auto",
+    lessonSlug: initialLessonSlug || null,
+  });
 
-  const pendingLessonSlugRef = useRef(null);
+  const activeLessonSlug =
+    onLearningRouteChange || onLessonSlugChange
+      ? initialLessonSlug || null
+      : internalState.lessonSlug;
+  const requestedView = onLearningRouteChange ? learningView : internalState.view;
+
+  let activeView = "catalog";
+  if (activeLessonSlug) {
+    activeView = "lesson";
+  } else if (requestedView === "catalog") {
+    activeView = "catalog";
+  } else if (requestedView === "dashboard") {
+    activeView = "dashboard";
+  } else if (isAuthLoading) {
+    activeView = "checking";
+  } else {
+    activeView = isAuthenticated ? "dashboard" : "catalog";
+  }
+
+  const pendingTargetRef = useRef(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [tutorOpen, setTutorOpen] = useState(Boolean(defaultOpenAi));
 
@@ -40,45 +59,62 @@ export default function UserLearningPage({
   const [isSubmittingQuiz, setIsSubmittingQuiz] = useState(false);
   const [quizError, setQuizError] = useState(null);
 
-  const navigateToLesson = useCallback(
-    (slug) => {
-      const nextSlug = slug || null;
-      if (onLessonSlugChange) {
+  const navigateLearning = useCallback(
+    ({ view = "landing", lessonSlug = null }) => {
+      const nextSlug = lessonSlug || null;
+      const nextView = nextSlug ? "lesson" : view;
+
+      if (onLearningRouteChange) {
+        onLearningRouteChange({ view: nextView, lessonSlug: nextSlug });
+      } else if (onLessonSlugChange) {
         onLessonSlugChange(nextSlug);
       } else {
-        setInternalLessonSlug(nextSlug);
+        setInternalState({ view: nextView, lessonSlug: nextSlug });
       }
+
       if (typeof window !== "undefined") {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
     },
-    [onLessonSlugChange]
+    [onLearningRouteChange, onLessonSlugChange]
   );
 
-  // Arahkan otomatis ke materi yang tadi diklik setelah user berhasil login
+  // Arahkan otomatis ke materi atau dashboard yang tadi diklik setelah user berhasil login
   useEffect(() => {
-    if (isAuthenticated && pendingLessonSlugRef.current) {
-      const targetSlug = pendingLessonSlugRef.current;
-      pendingLessonSlugRef.current = null;
-      navigateToLesson(targetSlug);
+    if (isAuthenticated && pendingTargetRef.current) {
+      const target = pendingTargetRef.current;
+      pendingTargetRef.current = null;
+      navigateLearning(target);
     }
-  }, [isAuthenticated, navigateToLesson]);
+  }, [isAuthenticated, navigateLearning]);
 
   const handleOpenLesson = useCallback(
     (slug) => {
       if (!slug) {
-        navigateToLesson(null);
+        navigateLearning({
+          view: isAuthenticated ? "dashboard" : "landing",
+          lessonSlug: null,
+        });
         return;
       }
       if (!isAuthenticated) {
-        pendingLessonSlugRef.current = slug;
+        pendingTargetRef.current = { view: "lesson", lessonSlug: slug };
         openAuthModal("login");
         return;
       }
-      navigateToLesson(slug);
+      navigateLearning({ view: "lesson", lessonSlug: slug });
     },
-    [isAuthenticated, navigateToLesson, openAuthModal]
+    [isAuthenticated, navigateLearning, openAuthModal]
   );
+
+  const handleOpenWorkspace = useCallback(() => {
+    if (!isAuthenticated) {
+      pendingTargetRef.current = { view: "auto", lessonSlug: null };
+      openAuthModal("login");
+      return;
+    }
+    navigateLearning({ view: "auto", lessonSlug: null });
+  }, [isAuthenticated, navigateLearning, openAuthModal]);
 
   const {
     courses,
@@ -177,26 +213,89 @@ export default function UserLearningPage({
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-[#080808] text-slate-900 dark:text-slate-100">
-      {!activeLessonSlug ? (
+      {activeView === "checking" ? (
+        <div
+          className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-6 animate-pulse"
+          aria-busy="true"
+          aria-label="Memuat ruang belajar"
+        >
+          <div className="h-10 w-72 rounded-xl bg-slate-200 dark:bg-[#1e222e] mx-auto" />
+          <div className="h-64 rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736]" />
+        </div>
+      ) : activeView === "catalog" ? (
+        <LearningGuestLandingView
+          courses={courses}
+          stats={stats}
+          isLoading={isLoadingCatalog}
+          error={catalogError}
+          onRetry={reloadCatalog}
+          onOpenLesson={handleOpenLesson}
+          onOpenAuthModal={openAuthModal}
+          isAuthenticated={isAuthenticated}
+          recommendedLesson={recommendedLesson}
+          onOpenWorkspace={handleOpenWorkspace}
+        />
+      ) : activeView === "dashboard" ? (
         isAuthLoading ? (
           <div
-            className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-6 animate-pulse"
+            className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-5 animate-pulse"
             aria-busy="true"
-            aria-label="Memuat ruang belajar"
+            aria-label="Memeriksa sesi login"
           >
-            <div className="h-10 w-72 rounded-xl bg-slate-200 dark:bg-[#1e222e] mx-auto" />
+            <div className="h-8 w-56 rounded bg-slate-200 dark:bg-[#222222]" />
             <div className="h-64 rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736]" />
           </div>
         ) : !isAuthenticated ? (
-          <LearningGuestLandingView
-            courses={courses}
-            stats={stats}
-            isLoading={isLoadingCatalog}
-            error={catalogError}
-            onRetry={reloadCatalog}
-            onOpenLesson={handleOpenLesson}
-            onOpenAuthModal={openAuthModal}
-          />
+          <div className="max-w-md mx-auto px-4 py-16">
+            <div className="rounded-xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222] p-6 sm:p-8 space-y-5 text-center">
+              <div className="w-11 h-11 rounded-lg bg-slate-100 dark:bg-[#181818] border border-slate-200 dark:border-[#272727] flex items-center justify-center mx-auto">
+                <Lock
+                  className="w-5 h-5 text-slate-700 dark:text-slate-300"
+                  aria-hidden="true"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <h1 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Masuk ke Dashboard Belajar
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Dashboard progres belajar, catatan pribadi, dan rekomendasi modul hanya tersedia untuk akun terdaftar.
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("login")}
+                  className="min-h-[44px] px-5 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold cursor-pointer"
+                >
+                  Masuk Akun
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("register")}
+                  className="min-h-[44px] px-5 rounded-lg border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#141414] hover:bg-slate-50 dark:hover:bg-[#1a1a1a] text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+                >
+                  Daftar Akun
+                </button>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 dark:border-[#1c1c1c]">
+                <a
+                  href="/learn/catalog"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateLearning({ view: "catalog", lessonSlug: null });
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Kembali ke Katalog Edukasi</span>
+                </a>
+              </div>
+            </div>
+          </div>
         ) : (
           <LearningWorkspaceView
             user={user}
@@ -213,6 +312,9 @@ export default function UserLearningPage({
             isLoadingAllNotes={isLoadingAllNotes}
             onDeleteNoteGlobal={deleteNoteById}
             onOpenTutor={() => setTutorOpen(true)}
+            onBackToLanding={() =>
+              navigateLearning({ view: "catalog", lessonSlug: null })
+            }
           />
         )
       ) : isAuthLoading ? (
@@ -270,12 +372,12 @@ export default function UserLearningPage({
                 href="/learn"
                 onClick={(e) => {
                   e.preventDefault();
-                  navigateToLesson(null);
+                  navigateLearning({ view: "auto", lessonSlug: null });
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Kembali ke Daftar Kurikulum</span>
+                <span>Kembali ke Halaman Edukasi</span>
               </a>
             </div>
           </div>
@@ -291,7 +393,9 @@ export default function UserLearningPage({
             guestProgressMap={guestProgressMap}
             onSelectLesson={handleOpenLesson}
             onSelectCourse={handleSelectCourse}
-            onBackToRoadmap={() => navigateToLesson(null)}
+            onBackToRoadmap={() =>
+              navigateLearning({ view: "auto", lessonSlug: null })
+            }
             notes={notes}
             isSavingNote={isSavingNote}
             noteError={noteError}
@@ -309,7 +413,9 @@ export default function UserLearningPage({
             isLoading={isLoadingLesson}
             error={lessonError}
             onRetry={reloadLesson}
-            onBackToRoadmap={() => navigateToLesson(null)}
+            onBackToRoadmap={() =>
+              navigateLearning({ view: "auto", lessonSlug: null })
+            }
             onSelectLesson={handleOpenLesson}
             onToggleCompleted={toggleLessonCompleted}
             isUpdatingProgress={isUpdatingProgress}

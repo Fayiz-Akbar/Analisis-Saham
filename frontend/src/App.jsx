@@ -63,6 +63,7 @@ const parseRouteFromLocation = () => {
     detailSubTab: "all",
     sector: "ALL",
     compareSymbols: [],
+    learningView: "auto",
     lessonSlug: null,
   };
   if (typeof window === "undefined") return fallback;
@@ -117,16 +118,33 @@ const parseRouteFromLocation = () => {
   }
   if (lowerPath === "/portofolio") return { ...fallback, tab: "portofolio" };
   if (lowerPath === "/simulasi") return { ...fallback, tab: "simulasi" };
+  if (lowerPath === "/learn/catalog" || lowerPath === "/learning/catalog") {
+    return {
+      ...fallback,
+      tab: "learning",
+      learningView: "catalog",
+      lessonSlug: null,
+    };
+  }
+  if (lowerPath === "/learn/dashboard" || lowerPath === "/learning/dashboard") {
+    return {
+      ...fallback,
+      tab: "learning",
+      learningView: "dashboard",
+      lessonSlug: null,
+    };
+  }
   const learnMatch = pathname.match(/^\/(?:learn|learning)\/([^/?#]+)\/?$/i);
   if (learnMatch) {
     return {
       ...fallback,
       tab: "learning",
+      learningView: "lesson",
       lessonSlug: decodeURIComponent(learnMatch[1]).trim() || null,
     };
   }
   if (lowerPath === "/learn" || lowerPath === "/learning") {
-    return { ...fallback, tab: "learning", lessonSlug: null };
+    return { ...fallback, tab: "learning", learningView: "auto", lessonSlug: null };
   }
   if (lowerPath === "/ai") return { ...fallback, tab: "ai" };
 
@@ -159,9 +177,16 @@ const buildUrlFromRoute = (route) => {
   }
 
   if (route.tab === "learning") {
-    return route.lessonSlug
-      ? `/learn/${encodeURIComponent(route.lessonSlug)}`
-      : "/learn";
+    if (route.lessonSlug) {
+      return `/learn/${encodeURIComponent(route.lessonSlug)}`;
+    }
+    if (route.learningView === "catalog") {
+      return "/learn/catalog";
+    }
+    if (route.learningView === "dashboard") {
+      return "/learn/dashboard";
+    }
+    return "/learn";
   }
 
   return TAB_TO_PATH[route.tab] || "/";
@@ -263,6 +288,7 @@ export default function App() {
         ...prev,
         tab: nextTab,
         sector: nextTab === "screener" ? "ALL" : prev.sector,
+        learningView: nextTab === "learning" ? "auto" : prev.learningView,
         lessonSlug: nextTab === "learning" ? null : prev.lessonSlug,
       }));
       if (typeof window !== "undefined") {
@@ -499,6 +525,25 @@ export default function App() {
             onNavigateTab={setActiveTab}
             onSelectStock={handleSelectFromAnywhere}
             onOpenSearch={() => setShowSearchModal(true)}
+            onOpenLearningCatalog={() => {
+              commitRoute((prev) => ({
+                ...prev,
+                tab: "learning",
+                learningView: "catalog",
+                lessonSlug: null,
+              }));
+              if (typeof window !== "undefined") {
+                window.scrollTo({ top: 0, behavior: "instant" });
+              }
+            }}
+            onOpenLearningLesson={(slug) =>
+              commitRoute((prev) => ({
+                ...prev,
+                tab: "learning",
+                learningView: slug ? "lesson" : "auto",
+                lessonSlug: slug || null,
+              }))
+            }
             darkMode={darkMode}
             toggleDarkMode={toggleDarkMode}
           />
@@ -669,13 +714,16 @@ export default function App() {
                 {activeTab === "learning" && (
                   <UserLearningPage
                     defaultOpenAi={false}
+                    learningView={route.learningView}
                     initialLessonSlug={route.lessonSlug}
-                    onLessonSlugChange={(nextSlug, options) =>
+                    onLearningRouteChange={({ view, lessonSlug }, options) =>
                       commitRoute(
                         (prev) => ({
                           ...prev,
                           tab: "learning",
-                          lessonSlug: nextSlug || null,
+                          learningView:
+                            view || (lessonSlug ? "lesson" : "landing"),
+                          lessonSlug: lessonSlug || null,
                         }),
                         options
                       )
@@ -686,13 +734,16 @@ export default function App() {
                 {activeTab === "ai" && (
                   <UserLearningPage
                     defaultOpenAi={true}
+                    learningView={route.learningView}
                     initialLessonSlug={route.lessonSlug}
-                    onLessonSlugChange={(nextSlug, options) =>
+                    onLearningRouteChange={({ view, lessonSlug }, options) =>
                       commitRoute(
                         (prev) => ({
                           ...prev,
                           tab: "learning",
-                          lessonSlug: nextSlug || null,
+                          learningView:
+                            view || (lessonSlug ? "lesson" : "landing"),
+                          lessonSlug: lessonSlug || null,
                         }),
                         options
                       )
