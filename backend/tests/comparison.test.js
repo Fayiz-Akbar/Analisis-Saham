@@ -2,7 +2,10 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import app from "../src/app.js";
 import prisma from "../src/lib/prisma.js";
-import { normalizeFundamentalCurrency } from "../src/services/comparisonService.js";
+import {
+  collectAvailableFinancialPeriods,
+  normalizeFundamentalCurrency,
+} from "../src/services/comparisonService.js";
 
 let server;
 let apiBase;
@@ -63,10 +66,32 @@ describe("comparisonService unit tests", () => {
     assert.equal(norm.revenueIdr, 114_319_648_000_000);
     assert.equal(norm.epsIdr, 467);
   });
+  it("mengurutkan periode tahunan & 4 kuartal terakhir secara dinamis (termasuk 2027+)", () => {
+    const periods = collectAvailableFinancialPeriods([
+      {
+        financialPeriods: {
+          TTM: { periodType: "ttm" },
+          FY2024: { periodType: "annual" },
+          FY2027: { periodType: "annual" },
+          FY2026: { periodType: "annual" },
+          "Q1 2027": { periodType: "quarterly" },
+          "Q4 2027": { periodType: "quarterly" },
+          "Q2 2027": { periodType: "quarterly" },
+          "Q3 2027": { periodType: "quarterly" },
+          "Q4 2026": { periodType: "quarterly" },
+        },
+      },
+    ]);
+
+    assert.equal(periods.hasTtm, true);
+    assert.equal(periods.defaultPeriod, "TTM");
+    assert.deepEqual(periods.annual, ["FY2027", "FY2026", "FY2024"]);
+    assert.deepEqual(periods.quarterly, ["Q4 2027", "Q3 2027", "Q2 2027", "Q1 2027"]);
+  });
 });
 
 describe("GET /api/stocks/compare API contract & security", () => {
-  it("mengembalikan 200 OK terkompresi, Cache-Control, dan tanpa duplikasi ohlcv untuk 4 emiten IDX80", async () => {
+  it("mengembalikan 200 OK terkompresi, Cache-Control, periode TTM/Tahunan/Kuartalan, dan tanpa duplikasi ohlcv", async () => {
     const res = await fetch(
       `${apiBase}/api/stocks/compare?symbols=BBCA,BBRI,BMRI,BBNI&range=1y`,
       { headers: { "Accept-Encoding": "gzip" } }
@@ -80,6 +105,10 @@ describe("GET /api/stocks/compare API contract & security", () => {
     assert.equal(json.data.stocks.length, 4);
     assert.equal(json.data.stocks[0].ohlcv, undefined);
     assert.ok(json.data.chartSeries.length > 50);
+    assert.equal(json.data.availableFinancialPeriods.hasTtm, true);
+    assert.ok(json.data.availableFinancialPeriods.annual.length >= 2);
+    assert.ok(json.data.availableFinancialPeriods.quarterly.length >= 2);
+    assert.ok(json.data.stocks[0].financialPeriods.TTM);
   });
 
   it("menormalisasi mata uang USD pada ITMG secara akurat", async () => {

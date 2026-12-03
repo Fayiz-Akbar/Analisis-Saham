@@ -467,9 +467,10 @@ export function getMetricLeader(stocks, metric) {
   return candidates[0].symbol;
 }
 
-export function buildGroundedInsights(stocks, rangeLabel = "1Y") {
+export function buildGroundedInsights(stocks, rangeLabel = "1Y", periodLabel = "") {
   if (!Array.isArray(stocks) || stocks.length < 2) return [];
   const items = [];
+  const periodPrefix = periodLabel ? `Pada periode ${periodLabel}` : "Berdasarkan laporan terbaru";
 
   const pickBest = (extractor, { mode = "max", positiveOnly = false } = {}) => {
     const valid = stocks
@@ -512,7 +513,7 @@ export function buildGroundedInsights(stocks, rangeLabel = "1Y") {
     if (niG) parts.push(`pertumbuhan laba bersih tertinggi pada ${niG.best.symbol} (${formatPct(niG.best.val, { signed: true })})`);
     items.push({
       category: "Pertumbuhan",
-      text: `Berdasarkan laporan tahunan terbaru, ${parts.join(" dan ")}.`,
+      text: `${periodPrefix}, ${parts.join(" dan ")}.`,
     });
   }
 
@@ -859,5 +860,70 @@ export function computeComparisonScoreboard(stocks) {
       pillarBreakdown,
       topPillars: sortedPillars.slice(0, 2),
     };
+  });
+}
+
+const PERIOD_REPORT_FIELDS = [
+  "revenue",
+  "revenueIdr",
+  "netIncome",
+  "netIncomeIdr",
+  "totalAssets",
+  "totalAssetsIdr",
+  "totalEquity",
+  "totalEquityIdr",
+  "totalLiabilities",
+  "totalLiabilitiesIdr",
+  "cashEquivalents",
+  "cashEquivalentsIdr",
+  "roe",
+  "roa",
+  "netProfitMargin",
+  "der",
+  "eps",
+  "epsIdr",
+  "revenueGrowth",
+  "netIncomeGrowth",
+];
+
+/**
+ * Terapkan periode laporan keuangan terpilih (TTM / FY2025 / FY2024 / Q3 2026 / dst.)
+ * ke setiap emiten secara non-destruktif.
+ * Jika suatu emiten belum memiliki laporan untuk periode tertentu, angka laporan
+ * diset null (tampil "-") agar tidak mencampur data lintas tahun/kuartal.
+ */
+export function applyFinancialPeriod(stocks, periodKey) {
+  if (!Array.isArray(stocks) || stocks.length === 0) return [];
+  if (!periodKey || periodKey === "LATEST") return stocks;
+
+  return stocks.map((st) => {
+    const snap = st.financialPeriods?.[periodKey];
+    const baseFund = st.fundamentals || {};
+
+    if (!snap) {
+      const hasAnyPeriods = st.financialPeriods && Object.keys(st.financialPeriods).length > 0;
+      if (!hasAnyPeriods) return st;
+
+      const cleared = {
+        ...baseFund,
+        financialPeriod: `${periodKey} (Belum tersedia)`,
+        periodType: null,
+      };
+      for (const field of PERIOD_REPORT_FIELDS) {
+        cleared[field] = null;
+      }
+      return { ...st, fundamentals: cleared };
+    }
+
+    const merged = {
+      ...baseFund,
+      financialPeriod: snap.label || periodKey,
+      periodType: snap.periodType || null,
+    };
+    for (const field of PERIOD_REPORT_FIELDS) {
+      merged[field] = snap[field] ?? null;
+    }
+
+    return { ...st, fundamentals: merged };
   });
 }

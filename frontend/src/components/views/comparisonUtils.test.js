@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   COMPARISON_METRICS,
+  applyFinancialPeriod,
   computeComparisonScoreboard,
   computeRadarProfiles,
   getMetricLeader,
@@ -165,5 +166,45 @@ describe("comparisonUtils scoring & ranking", () => {
       assert.equal(radar[i].scores.VAL, valPillar.score);
       assert.equal(radar[i].scores.PROF, profPillar.score);
     }
+  });
+
+  it("menerapkan periode kuartal/tahun terpilih dan mengosongkan angka jika emiten belum merilis periode tersebut", () => {
+    const sample = [
+      {
+        symbol: "BBCA",
+        fundamentals: { marketCap: 680e12, peRatio: 11.5, revenue: 114e12, roe: 20.4 },
+        financialPeriods: {
+          "Q3 2026": {
+            label: "Q3 2026",
+            periodType: "quarterly",
+            revenue: 30e12,
+            revenueIdr: 30e12,
+            netIncome: 15e12,
+            netIncomeIdr: 15e12,
+            roe: 22.1,
+            roa: 3.8,
+            netProfitMargin: 50.0,
+            der: 4.7,
+            revenueGrowth: 4.2,
+            netIncomeGrowth: 5.1,
+          },
+        },
+      },
+      {
+        symbol: "BBNI",
+        fundamentals: { marketCap: 133e12, peRatio: 6.4, revenue: 68e12, roe: 13.5 },
+        financialPeriods: {
+          FY2025: { label: "FY2025 (Audit)", periodType: "annual", revenue: 68e12, roe: 13.5 },
+        },
+      },
+    ];
+
+    const switched = applyFinancialPeriod(sample, "Q3 2026");
+    assert.equal(switched[0].fundamentals.revenue, 30e12);
+    assert.equal(switched[0].fundamentals.roe, 22.1);
+    assert.equal(switched[0].fundamentals.marketCap, 680e12);
+    assert.equal(switched[1].fundamentals.revenue, null);
+    assert.equal(switched[1].fundamentals.roe, null);
+    assert.equal(switched[1].fundamentals.marketCap, 133e12);
   });
 });

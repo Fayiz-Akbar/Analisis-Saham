@@ -6,10 +6,12 @@ import ComparisonChartsPanel from "./ComparisonChartsPanel";
 import ComparisonStatsPanel from "./ComparisonStatsPanel";
 import ComparisonSelectorBar from "./comparison/ComparisonSelectorBar";
 import ComparisonSummaryCards from "./comparison/ComparisonSummaryCards";
+import ComparisonPeriodBar from "./comparison/ComparisonPeriodBar";
 import ComparisonScoreboard from "./comparison/ComparisonScoreboard";
 import ComparisonMatrixTable from "./comparison/ComparisonMatrixTable";
 import {
   COMPARE_RANGES,
+  applyFinancialPeriod,
   buildGroundedInsights,
   computeComparisonScoreboard,
 } from "./comparisonUtils";
@@ -38,6 +40,7 @@ export default function ComparisonView({
   const [selectedSymbols, setSelectedSymbols] = useState(normalizedInitial);
   const [prevInitialKey, setPrevInitialKey] = useState(normalizedInitial.join(","));
   const [range, setRange] = useState("1y");
+  const [selectedPeriod, setSelectedPeriod] = useState(null);
   const [highlightLeaders, setHighlightLeaders] = useState(true);
   const [validationMessage, setValidationMessage] = useState("");
 
@@ -141,16 +144,43 @@ export default function ComparisonView({
   const stocks = useMemo(() => compareData?.stocks || [], [compareData]);
   const chartSeries = useMemo(() => compareData?.chartSeries || [], [compareData]);
   const suggestedPeers = useMemo(() => compareData?.suggestedPeers || [], [compareData]);
+  const availablePeriods = compareData?.availableFinancialPeriods || null;
+
+  // Resolusi periode laporan aktif secara aman tanpa setState di effect
+  const activePeriod = useMemo(() => {
+    if (!availablePeriods) return "LATEST";
+    const allValid = [
+      ...(availablePeriods.hasTtm ? ["TTM"] : []),
+      ...(availablePeriods.annual || []),
+      ...(availablePeriods.quarterly || []),
+    ];
+    if (selectedPeriod && allValid.includes(selectedPeriod)) {
+      return selectedPeriod;
+    }
+    return availablePeriods.defaultPeriod || allValid[0] || "LATEST";
+  }, [availablePeriods, selectedPeriod]);
+
+  const activeStocks = useMemo(
+    () => applyFinancialPeriod(stocks, activePeriod),
+    [stocks, activePeriod]
+  );
 
   const activeRangeLabel =
     COMPARE_RANGES.find((r) => r.id === range)?.label || range.toUpperCase();
 
+  const activePeriodLabel =
+    activePeriod === "TTM"
+      ? "TTM (4 Kuartal Terakhir)"
+      : activePeriod === "LATEST"
+        ? ""
+        : activePeriod;
+
   const insights = useMemo(
-    () => buildGroundedInsights(stocks, activeRangeLabel),
-    [stocks, activeRangeLabel]
+    () => buildGroundedInsights(activeStocks, activeRangeLabel, activePeriodLabel),
+    [activeStocks, activeRangeLabel, activePeriodLabel]
   );
 
-  const scoreboard = useMemo(() => computeComparisonScoreboard(stocks), [stocks]);
+  const scoreboard = useMemo(() => computeComparisonScoreboard(activeStocks), [activeStocks]);
 
   return (
     <div className="space-y-5">
@@ -205,7 +235,7 @@ export default function ComparisonView({
           <>
             {/* 2. Kartu Ringkasan Cepat (7 Metrik Inti + Watchlist + Sparkline) */}
             <ComparisonSummaryCards
-              stocks={stocks}
+              stocks={activeStocks}
               chartSeries={chartSeries}
               activeRangeLabel={activeRangeLabel}
               watchlistSymbols={watchlistSymbols}
@@ -214,16 +244,23 @@ export default function ComparisonView({
               isDarkMode={isDarkMode}
             />
 
+            {/* 2B. Pemilih Periode Laporan Keuangan Dinamis (TTM / Tahunan / 4 Kuartal Terakhir) */}
+            <ComparisonPeriodBar
+              availablePeriods={availablePeriods}
+              activePeriod={activePeriod}
+              onSelectPeriod={setSelectedPeriod}
+            />
+
             {/* 3. Skor Laporan Keuangan & Poin Peringkat Multi-Rank */}
             <ComparisonScoreboard
               scoreboard={scoreboard}
-              stockCount={stocks.length}
+              stockCount={activeStocks.length}
               isDarkMode={isDarkMode}
             />
 
             {/* 4. Grafik Multi-Mode: Historical Price (Line) & Trading Volume (Bar) */}
             <ComparisonChartsPanel
-              stocks={stocks}
+              stocks={activeStocks}
               chartSeries={chartSeries}
               range={range}
               onRangeChange={setRange}
@@ -233,7 +270,7 @@ export default function ComparisonView({
 
             {/* 5. Analisis Statistik: Radar 6 Pilar + Grouped Bar / Per Metrik / Risiko vs Return */}
             <ComparisonStatsPanel
-              stocks={stocks}
+              stocks={activeStocks}
               isDarkMode={isDarkMode}
               highlightLeaders={highlightLeaders}
               activeRangeLabel={activeRangeLabel}
@@ -241,7 +278,7 @@ export default function ComparisonView({
 
             {/* 6. Tabel Matriks Komparasi Fundamental (dengan Tooltip ?) */}
             <ComparisonMatrixTable
-              stocks={stocks}
+              stocks={activeStocks}
               highlightLeaders={highlightLeaders}
               onToggleHighlightLeaders={setHighlightLeaders}
               onSelectStock={onSelectStock}
@@ -255,7 +292,8 @@ export default function ComparisonView({
                   <div className="flex items-center gap-2">
                     <GitCompareArrows className="w-4 h-4 text-slate-700 dark:text-slate-300" />
                     <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-                      Ringkasan Perbandingan Faktual ({stocks.map((s) => s.symbol).join(" vs ")})
+                      Ringkasan Perbandingan Faktual ({activeStocks.map((s) => s.symbol).join(" vs ")})
+                      {activePeriodLabel ? ` — ${activePeriodLabel}` : ""}
                     </h2>
                   </div>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">

@@ -838,6 +838,7 @@ export const compareStocks = async (req, res) => {
       rawRangeParam: req.query.range,
       sanitizeFundamental,
       buildRealFundamentalObject,
+      fetchFinancialDataFromSource,
     });
 
     res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");

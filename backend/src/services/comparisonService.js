@@ -16,6 +16,161 @@ const COMPARE_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
 const DEFAULT_USD_TO_IDR = 16200;
+const inFlightFinancialFetches = new Map();
+
+const calcGrowthPct = (curr, prev) => {
+  const c = toNumOrNull(curr);
+  const p = toNumOrNull(prev);
+  if (c === null || p === null || p === 0) return null;
+  const g = ((c - p) / Math.abs(p)) * 100;
+  return Number.isFinite(g) ? Number(g.toFixed(2)) : null;
+};
+
+const parseAnnualOrder = (period) => {
+  const m = String(period || "").match(/(\d{4})/);
+  return m ? Number(m[1]) : 0;
+};
+
+const parseQuarterOrder = (period) => {
+  const m = String(period || "").match(/Q([1-4])\s*(\d{4})/i);
+  return m ? Number(m[2]) * 10 + Number(m[1]) : 0;
+};
+
+const buildPeriodEntry = (rawItem, { periodKey, label, periodType, prevItem, currency, rate }) => {
+  if (!rawItem) return null;
+  const mult = currency === "USD" ? rate : 1;
+  const conv = (rawVal, preIdr) => {
+    const pre = toNumOrNull(preIdr);
+    if (pre !== null) return pre;
+    const n = toNumOrNull(rawVal);
+    return n !== null ? Number((n * mult).toFixed(2)) : null;
+  };
+
+  return {
+    periodKey,
+    label,
+    periodType,
+    date: rawItem.date || null,
+    revenue: toNumOrNull(rawItem.revenue),
+    revenueIdr: conv(rawItem.revenue, rawItem.revenueIdr),
+    netIncome: toNumOrNull(rawItem.netIncome),
+    netIncomeIdr: conv(rawItem.netIncome, rawItem.netIncomeIdr),
+    totalAssets: toNumOrNull(rawItem.totalAssets),
+    totalAssetsIdr: conv(rawItem.totalAssets, rawItem.totalAssetsIdr),
+    totalEquity: toNumOrNull(rawItem.totalEquity),
+    totalEquityIdr: conv(rawItem.totalEquity, rawItem.totalEquityIdr),
+    totalLiabilities: toNumOrNull(rawItem.totalLiabilities),
+    totalLiabilitiesIdr: conv(rawItem.totalLiabilities, rawItem.totalLiabilitiesIdr),
+    cashEquivalents: toNumOrNull(rawItem.cashEquivalents),
+    cashEquivalentsIdr: conv(rawItem.cashEquivalents, rawItem.cashEquivalentsIdr),
+    roe: toNumOrNull(rawItem.roe),
+    roa: toNumOrNull(rawItem.roa),
+    netProfitMargin: toNumOrNull(rawItem.netProfitMargin),
+    der: toNumOrNull(rawItem.der),
+    eps: toNumOrNull(rawItem.eps),
+    epsIdr: conv(rawItem.eps, rawItem.epsIdr),
+    revenueGrowth: prevItem ? calcGrowthPct(rawItem.revenue, prevItem.revenue) : null,
+    netIncomeGrowth: prevItem ? calcGrowthPct(rawItem.netIncome, prevItem.netIncome) : null,
+  };
+};
+
+/**
+ * Ekstrak seluruh snapshot periode laporan keuangan (TTM, Tahunan, Kuartalan)
+ * secara dinamis mengikuti laporan terbaru yang tersedia di sumber data.
+ */
+export function buildFinancialPeriodSnapshots(finData, normalizedFund) {
+  const periods = {};
+  const currency = normalizedFund?.financialCurrency || "IDR";
+  const rate = normalizedFund?.usdToIdrRate || DEFAULT_USD_TO_IDR;
+
+  if (!finData) return periods;
+
+  const annualList = Array.isArray(finData.annual) ? finData.annual : [];
+  for (let i = 0; i < annualList.length; i += 1) {
+    const item = annualList[i];
+    if (!item?.period) continue;
+    const prev = i > 0 ? annualList[i - 1] : null;
+    periods[item.period] = buildPeriodEntry(item, {
+      periodKey: item.period,
+      label: `${item.period} (Audit)`,
+      periodType: "annual",
+      prevItem: prev,
+      currency,
+      rate,
+    });
+  }
+
+  const quarterlyList = Array.isArray(finData.quarterly) ? finData.quarterly : [];
+  for (let i = 0; i < quarterlyList.length; i += 1) {
+    const item = quarterlyList[i];
+    if (!item?.period) continue;
+    const prev = i > 0 ? quarterlyList[i - 1] : null;
+    periods[item.period] = buildPeriodEntry(item, {
+      periodKey: item.period,
+      label: item.period,
+      periodType: "quarterly",
+      prevItem: prev,
+      currency,
+      rate,
+    });
+  }
+
+  if (finData.ttm) {
+    const latestAnnual = annualList.length > 0 ? annualList[annualList.length - 1] : null;
+    const prevAnnual = annualList.length > 1 ? annualList[annualList.length - 2] : null;
+    const refAnnual =
+      latestAnnual && finData.ttm.date && latestAnnual.date === finData.ttm.date
+        ? prevAnnual
+        : latestAnnual;
+    const qRangeSuffix =
+      quarterlyList.length >= 2
+        ? `${quarterlyList[0].period} - ${quarterlyList[quarterlyList.length - 1].period}`
+        : "4 Kuartal Terakhir";
+    periods.TTM = buildPeriodEntry(finData.ttm, {
+      periodKey: "TTM",
+      label: `TTM (${qRangeSuffix})`,
+      periodType: "ttm",
+      prevItem: refAnnual,
+      currency,
+      rate,
+    });
+  }
+
+  return periods;
+}
+
+export function collectAvailableFinancialPeriods(stocks) {
+  let hasTtm = false;
+  const annualSet = new Set();
+  const quarterlySet = new Set();
+
+  for (const st of stocks) {
+    const map = st.financialPeriods || {};
+    for (const [key, snap] of Object.entries(map)) {
+      if (key === "TTM" || snap?.periodType === "ttm") {
+        hasTtm = true;
+      } else if (snap?.periodType === "annual" || /^FY\d{4}$/i.test(key)) {
+        annualSet.add(key);
+      } else if (snap?.periodType === "quarterly" || /^Q[1-4]\s*\d{4}$/i.test(key)) {
+        quarterlySet.add(key);
+      }
+    }
+  }
+
+  const annual = Array.from(annualSet).sort((a, b) => parseAnnualOrder(b) - parseAnnualOrder(a));
+  const quarterly = Array.from(quarterlySet)
+    .sort((a, b) => parseQuarterOrder(b) - parseQuarterOrder(a))
+    .slice(0, 4);
+
+  const defaultPeriod = hasTtm ? "TTM" : annual[0] || quarterly[0] || "LATEST";
+
+  return {
+    hasTtm,
+    annual,
+    quarterly,
+    defaultPeriod,
+  };
+}
 
 const toIsoDateJakarta = (unixSec) => {
   const d = new Date(unixSec * 1000);
@@ -254,6 +409,7 @@ export async function buildStockComparison({
   rawRangeParam,
   sanitizeFundamental,
   buildRealFundamentalObject,
+  fetchFinancialDataFromSource,
 }) {
   await syncIdx80Constituents();
 
@@ -333,11 +489,13 @@ export async function buildStockComparison({
       }
 
       let baseFund = sanitizeFundamental(dbStock?.fundamentals) || {};
+      let finHistoryData = finCacheBySym.get(sym)?.responseData || null;
       const cachedFin = finCacheBySym.get(sym);
-      if (cachedFin?.responseData) {
-        const isFresh = new Date(cachedFin.expiresAt) > new Date();
+
+      if (finHistoryData) {
+        const isFresh = cachedFin && new Date(cachedFin.expiresAt) > new Date();
         if (isFresh) {
-          const realFund = buildRealFundamentalObject(cachedFin.responseData, sym);
+          const realFund = buildRealFundamentalObject(finHistoryData, sym);
           if (realFund) {
             baseFund = {
               ...baseFund,
@@ -347,13 +505,38 @@ export async function buildStockComparison({
             };
           }
         } else {
-          // Gunakan metadata mata uang & kurs walau cache sudah lewat masa berlaku
-          if (cachedFin.responseData.financialCurrency) {
-            baseFund.financialCurrency = cachedFin.responseData.financialCurrency;
+          if (finHistoryData.financialCurrency) {
+            baseFund.financialCurrency = finHistoryData.financialCurrency;
           }
-          if (cachedFin.responseData.usdToIdrRate) {
-            baseFund.usdToIdrRate = cachedFin.responseData.usdToIdrRate;
+          if (finHistoryData.usdToIdrRate) {
+            baseFund.usdToIdrRate = finHistoryData.usdToIdrRate;
           }
+        }
+      } else if (typeof fetchFinancialDataFromSource === "function") {
+        // Hanya dijalankan untuk emiten yang SUDAH lolos whitelist IDX80 dan belum punya cache sama sekali
+        try {
+          let pending = inFlightFinancialFetches.get(sym);
+          if (!pending) {
+            pending = fetchFinancialDataFromSource(sym).finally(() => {
+              inFlightFinancialFetches.delete(sym);
+            });
+            inFlightFinancialFetches.set(sym, pending);
+          }
+          const liveFin = await pending;
+          if (liveFin) {
+            finHistoryData = liveFin;
+            const realFund = buildRealFundamentalObject(liveFin, sym);
+            if (realFund) {
+              baseFund = {
+                ...baseFund,
+                ...Object.fromEntries(
+                  Object.entries(realFund).filter(([, v]) => v !== null && v !== undefined)
+                ),
+              };
+            }
+          }
+        } catch (finErr) {
+          console.warn(`Compare financial enrichment skip untuk ${sym}:`, finErr.message);
         }
       }
 
@@ -468,6 +651,9 @@ export async function buildStockComparison({
               ? Number(dbStock.dailyPrice.volume)
               : null;
 
+      const normalizedFund = normalizeFundamentalCurrency(baseFund, currentPrice);
+      const financialPeriods = buildFinancialPeriodSnapshots(finHistoryData, normalizedFund);
+
       return {
         symbol: sym,
         companyName: dbStock?.companyName || chartData?.longName || sym,
@@ -491,7 +677,8 @@ export async function buildStockComparison({
           maxDrawdown,
           dataPoints: effectiveCandles.length,
         },
-        fundamentals: normalizeFundamentalCurrency(baseFund, currentPrice),
+        fundamentals: normalizedFund,
+        financialPeriods,
         series: normalizedSeries,
       };
     })
@@ -573,9 +760,12 @@ export async function buildStockComparison({
     suggestedPeers.sort((a, b) => (b.marketCap || 0) - (a.marketCap || 0));
   }
 
+  const availableFinancialPeriods = collectAvailableFinancialPeriods(stocks);
+
   return {
     range,
     symbols: stocks.map((s) => s.symbol),
+    availableFinancialPeriods,
     stocks: stocks.map(({ series: _series, ...rest }) => rest),
     chartSeries,
     suggestedPeers: suggestedPeers.slice(0, 6),
