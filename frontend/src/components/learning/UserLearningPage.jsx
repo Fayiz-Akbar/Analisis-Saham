@@ -5,9 +5,10 @@ import { useLearningCurriculum } from "../../hooks/useLearningCurriculum";
 import { learningApi } from "../../services/apiClient";
 import { getEffectiveLessonStatus } from "../../utils/learningHelpers";
 import AiTutorDrawer from "./AiTutorDrawer";
+import LearningGuestLandingView from "./LearningGuestLandingView";
 import LearningLessonReader from "./LearningLessonReader";
-import LearningRoadmapView from "./LearningRoadmapView";
 import LearningSidebar from "./LearningSidebar";
+import LearningWorkspaceView from "./LearningWorkspaceView";
 import ModuleQuizModal from "./ModuleQuizModal";
 
 export default function UserLearningPage({
@@ -15,7 +16,8 @@ export default function UserLearningPage({
   initialLessonSlug = null,
   onLessonSlugChange = null,
 }) {
-  const { isAuthenticated, isLoading: isAuthLoading, openAuthModal } = useAuth();
+  const { user, isAuthenticated, isLoading: isAuthLoading, openAuthModal } =
+    useAuth();
 
   const [internalLessonSlug, setInternalLessonSlug] = useState(
     initialLessonSlug || null
@@ -26,6 +28,7 @@ export default function UserLearningPage({
 
   const pendingLessonSlugRef = useRef(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [tutorOpen, setTutorOpen] = useState(Boolean(defaultOpenAi));
 
   // State modal kuis evaluasi modul
   const [quizModalOpen, setQuizModalOpen] = useState(false);
@@ -95,11 +98,14 @@ export default function UserLearningPage({
     toggleLessonCompleted,
     toggleModuleCompleted,
     notes,
+    allNotes,
+    isLoadingAllNotes,
     isSavingNote,
     noteError,
     createNote,
     updateNote,
     deleteNote,
+    deleteNoteById,
   } = useLearningCurriculum({ activeLessonSlug, isAuthenticated });
 
   const activeCourse = lessonContext?.course || courses[0] || null;
@@ -172,20 +178,43 @@ export default function UserLearningPage({
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-[#080808] text-slate-900 dark:text-slate-100">
       {!activeLessonSlug ? (
-        <LearningRoadmapView
-          courses={courses}
-          stats={stats}
-          isAuthenticated={isAuthenticated}
-          guestProgressMap={guestProgressMap}
-          isLoading={isLoadingCatalog}
-          error={catalogError}
-          onRetry={reloadCatalog}
-          onOpenLesson={handleOpenLesson}
-          onToggleModuleCompleted={toggleModuleCompleted}
-          isUpdatingProgress={isUpdatingProgress}
-          recommendedLesson={recommendedLesson}
-          onRequestLogin={() => openAuthModal("login")}
-        />
+        isAuthLoading ? (
+          <div
+            className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-6 animate-pulse"
+            aria-busy="true"
+            aria-label="Memuat ruang belajar"
+          >
+            <div className="h-10 w-72 rounded-xl bg-slate-200 dark:bg-[#1e222e] mx-auto" />
+            <div className="h-64 rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736]" />
+          </div>
+        ) : !isAuthenticated ? (
+          <LearningGuestLandingView
+            courses={courses}
+            stats={stats}
+            isLoading={isLoadingCatalog}
+            error={catalogError}
+            onRetry={reloadCatalog}
+            onOpenLesson={handleOpenLesson}
+            onOpenAuthModal={openAuthModal}
+          />
+        ) : (
+          <LearningWorkspaceView
+            user={user}
+            courses={courses}
+            stats={stats}
+            isLoading={isLoadingCatalog}
+            error={catalogError}
+            onRetry={reloadCatalog}
+            onOpenLesson={handleOpenLesson}
+            onToggleModuleCompleted={toggleModuleCompleted}
+            isUpdatingProgress={isUpdatingProgress}
+            recommendedLesson={recommendedLesson}
+            allNotes={allNotes}
+            isLoadingAllNotes={isLoadingAllNotes}
+            onDeleteNoteGlobal={deleteNoteById}
+            onOpenTutor={() => setTutorOpen(true)}
+          />
+        )
       ) : isAuthLoading ? (
         <div
           className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-4 animate-pulse"
@@ -294,7 +323,8 @@ export default function UserLearningPage({
       {isAuthenticated && (
         <>
           <AiTutorDrawer
-            defaultOpen={defaultOpenAi}
+            expanded={tutorOpen}
+            onExpandedChange={setTutorOpen}
             activeCourse={activeCourse}
             lessonDetail={lessonDetail}
           />

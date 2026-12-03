@@ -67,6 +67,7 @@ export default function LearningRoadmapView({
   isUpdatingProgress,
   recommendedLesson,
   onRequestLogin,
+  embedded = false,
 }) {
   const [selectedLevel, setSelectedLevel] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -130,7 +131,13 @@ export default function LearningRoadmapView({
   );
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10 pb-24 space-y-7">
+    <div
+      className={
+        embedded
+          ? "w-full space-y-6"
+          : "max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10 pb-24 space-y-7"
+      }
+    >
       {/* Header Ringkas: Judul di Kiri + Progress / Login Prompt di Kanan */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">

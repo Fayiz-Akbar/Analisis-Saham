@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, MessageSquare, Send, X } from "lucide-react";
 import { aiTutorApi } from "../../services/apiClient";
 
@@ -9,10 +9,25 @@ const QUICK_PROMPTS = [
 
 export default function AiTutorDrawer({
   defaultOpen = false,
+  expanded: controlledExpanded = undefined,
+  onExpandedChange = null,
   activeCourse,
   lessonDetail,
 }) {
-  const [expanded, setExpanded] = useState(Boolean(defaultOpen));
+  const [internalExpanded, setInternalExpanded] = useState(Boolean(defaultOpen));
+  const isControlled = controlledExpanded !== undefined;
+  const expanded = isControlled ? Boolean(controlledExpanded) : internalExpanded;
+  const setExpanded = useCallback(
+    (nextVal) => {
+      if (isControlled && onExpandedChange) {
+        onExpandedChange(nextVal);
+      } else {
+        setInternalExpanded(nextVal);
+      }
+    },
+    [isControlled, onExpandedChange]
+  );
+
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState([
     {
@@ -32,7 +47,7 @@ export default function AiTutorDrawer({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [expanded]);
+  }, [expanded, setExpanded]);
 
   const handleAskTutor = async (questionText) => {
     const q = (questionText ?? input).trim();
