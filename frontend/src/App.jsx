@@ -525,6 +525,17 @@ export default function App() {
             onNavigateTab={setActiveTab}
             onSelectStock={handleSelectFromAnywhere}
             onOpenSearch={() => setShowSearchModal(true)}
+            onOpenLearningCatalog={() => {
+              commitRoute((prev) => ({
+                ...prev,
+                tab: "learning",
+                learningView: "catalog",
+                lessonSlug: null,
+              }));
+              if (typeof window !== "undefined") {
+                window.scrollTo({ top: 0, behavior: "instant" });
+              }
+            }}
             onOpenLearningLesson={(slug) =>
               commitRoute((prev) => ({
                 ...prev,

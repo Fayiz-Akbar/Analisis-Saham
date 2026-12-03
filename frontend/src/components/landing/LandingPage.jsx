@@ -262,6 +262,7 @@ export default function LandingPage({
   onNavigateTab,
   onSelectStock,
   onOpenSearch,
+  onOpenLearningCatalog,
   onOpenLearningLesson,
   darkMode,
   toggleDarkMode,
@@ -1143,6 +1144,18 @@ export default function LandingPage({
                   </button>
                   <button
                     type="button"
+                    onClick={() =>
+                      onOpenLearningCatalog
+                        ? onOpenLearningCatalog()
+                        : onNavigateTab("learning")
+                    }
+                    className="h-10 px-4 rounded-lg bg-white dark:bg-[#14161c] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-white text-xs font-semibold inline-flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-[#1d2028] transition-colors cursor-pointer"
+                  >
+                    <span>Katalog Edukasi</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => onNavigateTab("ai")}
                     className="h-10 px-4 rounded-lg bg-white dark:bg-[#14161c] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-white text-xs font-semibold inline-flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-[#1d2028] transition-colors cursor-pointer"
                   >
@@ -1215,7 +1228,9 @@ export default function LandingPage({
           </div>
 
           <LandingCurriculumShowcase
-            onOpenLearningHub={() => onNavigateTab("learning")}
+            onOpenLearningHub={
+              onOpenLearningCatalog || (() => onNavigateTab("learning"))
+            }
             onOpenLearningLesson={(slug) =>
               onOpenLearningLesson
                 ? onOpenLearningLesson(slug)
