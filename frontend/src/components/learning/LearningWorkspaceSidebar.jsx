@@ -136,7 +136,7 @@ export default function LearningWorkspaceSidebar({
         {onBackToLanding && (
           <div className="pt-2 border-t border-slate-100 dark:border-[#1d2230]">
             <a
-              href="/learn"
+              href="/learn/catalog"
               onClick={(e) => {
                 e.preventDefault();
                 onBackToLanding();
@@ -145,7 +145,7 @@ export default function LearningWorkspaceSidebar({
               className="w-full min-h-[40px] px-3 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-[#141720] hover:text-slate-900 dark:hover:text-white flex items-center gap-2 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Halaman Utama Edukasi</span>
+              <span>Katalog Edukasi</span>
             </a>
           </div>
         )}

@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import LandingCurriculumShowcase from "./LandingCurriculumShowcase";
 import StockChartBackdrop from "./StockChartBackdrop";
 import {
   DashboardArt,
@@ -261,6 +262,7 @@ export default function LandingPage({
   onNavigateTab,
   onSelectStock,
   onOpenSearch,
+  onOpenLearningLesson,
   darkMode,
   toggleDarkMode,
 }) {
@@ -1211,6 +1213,15 @@ export default function LandingPage({
               </div>
             </motion.div>
           </div>
+
+          <LandingCurriculumShowcase
+            onOpenLearningHub={() => onNavigateTab("learning")}
+            onOpenLearningLesson={(slug) =>
+              onOpenLearningLesson
+                ? onOpenLearningLesson(slug)
+                : onNavigateTab("learning")
+            }
+          />
         </div>
       </section>
 

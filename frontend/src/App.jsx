@@ -63,7 +63,7 @@ const parseRouteFromLocation = () => {
     detailSubTab: "all",
     sector: "ALL",
     compareSymbols: [],
-    learningView: "landing",
+    learningView: "auto",
     lessonSlug: null,
   };
   if (typeof window === "undefined") return fallback;
@@ -118,6 +118,14 @@ const parseRouteFromLocation = () => {
   }
   if (lowerPath === "/portofolio") return { ...fallback, tab: "portofolio" };
   if (lowerPath === "/simulasi") return { ...fallback, tab: "simulasi" };
+  if (lowerPath === "/learn/catalog" || lowerPath === "/learning/catalog") {
+    return {
+      ...fallback,
+      tab: "learning",
+      learningView: "catalog",
+      lessonSlug: null,
+    };
+  }
   if (lowerPath === "/learn/dashboard" || lowerPath === "/learning/dashboard") {
     return {
       ...fallback,
@@ -136,7 +144,7 @@ const parseRouteFromLocation = () => {
     };
   }
   if (lowerPath === "/learn" || lowerPath === "/learning") {
-    return { ...fallback, tab: "learning", learningView: "landing", lessonSlug: null };
+    return { ...fallback, tab: "learning", learningView: "auto", lessonSlug: null };
   }
   if (lowerPath === "/ai") return { ...fallback, tab: "ai" };
 
@@ -171,6 +179,9 @@ const buildUrlFromRoute = (route) => {
   if (route.tab === "learning") {
     if (route.lessonSlug) {
       return `/learn/${encodeURIComponent(route.lessonSlug)}`;
+    }
+    if (route.learningView === "catalog") {
+      return "/learn/catalog";
     }
     if (route.learningView === "dashboard") {
       return "/learn/dashboard";
@@ -277,7 +288,7 @@ export default function App() {
         ...prev,
         tab: nextTab,
         sector: nextTab === "screener" ? "ALL" : prev.sector,
-        learningView: nextTab === "learning" ? "landing" : prev.learningView,
+        learningView: nextTab === "learning" ? "auto" : prev.learningView,
         lessonSlug: nextTab === "learning" ? null : prev.lessonSlug,
       }));
       if (typeof window !== "undefined") {
@@ -514,6 +525,14 @@ export default function App() {
             onNavigateTab={setActiveTab}
             onSelectStock={handleSelectFromAnywhere}
             onOpenSearch={() => setShowSearchModal(true)}
+            onOpenLearningLesson={(slug) =>
+              commitRoute((prev) => ({
+                ...prev,
+                tab: "learning",
+                learningView: slug ? "lesson" : "auto",
+                lessonSlug: slug || null,
+              }))
+            }
             darkMode={darkMode}
             toggleDarkMode={toggleDarkMode}
           />

@@ -13,7 +13,7 @@ import ModuleQuizModal from "./ModuleQuizModal";
 
 export default function UserLearningPage({
   defaultOpenAi = false,
-  learningView = "landing",
+  learningView = "auto",
   initialLessonSlug = null,
   onLearningRouteChange = null,
   onLessonSlugChange = null,
@@ -22,7 +22,7 @@ export default function UserLearningPage({
     useAuth();
 
   const [internalState, setInternalState] = useState({
-    view: initialLessonSlug ? "lesson" : learningView || "landing",
+    view: initialLessonSlug ? "lesson" : learningView || "auto",
     lessonSlug: initialLessonSlug || null,
   });
 
@@ -30,13 +30,20 @@ export default function UserLearningPage({
     onLearningRouteChange || onLessonSlugChange
       ? initialLessonSlug || null
       : internalState.lessonSlug;
-  const activeView = activeLessonSlug
-    ? "lesson"
-    : onLearningRouteChange
-      ? learningView === "dashboard"
-        ? "dashboard"
-        : "landing"
-      : internalState.view;
+  const requestedView = onLearningRouteChange ? learningView : internalState.view;
+
+  let activeView = "catalog";
+  if (activeLessonSlug) {
+    activeView = "lesson";
+  } else if (requestedView === "catalog") {
+    activeView = "catalog";
+  } else if (requestedView === "dashboard") {
+    activeView = "dashboard";
+  } else if (isAuthLoading) {
+    activeView = "checking";
+  } else {
+    activeView = isAuthenticated ? "dashboard" : "catalog";
+  }
 
   const pendingTargetRef = useRef(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -102,11 +109,11 @@ export default function UserLearningPage({
 
   const handleOpenWorkspace = useCallback(() => {
     if (!isAuthenticated) {
-      pendingTargetRef.current = { view: "dashboard", lessonSlug: null };
+      pendingTargetRef.current = { view: "auto", lessonSlug: null };
       openAuthModal("login");
       return;
     }
-    navigateLearning({ view: "dashboard", lessonSlug: null });
+    navigateLearning({ view: "auto", lessonSlug: null });
   }, [isAuthenticated, navigateLearning, openAuthModal]);
 
   const {
@@ -206,7 +213,16 @@ export default function UserLearningPage({
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-[#080808] text-slate-900 dark:text-slate-100">
-      {activeView === "landing" ? (
+      {activeView === "checking" ? (
+        <div
+          className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-6 animate-pulse"
+          aria-busy="true"
+          aria-label="Memuat ruang belajar"
+        >
+          <div className="h-10 w-72 rounded-xl bg-slate-200 dark:bg-[#1e222e] mx-auto" />
+          <div className="h-64 rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736]" />
+        </div>
+      ) : activeView === "catalog" ? (
         <LearningGuestLandingView
           courses={courses}
           stats={stats}
@@ -267,15 +283,15 @@ export default function UserLearningPage({
 
               <div className="pt-2 border-t border-slate-100 dark:border-[#1c1c1c]">
                 <a
-                  href="/learn"
+                  href="/learn/catalog"
                   onClick={(e) => {
                     e.preventDefault();
-                    navigateLearning({ view: "landing", lessonSlug: null });
+                    navigateLearning({ view: "catalog", lessonSlug: null });
                   }}
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Kembali ke Halaman Edukasi</span>
+                  <span>Kembali ke Katalog Edukasi</span>
                 </a>
               </div>
             </div>
@@ -297,7 +313,7 @@ export default function UserLearningPage({
             onDeleteNoteGlobal={deleteNoteById}
             onOpenTutor={() => setTutorOpen(true)}
             onBackToLanding={() =>
-              navigateLearning({ view: "landing", lessonSlug: null })
+              navigateLearning({ view: "catalog", lessonSlug: null })
             }
           />
         )
@@ -356,7 +372,7 @@ export default function UserLearningPage({
                 href="/learn"
                 onClick={(e) => {
                   e.preventDefault();
-                  navigateLearning({ view: "landing", lessonSlug: null });
+                  navigateLearning({ view: "auto", lessonSlug: null });
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
               >
@@ -378,7 +394,7 @@ export default function UserLearningPage({
             onSelectLesson={handleOpenLesson}
             onSelectCourse={handleSelectCourse}
             onBackToRoadmap={() =>
-              navigateLearning({ view: "dashboard", lessonSlug: null })
+              navigateLearning({ view: "auto", lessonSlug: null })
             }
             notes={notes}
             isSavingNote={isSavingNote}
@@ -398,7 +414,7 @@ export default function UserLearningPage({
             error={lessonError}
             onRetry={reloadLesson}
             onBackToRoadmap={() =>
-              navigateLearning({ view: "dashboard", lessonSlug: null })
+              navigateLearning({ view: "auto", lessonSlug: null })
             }
             onSelectLesson={handleOpenLesson}
             onToggleCompleted={toggleLessonCompleted}
