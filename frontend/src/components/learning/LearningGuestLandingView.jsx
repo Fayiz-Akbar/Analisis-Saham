@@ -3,13 +3,21 @@ import {
   AlertCircle,
   BookOpen,
   Check,
+  CheckCircle2,
+  ChevronRight,
   Clock,
   Lock,
+  MessageSquare,
+  NotebookPen,
   RefreshCw,
   Search,
   X,
 } from "lucide-react";
-import { LEVEL_DETAILS, LEVEL_ORDER } from "../../utils/learningHelpers";
+import {
+  LEVEL_DETAILS,
+  LEVEL_ORDER,
+  getEffectiveModuleStatus,
+} from "../../utils/learningHelpers";
 import LearningLevelEmblem from "./LearningLevelEmblem";
 import ModuleDetailModal from "./ModuleDetailModal";
 
@@ -68,6 +76,9 @@ export default function LearningGuestLandingView({
   onRetry,
   onOpenLesson,
   onOpenAuthModal,
+  isAuthenticated = false,
+  recommendedLesson = null,
+  onOpenWorkspace = null,
 }) {
   const [featuredLevel, setFeaturedLevel] = useState("BEGINNER");
   const [catalogSearch, setCatalogSearch] = useState("");
@@ -78,9 +89,8 @@ export default function LearningGuestLandingView({
     const map = {};
     for (const lvl of LEVEL_ORDER) {
       map[lvl] =
-        (courses || []).find(
-          (c) => (c.learningLevel || c.level) === lvl
-        ) || null;
+        (courses || []).find((c) => (c.learningLevel || c.level) === lvl) ||
+        null;
     }
     return map;
   }, [courses]);
@@ -93,25 +103,29 @@ export default function LearningGuestLandingView({
         const lessons = mod.lessons || [];
         const totalMinutes =
           lessons.reduce(
-            (sum, l) => sum + Number(l.estimatedDuration || l.estimatedMinutes || 5),
+            (sum, l) =>
+              sum + Number(l.estimatedDuration || l.estimatedMinutes || 5),
             0
           ) ||
           mod.estimatedMinutes ||
           5;
+        const modStatus = isAuthenticated
+          ? getEffectiveModuleStatus(mod, true, {})
+          : "NOT_STARTED";
         list.push({
           ...mod,
           level: mod.level || courseLvl,
           courseTitle: course.title,
           totalMinutes,
+          modStatus,
           firstLessonSlug: lessons[0]?.slug || mod.slug,
         });
       }
     }
     return list;
-  }, [courses]);
+  }, [courses, isAuthenticated]);
 
-  const featuredCourse =
-    coursesByLevel[featuredLevel] || courses?.[0] || null;
+  const featuredCourse = coursesByLevel[featuredLevel] || courses?.[0] || null;
   const featuredModules = featuredCourse?.modules || [];
   const featuredFirstSlug =
     featuredModules[0]?.lessons?.[0]?.slug ||
@@ -121,7 +135,8 @@ export default function LearningGuestLandingView({
     (sum, mod) =>
       sum +
       ((mod.lessons || []).reduce(
-        (acc, l) => acc + Number(l.estimatedDuration || l.estimatedMinutes || 5),
+        (acc, l) =>
+          acc + Number(l.estimatedDuration || l.estimatedMinutes || 5),
         0
       ) ||
         mod.estimatedMinutes ||
@@ -142,7 +157,8 @@ export default function LearningGuestLandingView({
       return {
         level: lvl,
         meta: LEVEL_DETAILS[lvl],
-        title: course?.title || `Investasi Saham ${LEVEL_DETAILS[lvl].shortLabel}`,
+        title:
+          course?.title || `Investasi Saham ${LEVEL_DETAILS[lvl].shortLabel}`,
         description: course?.description || PATH_DESCRIPTIONS[lvl],
         moduleCount: levelModules.length,
         totalMinutes: totalMins,
@@ -182,18 +198,47 @@ export default function LearningGuestLandingView({
     if (el) el.scrollIntoView({ behavior: "smooth" });
   };
 
+  const overall = stats?.overall || {
+    totalLessons: 0,
+    completedLessons: 0,
+    totalModules: 0,
+    completedModules: 0,
+    percentage: 0,
+  };
+
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12 pb-20 space-y-14">
       {/* ================================================================
           SECTION 1: CENTERED EDITORIAL HERO
           ================================================================ */}
-      <section className="text-center space-y-3 pt-2">
+      <section className="text-center space-y-4 pt-2">
         <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight max-w-xl mx-auto">
           Fokus dalam meniti perjalanan belajar Anda
         </h1>
         <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-xl mx-auto leading-relaxed">
           Pelajari pasar modal Indonesia secara terstruktur dari konsep dasar saham hingga manajemen risiko portofolio.
         </p>
+
+        {isAuthenticated && onOpenWorkspace && (
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={onOpenWorkspace}
+              className="min-h-[42px] px-5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
+            >
+              Buka Dashboard Belajar
+            </button>
+            {recommendedLesson?.slug && (
+              <button
+                type="button"
+                onClick={() => onOpenLesson(recommendedLesson.slug)}
+                className="min-h-[42px] px-4 rounded-lg border border-slate-200 dark:border-[#2c3446] bg-white dark:bg-[#141822] hover:bg-slate-50 dark:hover:bg-[#1b202e] text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                Lanjutkan Materi
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
       {/* State Error */}
@@ -323,6 +368,10 @@ export default function LearningGuestLandingView({
                   <div className="space-y-2">
                     {featuredModules.map((mod, idx) => {
                       const slug = mod.lessons?.[0]?.slug || mod.slug;
+                      const isModCompleted =
+                        isAuthenticated &&
+                        getEffectiveModuleStatus(mod, true, {}) === "COMPLETED";
+
                       return (
                         <button
                           key={mod.id}
@@ -338,10 +387,22 @@ export default function LearningGuestLandingView({
                               {mod.title}
                             </span>
                           </div>
-                          <Lock
-                            className="w-3.5 h-3.5 text-slate-400 shrink-0"
-                            aria-hidden="true"
-                          />
+                          {!isAuthenticated ? (
+                            <Lock
+                              className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                              aria-hidden="true"
+                            />
+                          ) : isModCompleted ? (
+                            <CheckCircle2
+                              className="w-4 h-4 text-emerald-600 dark:text-[#34d399] shrink-0"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <ChevronRight
+                              className="w-4 h-4 text-slate-400 shrink-0"
+                              aria-hidden="true"
+                            />
+                          )}
                         </button>
                       );
                     })}
@@ -367,7 +428,7 @@ export default function LearningGuestLandingView({
               Jelajahi kurikulum investasi
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {stats?.overall?.totalModules || allModules.length} modul tersedia dalam 3 tingkat
+              {overall.totalModules || allModules.length} modul tersedia dalam 3 tingkat
             </p>
           </div>
 
@@ -417,9 +478,9 @@ export default function LearningGuestLandingView({
               className="rounded-xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] overflow-hidden flex flex-col"
             >
               <div
-                className={`h-28 px-5 flex items-center justify-between border-b border-slate-100 dark:border-[#1f1f1f] ${PATH_BANNER_CLASSES[item.level]}`}
+                className={`h-32 px-5 flex items-center justify-between border-b border-slate-100 dark:border-[#1f1f1f] ${PATH_BANNER_CLASSES[item.level]}`}
               >
-                <LearningLevelEmblem level={item.level} size="md" />
+                <LearningLevelEmblem level={item.level} size="lg" />
                 <span className="font-mono tabular-nums text-xs font-semibold text-slate-500 dark:text-slate-400">
                   {item.moduleCount} modul
                 </span>
@@ -448,7 +509,7 @@ export default function LearningGuestLandingView({
                     }
                     className="text-xs font-semibold text-slate-900 dark:text-white hover:text-[#e3252f] dark:hover:text-[#f87171] cursor-pointer"
                   >
-                    Masuk &amp; Mulai
+                    {isAuthenticated ? "Mulai Belajar" : "Masuk & Mulai"}
                   </button>
                 </div>
               </div>
@@ -560,10 +621,22 @@ export default function LearningGuestLandingView({
                       <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-[#181818] text-[11px] font-medium text-slate-600 dark:text-slate-300">
                         {LEVEL_DETAILS[mod.level]?.shortLabel || "Pemula"}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                        <Lock className="w-3 h-3" aria-hidden="true" />
-                        Perlu Login
-                      </span>
+
+                      {!isAuthenticated ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                          <Lock className="w-3 h-3" aria-hidden="true" />
+                          Perlu Login
+                        </span>
+                      ) : mod.modStatus === "COMPLETED" ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-[#34d399]">
+                          <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                          Selesai
+                        </span>
+                      ) : mod.modStatus === "IN_PROGRESS" ? (
+                        <span className="text-[11px] font-medium text-amber-600 dark:text-amber-300">
+                          Sedang Dipelajari
+                        </span>
+                      ) : null}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -591,7 +664,122 @@ export default function LearningGuestLandingView({
       </section>
 
       {/* ================================================================
-          SECTION 5: STRIP 3 LANGKAH (01 / 02 / 03)
+          SECTION 5: SARANA PENDUKUNG BELAJAR (3-COLUMN UI PREVIEW SHOWCASE)
+          ================================================================ */}
+      <section className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+              Sarana pendukung dalam Ruang Belajar
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Dirancang untuk menjaga fokus membaca dan evaluasi pemahaman investasi saham.
+            </p>
+          </div>
+          {onOpenWorkspace && (
+            <button
+              type="button"
+              onClick={onOpenWorkspace}
+              className="min-h-[38px] px-4 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold shrink-0 self-start sm:self-auto cursor-pointer"
+            >
+              {isAuthenticated ? "Ke Dashboard Belajar" : "Masuk Ruang Belajar"}
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {/* Preview 1: Progres Kurikulum 3 Tingkat */}
+          <div className="rounded-xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] p-4 space-y-4">
+            <div className="rounded-lg bg-sky-50/80 dark:bg-[#141926] border border-sky-100 dark:border-[#242c3d] p-4 space-y-2.5">
+              <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                Pelacakan Progres
+              </div>
+              <div className="space-y-1.5">
+                {["Pemula", "Menengah", "Mahir"].map((lvlName, i) => (
+                  <div
+                    key={lvlName}
+                    className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <CheckCircle2
+                        className={`w-3.5 h-3.5 ${
+                          i === 0
+                            ? "text-emerald-600 dark:text-[#34d399]"
+                            : "text-slate-300 dark:text-slate-600"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>{lvlName}</span>
+                    </span>
+                    <span className="font-mono tabular-nums text-[10px] text-slate-400">
+                      0{i + 1}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Progres Terpisah dari Skor Kuis
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                Status selesai membaca tercatat otomatis di akun tanpa terhalang percobaan kuis.
+              </p>
+            </div>
+          </div>
+
+          {/* Preview 2: Kuis Evaluasi & Pembahasan Resmi */}
+          <div className="rounded-xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] p-4 space-y-4">
+            <div className="rounded-lg bg-sky-50/80 dark:bg-[#141926] border border-sky-100 dark:border-[#242c3d] p-4 space-y-2.5">
+              <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                Kuis Evaluasi Modul
+              </div>
+              <div className="rounded-md bg-white dark:bg-[#0e1118] border border-slate-200/80 dark:border-[#242c3d] p-2.5 space-y-1.5 text-[11px]">
+                <div className="font-medium text-slate-800 dark:text-slate-200">
+                  1 Lot saham BEI = 100 lembar
+                </div>
+                <div className="flex items-center gap-1.5 text-emerald-700 dark:text-[#34d399]">
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Penilaian deterministik + pembahasan</span>
+                </div>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Evaluasi Konsep &amp; Pembahasan
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                Setiap jawaban langsung diverifikasi dengan kunci jawaban dan penjelasan resmi.
+              </p>
+            </div>
+          </div>
+
+          {/* Preview 3: Catatan Pribadi & Tutor Materi */}
+          <div className="rounded-xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] p-4 space-y-4">
+            <div className="rounded-lg bg-sky-50/80 dark:bg-[#141926] border border-sky-100 dark:border-[#242c3d] p-4 space-y-2.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                <span>Catatan &amp; Tutor</span>
+                <NotebookPen className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+              </div>
+              <div className="rounded-md bg-white dark:bg-[#0e1118] border border-slate-200/80 dark:border-[#242c3d] p-2.5 flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+                <MessageSquare className="w-3.5 h-3.5 text-[#e3252f] shrink-0" aria-hidden="true" />
+                <span>Tanya konsep berdasarkan materi aktif</span>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Catatan Belajar &amp; Tutor Kontekstual
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                Simpan ringkasan rumus di tiap artikel dan konsultasikan konsep yang belum dipahami.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================================================================
+          SECTION 6: STRIP 3 LANGKAH (01 / 02 / 03)
           ================================================================ */}
       <section className="space-y-5">
         <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
@@ -615,45 +803,86 @@ export default function LearningGuestLandingView({
       </section>
 
       {/* ================================================================
-          SECTION 6: FREE ACCOUNT CTA CONTAINER
+          SECTION 7: BOTTOM CTA CONTAINER (ADAPTIF GUEST VS LOGGED-IN)
           ================================================================ */}
       <section className="rounded-2xl bg-sky-50/80 dark:bg-[#10141f] border border-sky-100 dark:border-[#1f293d] p-5 sm:p-8 space-y-6">
         <h2 className="text-xl sm:text-2xl font-extrabold text-center text-slate-900 dark:text-white">
-          Mulai Belajar dengan Akun Investpedia
+          {isAuthenticated
+            ? "Kelola Progres & Sesi Belajar Anda"
+            : "Mulai Belajar dengan Akun Investpedia"}
         </h2>
 
         <div className="rounded-2xl bg-white dark:bg-[#0e1118] border border-slate-200/80 dark:border-[#242c3d] p-5 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
           <div className="md:col-span-5 space-y-4 md:border-r md:border-slate-100 md:dark:border-[#222938] md:pr-6">
             <span className="inline-block px-2.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950/60 text-[11px] font-semibold text-sky-800 dark:text-sky-300">
-              Akses Terbuka
+              {isAuthenticated ? "Sesi Aktif" : "Akses Terbuka"}
             </span>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Masuk atau buat akun untuk mengakses materi terstruktur dan menyimpan seluruh sesi belajar Anda.
-            </p>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-extrabold font-mono tabular-nums text-slate-900 dark:text-white">
-                Rp 0
-              </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                gratis untuk pengguna terdaftar
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => onOpenAuthModal("register")}
-                className="min-h-[42px] px-5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
-              >
-                Daftar Akun
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenAuthModal("login")}
-                className="min-h-[42px] px-4 rounded-lg border border-slate-200 dark:border-[#2c3446] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#161b26] cursor-pointer"
-              >
-                Masuk
-              </button>
-            </div>
+
+            {isAuthenticated ? (
+              <>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Pantau progres per modul, lihat ringkasan catatan, dan lanjutkan materi langsung dari Ruang Belajar Anda.
+                </p>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-extrabold font-mono tabular-nums text-slate-900 dark:text-white">
+                    {overall.percentage}%
+                  </span>
+                  <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    ({overall.completedLessons}/{overall.totalLessons} materi)
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {onOpenWorkspace && (
+                    <button
+                      type="button"
+                      onClick={onOpenWorkspace}
+                      className="min-h-[42px] px-5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
+                    >
+                      Buka Dashboard Belajar
+                    </button>
+                  )}
+                  {recommendedLesson?.slug && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenLesson(recommendedLesson.slug)}
+                      className="min-h-[42px] px-4 rounded-lg border border-slate-200 dark:border-[#2c3446] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#161b26] cursor-pointer"
+                    >
+                      Lanjutkan Materi
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Masuk atau buat akun untuk mengakses materi terstruktur dan menyimpan seluruh sesi belajar Anda.
+                </p>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-2xl font-extrabold font-mono tabular-nums text-slate-900 dark:text-white">
+                    Rp 0
+                  </span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    gratis untuk pengguna terdaftar
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuthModal("register")}
+                    className="min-h-[42px] px-5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
+                  >
+                    Daftar Akun
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuthModal("login")}
+                    className="min-h-[42px] px-4 rounded-lg border border-slate-200 dark:border-[#2c3446] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#161b26] cursor-pointer"
+                  >
+                    Masuk
+                  </button>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="md:col-span-7 space-y-2.5">
@@ -683,7 +912,7 @@ export default function LearningGuestLandingView({
         open={Boolean(detailModalModule)}
         onClose={() => setDetailModalModule(null)}
         onStartLesson={onOpenLesson}
-        isAuthenticated={false}
+        isAuthenticated={isAuthenticated}
       />
     </div>
   );

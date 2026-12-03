@@ -49,6 +49,7 @@ export default function LearningWorkspaceView({
   isLoadingAllNotes,
   onDeleteNoteGlobal,
   onOpenTutor,
+  onBackToLanding = null,
 }) {
   const [activeSection, setActiveSection] = useState("beranda");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -248,6 +249,7 @@ export default function LearningWorkspaceView({
         <LearningWorkspaceSidebar
           activeSection={activeSection}
           onSelectSection={setActiveSection}
+          onBackToLanding={onBackToLanding}
           userName={user?.name}
           overallPercent={overall.percentage}
           allNotesCount={allNotes.length}
