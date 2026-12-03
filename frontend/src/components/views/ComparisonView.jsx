@@ -9,6 +9,7 @@ import ComparisonSummaryCards from "./comparison/ComparisonSummaryCards";
 import ComparisonPeriodBar from "./comparison/ComparisonPeriodBar";
 import ComparisonScoreboard from "./comparison/ComparisonScoreboard";
 import ComparisonMatrixTable from "./comparison/ComparisonMatrixTable";
+import ComparisonSentimentPanel from "./comparison/ComparisonSentimentPanel";
 import {
   COMPARE_RANGES,
   applyFinancialPeriod,
@@ -285,7 +286,10 @@ export default function ComparisonView({
               isDarkMode={isDarkMode}
             />
 
-            {/* 7. Ringkasan Perbandingan Faktual */}
+            {/* 7. Perbandingan Sentimen Berita (Stacked Bar / Donut + Isu Utama) */}
+            <ComparisonSentimentPanel stocks={activeStocks} isDarkMode={isDarkMode} />
+
+            {/* 8. Ringkasan Perbandingan Faktual */}
             {insights.length > 0 && (
               <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] p-4 sm:p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">

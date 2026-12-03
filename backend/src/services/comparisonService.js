@@ -1,6 +1,7 @@
 import prisma from "../lib/prisma.js";
 import { AppError } from "../utils/appError.js";
 import { MarketDataService } from "./marketDataService.js";
+import { NewsService } from "./newsService.js";
 import { syncIdx80Constituents } from "./idx80SyncService.js";
 
 export const COMPARE_RANGE_CONFIG = {
@@ -137,6 +138,112 @@ export function buildFinancialPeriodSnapshots(finData, normalizedFund) {
   }
 
   return periods;
+}
+
+const ISSUE_THEMES = [
+  { label: "kinerja laba & keuangan", re: /\b(laba|pendapatan|kinerja|kuartal|omzet|revenue|profit|earning)\b/i },
+  { label: "dividen & aksi korporasi", re: /\b(dividen|rups|buyback|akuisisi|merger|rights issue|stock split|ekspansi)\b/i },
+  { label: "pergerakan saham & arus asing", re: /\b(asing|net buy|net sell|ihsg|menguat|melemah|koreksi|rebound|saham|harga)\b/i },
+  { label: "kredit, bunga & makro", re: /\b(kredit|bunga|bi rate|rupiah|inflasi|likuiditas|dpk|nim|ojk)\b/i },
+  { label: "komoditas, energi & produksi", re: /\b(batu bara|batubara|nikel|emas|minyak|sawit|cpo|produksi|ekspor|energi)\b/i },
+  { label: "risiko & tekanan pasar", re: /\b(tekanan|risiko|turun|anjlok|rugi|beban|utang|gagal|defisit|sanksi)\b/i },
+];
+
+/**
+ * Agregasi sentimen berita & ringkasan isu utama per emiten dari data news_sentiment.
+ */
+export function aggregateStockNewsSentiment(rawArticles = [], symbol = "") {
+  const articles = (Array.isArray(rawArticles) ? rawArticles : []).slice(0, 25);
+  const total = articles.length;
+
+  if (total === 0) {
+    return {
+      total: 0,
+      positive: 0,
+      neutral: 0,
+      negative: 0,
+      positivePct: 0,
+      neutralPct: 0,
+      negativePct: 0,
+      avgScore: 0,
+      dominantLabel: "Belum tersedia",
+      themes: [],
+      issueSummary: `Belum ada berita spesifik ${symbol} yang terindeks pada periode terbaru.`,
+      topIssues: [],
+    };
+  }
+
+  let positive = 0;
+  let neutral = 0;
+  let negative = 0;
+  let scoreSum = 0;
+
+  for (const item of articles) {
+    const sent = String(item.sentiment || "NEUTRAL").toUpperCase();
+    if (sent === "POSITIVE") positive += 1;
+    else if (sent === "NEGATIVE") negative += 1;
+    else neutral += 1;
+
+    const sc = Number(item.sentimentScore ?? item.sentiment_score ?? 0);
+    if (Number.isFinite(sc)) scoreSum += sc;
+  }
+
+  const positivePct = Number(((positive / total) * 100).toFixed(1));
+  const neutralPct = Number(((neutral / total) * 100).toFixed(1));
+  const negativePct = Number(Math.max(0, 100 - positivePct - neutralPct).toFixed(1));
+  const avgScore = Number((scoreSum / total).toFixed(2));
+
+  let dominantLabel = "Netral";
+  if (positive > negative && positive >= neutral) dominantLabel = "Positif";
+  else if (negative > positive && negative >= neutral) dominantLabel = "Negatif";
+  else if (positive > negative && positivePct >= 40) dominantLabel = "Cenderung Positif";
+  else if (negative > positive && negativePct >= 40) dominantLabel = "Cenderung Negatif";
+
+  // Deteksi tema isu utama dari judul & ringkasan berita
+  const themeCounts = ISSUE_THEMES.map((t) => {
+    let hits = 0;
+    for (const item of articles) {
+      if (t.re.test(`${item.title || ""} ${item.description || ""}`)) hits += 1;
+    }
+    return { label: t.label, hits };
+  })
+    .filter((t) => t.hits > 0)
+    .sort((a, b) => b.hits - a.hits);
+
+  const themes = themeCounts.slice(0, 2).map((t) => t.label);
+  const latestTitle = String(articles[0]?.title || "").trim();
+
+  const issueSummary =
+    themes.length > 0
+      ? `Dari ${total} berita terkini, sentimen ${symbol} bersifat ${dominantLabel.toLowerCase()} dengan fokus utama pada ${themes.join(" dan ")}.`
+      : `Dari ${total} berita terkini, sentimen ${symbol} bersifat ${dominantLabel.toLowerCase()}${
+          latestTitle ? ` dengan sorotan terbaru: "${latestTitle}".` : "."
+        }`;
+
+  const topIssues = articles.slice(0, 3).map((item) => ({
+    title: String(item.title || "").trim(),
+    source: item.source || "Media Pasar Modal",
+    sentiment: String(item.sentiment || "NEUTRAL").toLowerCase(),
+    publishedAt: item.publishedAt
+      ? new Date(item.publishedAt).toISOString()
+      : item.published_at || null,
+    url: item.url || null,
+  }));
+
+  return {
+    total,
+    positive,
+    neutral,
+    negative,
+    positivePct,
+    neutralPct,
+    negativePct,
+    avgScore,
+    dominantLabel,
+    themes,
+    issueSummary,
+    topIssues,
+  };
 }
 
 export function collectAvailableFinancialPeriods(stocks) {
@@ -468,14 +575,28 @@ export async function buildStockComparison({
   const range = COMPARE_RANGE_CONFIG[rawRange] ? rawRange : "1y";
   const lookbackSec = COMPARE_RANGE_CONFIG[range].days * 24 * 60 * 60;
 
-  // Batch lookup cache financial_history agar tidak N+1 query ke api_cache
+  // Batch lookup cache financial_history dan news_sentiment agar tidak N+1 query
   const finCacheKeys = targetSymbols.map((sym) => `financial_history_${sym}`);
-  const finCacheRows = await prisma.apiCache.findMany({
-    where: { endpointKey: { in: finCacheKeys } },
-  });
+  const [finCacheRows, newsRows] = await Promise.all([
+    prisma.apiCache.findMany({
+      where: { endpointKey: { in: finCacheKeys } },
+    }),
+    prisma.newsSentiment.findMany({
+      where: { symbol: { in: targetSymbols } },
+      orderBy: { publishedAt: "desc" },
+      take: targetSymbols.length * 25,
+    }),
+  ]);
   const finCacheBySym = new Map(
     finCacheRows.map((row) => [row.endpointKey.replace("financial_history_", ""), row])
   );
+  const newsBySym = new Map(targetSymbols.map((sym) => [sym, []]));
+  for (const row of newsRows) {
+    const bucket = newsBySym.get(row.symbol);
+    if (bucket && bucket.length < 25) {
+      bucket.push(row);
+    }
+  }
 
   const settled = await Promise.allSettled(
     targetSymbols.map(async (sym) => {
@@ -654,6 +775,22 @@ export async function buildStockComparison({
       const normalizedFund = normalizeFundamentalCurrency(baseFund, currentPrice);
       const financialPeriods = buildFinancialPeriodSnapshots(finHistoryData, normalizedFund);
 
+      let symNews = newsBySym.get(sym) || [];
+      if (symNews.length === 0) {
+        try {
+          const liveNews = await Promise.race([
+            NewsService.getLatestFinancialNews(8, sym),
+            new Promise((resolve) => setTimeout(() => resolve([]), 4000)),
+          ]);
+          if (Array.isArray(liveNews) && liveNews.length > 0) {
+            symNews = liveNews;
+          }
+        } catch {
+          // Abaikan jika RSS sedang tidak dapat dijangkau
+        }
+      }
+      const newsSentiment = aggregateStockNewsSentiment(symNews, sym);
+
       return {
         symbol: sym,
         companyName: dbStock?.companyName || chartData?.longName || sym,
@@ -679,6 +816,7 @@ export async function buildStockComparison({
         },
         fundamentals: normalizedFund,
         financialPeriods,
+        newsSentiment,
         series: normalizedSeries,
       };
     })

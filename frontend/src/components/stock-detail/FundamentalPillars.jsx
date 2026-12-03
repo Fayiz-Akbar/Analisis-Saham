@@ -81,6 +81,30 @@ export default function FundamentalPillars({ fundamentals }) {
     return "text-zinc-900 dark:text-white";
   };
 
+  const periodMode = f.periodMode || "annual";
+  const growthSuffix =
+    periodMode === "quarterly" ? "(QoQ)" : periodMode === "ttm" ? "(vs FY)" : "(YoY)";
+  const netIncomeLabel =
+    periodMode === "quarterly"
+      ? "Laba Bersih Kuartal"
+      : periodMode === "ttm"
+        ? "Laba Bersih (TTM)"
+        : "Laba Bersih Tahunan";
+  const revenueLabel =
+    periodMode === "quarterly"
+      ? "Total Penjualan Kuartal"
+      : periodMode === "ttm"
+        ? "Total Penjualan (TTM)"
+        : "Total Penjualan";
+  const roeLabel =
+    periodMode === "quarterly"
+      ? "ROE (Disetahunkan)"
+      : "ROE (Laba dari Modal Sendiri)";
+  const roaLabel =
+    periodMode === "quarterly"
+      ? "ROA (Disetahunkan)"
+      : "ROA (Laba dari Aset)";
+
   const PILLAR_CARDS = [
     {
       id: "valuation",
@@ -113,12 +137,12 @@ export default function FundamentalPillars({ fundamentals }) {
     {
       id: "profitability",
       eyebrow: "2. Profitabilitas",
-      headlineLabel: "ROE (Laba dari Modal Sendiri)",
+      headlineLabel: roeLabel,
       headlineValue: formatNum(roe, "%"),
       headlineClass: getSignClass(roe),
       rows: [
         {
-          label: "ROA (Laba dari Aset)",
+          label: roaLabel,
           value: formatNum(roa, "%"),
           valueClass: getSignClass(roa),
         },
@@ -133,7 +157,7 @@ export default function FundamentalPillars({ fundamentals }) {
               : "text-zinc-900 dark:text-white",
         },
         {
-          label: "Laba Bersih Tahunan",
+          label: netIncomeLabel,
           value: formatFinancialMetric(f.netIncome, f.netIncomeIdr),
           valueClass:
             netIncomeNum !== null && netIncomeNum < 0
@@ -169,7 +193,7 @@ export default function FundamentalPillars({ fundamentals }) {
     {
       id: "growth",
       eyebrow: "4. Pertumbuhan",
-      headlineLabel: "Pertumbuhan Penjualan (YoY)",
+      headlineLabel: `Pertumbuhan Penjualan ${growthSuffix}`,
       headlineValue:
         revGrowth !== null
           ? `${revGrowth > 0 ? "+" : ""}${formatNum(revGrowth, "%")}`
@@ -177,7 +201,7 @@ export default function FundamentalPillars({ fundamentals }) {
       headlineClass: getSignClass(revGrowth),
       rows: [
         {
-          label: "Pertumbuhan Laba (YoY)",
+          label: `Pertumbuhan Laba ${growthSuffix}`,
           value:
             netGrowth !== null
               ? `${netGrowth > 0 ? "+" : ""}${formatNum(netGrowth, "%")}`
@@ -193,7 +217,7 @@ export default function FundamentalPillars({ fundamentals }) {
               : "text-zinc-900 dark:text-white",
         },
         {
-          label: "Total Penjualan",
+          label: revenueLabel,
           value: formatFinancialMetric(f.revenue, f.revenueIdr),
           valueClass: "text-zinc-900 dark:text-white",
         },

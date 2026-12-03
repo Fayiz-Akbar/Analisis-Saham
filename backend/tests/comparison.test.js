@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import app from "../src/app.js";
 import prisma from "../src/lib/prisma.js";
 import {
+  aggregateStockNewsSentiment,
   collectAvailableFinancialPeriods,
   normalizeFundamentalCurrency,
 } from "../src/services/comparisonService.js";
@@ -88,6 +89,27 @@ describe("comparisonService unit tests", () => {
     assert.deepEqual(periods.annual, ["FY2027", "FY2026", "FY2024"]);
     assert.deepEqual(periods.quarterly, ["Q4 2027", "Q3 2027", "Q2 2027", "Q1 2027"]);
   });
+
+  it("mengagregasi sentimen positif/netral/negatif dan ringkasan isu utama secara akurat", () => {
+    const res = aggregateStockNewsSentiment(
+      [
+        { title: "Laba BBCA Melonjak dan Bagikan Dividen", sentiment: "POSITIVE", sentimentScore: 0.85, source: "Kontan" },
+        { title: "Kredit BBCA Tumbuh Kuat di Kuartal Ini", sentiment: "POSITIVE", sentimentScore: 0.8, source: "CNBC" },
+        { title: "IHSG Konsolidasi, Saham BBCA Stabil", sentiment: "NEUTRAL", sentimentScore: 0, source: "Bisnis" },
+        { title: "Tekanan Asing Buat Saham Bank Koreksi", sentiment: "NEGATIVE", sentimentScore: -0.7, source: "Detik" },
+      ],
+      "BBCA"
+    );
+
+    assert.equal(res.total, 4);
+    assert.equal(res.positive, 2);
+    assert.equal(res.neutral, 1);
+    assert.equal(res.negative, 1);
+    assert.equal(res.positivePct, 50);
+    assert.equal(res.dominantLabel, "Positif");
+    assert.ok(res.issueSummary.includes("BBCA"));
+    assert.equal(res.topIssues.length, 3);
+  });
 });
 
 describe("GET /api/stocks/compare API contract & security", () => {
@@ -109,6 +131,9 @@ describe("GET /api/stocks/compare API contract & security", () => {
     assert.ok(json.data.availableFinancialPeriods.annual.length >= 2);
     assert.ok(json.data.availableFinancialPeriods.quarterly.length >= 2);
     assert.ok(json.data.stocks[0].financialPeriods.TTM);
+    assert.ok(json.data.stocks[0].newsSentiment);
+    assert.equal(typeof json.data.stocks[0].newsSentiment.total, "number");
+    assert.equal(typeof json.data.stocks[0].newsSentiment.issueSummary, "string");
   });
 
   it("menormalisasi mata uang USD pada ITMG secara akurat", async () => {

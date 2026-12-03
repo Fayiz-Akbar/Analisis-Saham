@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { GitCompareArrows, Star } from "lucide-react";
+import { API_BASE_URL } from "@/lib/api";
 import { useWatchlist } from "@/lib/watchlist";
 import TradingViewChart from "./TradingViewChart";
 import CompanyProfileSection from "./CompanyProfileSection";
@@ -8,6 +9,7 @@ import FinancialStatementsTable from "./FinancialStatementsTable";
 import FundamentalGlossary from "./FundamentalGlossary";
 import CompanyNewsSection from "./CompanyNewsSection";
 import StockPeerComparisonSection from "./StockPeerComparisonSection";
+import ComparisonPeriodBar from "../views/comparison/ComparisonPeriodBar";
 
 export default function StockDetailCard({
   stockData,
@@ -31,6 +33,7 @@ export default function StockDetailCard({
   };
   const [fundamentalData, setFundamentalData] = useState(null);
   const [financialHistory, setFinancialHistory] = useState(null);
+  const [selectedDetailPeriod, setSelectedDetailPeriod] = useState(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [historyError, setHistoryError] = useState(null);
 
@@ -41,7 +44,7 @@ export default function StockDetailCard({
     setIsLoadingHistory(true);
     setHistoryError(null);
 
-    fetch(`http://localhost:5000/api/stocks/${sym}/financial-history`)
+    fetch(`${API_BASE_URL}/api/stocks/${sym}/financial-history`)
       .then((res) => res.json())
       .then((json) => {
         if (!signalObj.active) return;
@@ -123,6 +126,158 @@ export default function StockDetailCard({
       signalObj.active = false;
     };
   }, [stockData?.quote?.symbol, stockData?.stock?.fundamentals, fetchFinancialHistory]);
+
+  const baseFundamentals = fundamentalData || stockData?.stock?.fundamentals || null;
+
+  // Bangun daftar periode laporan dinamis (TTM / Tahunan / 4 Kuartal Terakhir)
+  const availableDetailPeriods = useMemo(() => {
+    if (!financialHistory) return null;
+    const hasTtm = Boolean(financialHistory.ttm);
+    const annual = (Array.isArray(financialHistory.annual) ? financialHistory.annual : [])
+      .map((a) => a.period)
+      .filter(Boolean)
+      .sort((a, b) => {
+        const ya = Number(String(a).match(/(\d{4})/)?.[1] || 0);
+        const yb = Number(String(b).match(/(\d{4})/)?.[1] || 0);
+        return yb - ya;
+      });
+    const quarterly = (Array.isArray(financialHistory.quarterly) ? financialHistory.quarterly : [])
+      .map((q) => q.period)
+      .filter(Boolean)
+      .sort((a, b) => {
+        const ma = String(a).match(/Q([1-4])\s*(\d{4})/i);
+        const mb = String(b).match(/Q([1-4])\s*(\d{4})/i);
+        const va = ma ? Number(ma[2]) * 10 + Number(ma[1]) : 0;
+        const vb = mb ? Number(mb[2]) * 10 + Number(mb[1]) : 0;
+        return vb - va;
+      })
+      .slice(0, 4);
+
+    if (!hasTtm && annual.length === 0 && quarterly.length === 0) return null;
+    return {
+      hasTtm,
+      annual,
+      quarterly,
+      defaultPeriod: hasTtm ? "TTM" : annual[0] || quarterly[0] || "LATEST",
+    };
+  }, [financialHistory]);
+
+  const activeDetailPeriod = useMemo(() => {
+    if (!availableDetailPeriods) return "LATEST";
+    const allValid = [
+      ...(availableDetailPeriods.hasTtm ? ["TTM"] : []),
+      ...(availableDetailPeriods.annual || []),
+      ...(availableDetailPeriods.quarterly || []),
+    ];
+    if (selectedDetailPeriod && allValid.includes(selectedDetailPeriod)) {
+      return selectedDetailPeriod;
+    }
+    return availableDetailPeriods.defaultPeriod;
+  }, [availableDetailPeriods, selectedDetailPeriod]);
+
+  // Gabungkan data pasar dengan snapshot periode laporan terpilih (TTM / Tahunan / Kuartalan)
+  const effectiveFundamentals = useMemo(() => {
+    if (!baseFundamentals) return null;
+    if (!financialHistory || activeDetailPeriod === "LATEST") return baseFundamentals;
+
+    const calcGrowth = (curr, prev) => {
+      if (curr === null || curr === undefined || prev === null || prev === undefined) return null;
+      const c = Number(curr);
+      const p = Number(prev);
+      if (!Number.isFinite(c) || !Number.isFinite(p) || p === 0) return null;
+      return Number((((c - p) / Math.abs(p)) * 100).toFixed(1));
+    };
+
+    const annualList = Array.isArray(financialHistory.annual) ? financialHistory.annual : [];
+    const quarterlyList = Array.isArray(financialHistory.quarterly) ? financialHistory.quarterly : [];
+    const currency = financialHistory.financialCurrency || baseFundamentals.financialCurrency || "IDR";
+    const usdRate = Number(financialHistory.usdToIdrRate || baseFundamentals.usdToIdrRate || 16200);
+    const currentPrice = Number(stockData?.quote?.closePrice || stockData?.quote?.regularMarketPrice || 0);
+
+    let snap = null;
+    let prevSnap = null;
+    let periodMode = "annual";
+    let periodLabel = baseFundamentals.financialPeriod || "Audit Konsolidasian Terkini";
+
+    if (activeDetailPeriod === "TTM" && financialHistory.ttm) {
+      snap = financialHistory.ttm;
+      const latestAnnual = annualList.length > 0 ? annualList[annualList.length - 1] : null;
+      const prevAnnual = annualList.length > 1 ? annualList[annualList.length - 2] : null;
+      prevSnap =
+        latestAnnual && snap.date && latestAnnual.date === snap.date ? prevAnnual : latestAnnual;
+      periodMode = "ttm";
+      const qSpan =
+        quarterlyList.length >= 2
+          ? `${quarterlyList[0].period} - ${quarterlyList[quarterlyList.length - 1].period}`
+          : "4 Kuartal Terakhir";
+      periodLabel = `TTM (${qSpan})`;
+    } else {
+      const aIdx = annualList.findIndex((a) => a.period === activeDetailPeriod);
+      if (aIdx >= 0) {
+        snap = annualList[aIdx];
+        prevSnap = aIdx > 0 ? annualList[aIdx - 1] : null;
+        periodMode = "annual";
+        periodLabel = `${snap.period} Audit (Konsolidasian)`;
+      } else {
+        const qIdx = quarterlyList.findIndex((q) => q.period === activeDetailPeriod);
+        if (qIdx >= 0) {
+          snap = quarterlyList[qIdx];
+          prevSnap = qIdx > 0 ? quarterlyList[qIdx - 1] : null;
+          periodMode = "quarterly";
+          periodLabel = `${snap.period} (Kuartalan)`;
+        }
+      }
+    }
+
+    if (!snap) return baseFundamentals;
+
+    const epsIdrVal =
+      snap.epsIdr !== null && snap.epsIdr !== undefined
+        ? Number(snap.epsIdr)
+        : snap.eps !== null && snap.eps !== undefined
+          ? currency === "USD"
+            ? Number(snap.eps) * usdRate
+            : Number(snap.eps)
+          : null;
+
+    // Untuk mode Tahunan, hitung PE relatif terhadap EPS tahun tersebut; TTM/Kuartalan pertahankan PE TTM pasar
+    const derivedPe =
+      periodMode === "annual"
+        ? currentPrice > 0 && epsIdrVal !== null && epsIdrVal > 0
+          ? Number((currentPrice / epsIdrVal).toFixed(2))
+          : null
+        : baseFundamentals.peRatio;
+
+    return {
+      ...baseFundamentals,
+      financialCurrency: currency,
+      usdToIdrRate: usdRate,
+      revenue: snap.revenue ?? null,
+      revenueIdr: snap.revenueIdr ?? null,
+      netIncome: snap.netIncome ?? null,
+      netIncomeIdr: snap.netIncomeIdr ?? null,
+      totalAssets: snap.totalAssets ?? null,
+      totalAssetsIdr: snap.totalAssetsIdr ?? null,
+      totalEquity: snap.totalEquity ?? null,
+      totalEquityIdr: snap.totalEquityIdr ?? null,
+      totalLiabilities: snap.totalLiabilities ?? null,
+      totalLiabilitiesIdr: snap.totalLiabilitiesIdr ?? null,
+      cashEquivalents: snap.cashEquivalents ?? null,
+      cashEquivalentsIdr: snap.cashEquivalentsIdr ?? null,
+      netProfitMargin: snap.netProfitMargin ?? null,
+      roe: snap.roe ?? null,
+      roa: snap.roa ?? null,
+      der: snap.der ?? null,
+      eps: snap.eps ?? null,
+      epsIdr: snap.epsIdr ?? epsIdrVal,
+      peRatio: derivedPe,
+      revenueGrowth: calcGrowth(snap.revenue, prevSnap?.revenue),
+      netIncomeGrowth: calcGrowth(snap.netIncome, prevSnap?.netIncome),
+      financialPeriod: periodLabel,
+      periodMode,
+      periodKey: activeDetailPeriod,
+    };
+  }, [baseFundamentals, financialHistory, activeDetailPeriod, stockData?.quote?.closePrice, stockData?.quote?.regularMarketPrice]);
 
   if (isLoading) {
     return (
@@ -231,7 +386,6 @@ export default function StockDetailCard({
     return `Rp ${num.toLocaleString("id-ID")}`;
   };
 
-  const effectiveFundamentals = fundamentalData || stock?.fundamentals;
   const effectiveProfile = financialHistory?.companyProfile || stock?.companyProfile || null;
 
   const SUB_TABS = [
@@ -359,9 +513,18 @@ export default function StockDetailCard({
       </div>
 
       {/* ========================================================
-          3. RINGKASAN DATA PASAR (MARKET SNAPSHOT - 4 KARTU TERSTRUKTUR)
+          3. PEMILIH PERIODE LAPORAN & RINGKASAN DATA PASAR (4 KARTU)
           ======================================================== */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-slate-200 dark:border-white/[0.08] text-xs">
+      <div className="pt-4 border-t border-slate-200 dark:border-white/[0.08] space-y-3.5">
+        {availableDetailPeriods && (
+          <ComparisonPeriodBar
+            availablePeriods={availableDetailPeriods}
+            activePeriod={activeDetailPeriod}
+            onSelectPeriod={setSelectedDetailPeriod}
+          />
+        )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
         {/* Kartu 1: Ringkasan Perdagangan */}
         <div className="p-4 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] flex flex-col justify-between">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 pb-2 mb-2 border-b border-slate-100 dark:border-white/[0.06]">
@@ -488,10 +651,10 @@ export default function StockDetailCard({
           </div>
         </div>
 
-        {/* Kartu 3: Valuasi Pasar (TTM) */}
+        {/* Kartu 3: Valuasi Pasar */}
         <div className="p-4 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] flex flex-col justify-between">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 pb-2 mb-2 border-b border-slate-100 dark:border-white/[0.06]">
-            Valuasi Pasar (TTM)
+            Valuasi Pasar ({activeDetailPeriod === "LATEST" ? "TTM" : activeDetailPeriod})
           </div>
           <div className="divide-y divide-slate-100 dark:divide-white/[0.04]">
             <div className="py-1.5 flex items-center justify-between gap-2">
@@ -511,27 +674,37 @@ export default function StockDetailCard({
               </span>
             </div>
             <div className="py-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">PE Ratio (TTM)</span>
+              <span className="text-slate-500 dark:text-slate-400">
+                PE Ratio ({effectiveFundamentals?.periodMode === "annual" ? activeDetailPeriod : "TTM"})
+              </span>
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {effectiveFundamentals?.peRatio !== null && effectiveFundamentals?.peRatio !== undefined
                   ? Number(effectiveFundamentals.peRatio).toFixed(2)
-                  : quote.peRatio !== null && quote.peRatio !== undefined
-                  ? Number(quote.peRatio).toFixed(2)
-                  : "-"}
+                  : effectiveFundamentals?.periodMode !== "annual" &&
+                      quote.peRatio !== null &&
+                      quote.peRatio !== undefined
+                    ? Number(quote.peRatio).toFixed(2)
+                    : "-"}
               </span>
             </div>
             <div className="pt-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">EPS (TTM)</span>
+              <span className="text-slate-500 dark:text-slate-400">
+                EPS ({activeDetailPeriod === "LATEST" ? "TTM" : activeDetailPeriod})
+              </span>
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {(() => {
                   const isForeign = effectiveFundamentals?.financialCurrency === "USD";
-                  const epsValIdr = effectiveFundamentals?.epsTtmIdr;
-                  const epsVal =
-                    effectiveFundamentals?.epsTtm !== null && effectiveFundamentals?.epsTtm !== undefined
+                  const isTtmMode =
+                    !effectiveFundamentals?.periodMode || effectiveFundamentals.periodMode === "ttm";
+                  const epsValIdr = isTtmMode
+                    ? effectiveFundamentals?.epsTtmIdr ?? effectiveFundamentals?.epsIdr
+                    : effectiveFundamentals?.epsIdr;
+                  const epsVal = isTtmMode
+                    ? effectiveFundamentals?.epsTtm !== null &&
+                      effectiveFundamentals?.epsTtm !== undefined
                       ? effectiveFundamentals.epsTtm
-                      : effectiveFundamentals?.eps !== null && effectiveFundamentals?.eps !== undefined
-                      ? effectiveFundamentals.eps
-                      : quote.eps;
+                      : effectiveFundamentals?.eps ?? quote.eps
+                    : effectiveFundamentals?.eps;
                   if (epsVal === null || epsVal === undefined) return "-";
                   if (isForeign && epsValIdr !== null && epsValIdr !== undefined) {
                     return (
@@ -606,6 +779,7 @@ export default function StockDetailCard({
             </div>
           </div>
         </div>
+      </div>
       </div>
 
       {/* ========================================================
