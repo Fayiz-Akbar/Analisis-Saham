@@ -17,27 +17,20 @@ export default function ComparisonScoreboard({
         ? "grid-cols-1 md:grid-cols-2"
         : "grid-cols-1 md:grid-cols-3";
 
-  const rankSlots = Array.from({ length: Math.max(2, stockCount) }, (_, i) => i + 1);
-
   return (
     <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] overflow-hidden">
-      <div className="px-4 sm:px-5 py-3 border-b border-slate-100 dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-            Skor Laporan &amp; Poin Peringkat
-          </h2>
-          <span className="text-[11px] text-slate-400 dark:text-slate-500">
-            Berbasis nilai laporan keuangan aktual — bukan rekomendasi beli/jual
-          </span>
-        </div>
+      <div className="px-4 sm:px-5 py-3 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
+          Skor Laporan Keuangan
+        </h2>
 
         <button
           type="button"
           aria-expanded={showScoreDetail}
           onClick={() => setShowScoreDetail((prev) => !prev)}
-          className="self-start sm:self-auto px-2.5 py-1 rounded-md border border-slate-200 dark:border-white/[0.1] text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:border-slate-300 dark:hover:border-white/25 transition-colors cursor-pointer shrink-0"
+          className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-white/[0.1] text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:border-slate-300 dark:hover:border-white/25 transition-colors cursor-pointer shrink-0"
         >
-          {showScoreDetail ? "Tutup Rincian" : "Rincian Skor Laporan"}
+          {showScoreDetail ? "Tutup Rincian" : "Lihat Rincian"}
         </button>
       </div>
 
@@ -47,6 +40,17 @@ export default function ComparisonScoreboard({
         {scoreboard.map((entry, idx) => {
           const pal = SERIES_PALETTE[idx % SERIES_PALETTE.length];
           const accent = isDarkMode ? pal.dark : pal.light;
+          const top1 = entry.rankCounts[1] || 0;
+          const top2 = entry.rankCounts[2] || 0;
+          const rankSummary =
+            top1 > 0 && top2 > 0
+              ? `Unggul di ${top1} metrik, ke-2 di ${top2} metrik`
+              : top1 > 0
+                ? `Unggul di ${top1} metrik`
+                : top2 > 0
+                  ? `Posisi ke-2 di ${top2} metrik`
+                  : `Dinilai dari ${entry.evaluatedCount} metrik`;
+
           return (
             <div key={entry.symbol} className="px-4 sm:px-5 py-3.5 space-y-2.5">
               <div className="flex items-baseline justify-between gap-2">
@@ -60,9 +64,6 @@ export default function ComparisonScoreboard({
                   className="font-mono tabular-nums text-right"
                   title={`Skor laporan keuangan ${entry.symbol} (${entry.financialPeriod})`}
                 >
-                  <span className="text-[10px] font-sans text-slate-400 dark:text-slate-500 mr-1.5">
-                    Laporan
-                  </span>
                   <span className="text-base font-bold text-slate-950 dark:text-white">
                     {entry.reportScore > 0 ? entry.reportScore : "-"}
                   </span>
@@ -77,46 +78,22 @@ export default function ComparisonScoreboard({
                 />
               </div>
 
-              <div className="space-y-1.5 text-[11px]">
+              <div className="space-y-1 text-[11px]">
                 <div
                   className="flex items-center justify-between gap-2"
-                  title={`Poin Borda lintas ${entry.evaluatedCount} indikator fundamental (#1=${stockCount} poin, #2=${Math.max(1, stockCount - 1)} poin, dst.)`}
+                  title={`Poin peringkat dari ${entry.evaluatedCount} indikator (#1=${stockCount} poin, #2=${Math.max(1, stockCount - 1)} poin, dst.)`}
                 >
-                  <span className="text-slate-500 dark:text-slate-400">Poin Peringkat</span>
-                  <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
-                    {entry.rankPoints} / {entry.maxRankPoints}
+                  <span className="text-slate-600 dark:text-slate-300 truncate">{rankSummary}</span>
+                  <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 shrink-0">
+                    {entry.rankPoints}/{entry.maxRankPoints} poin
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 font-mono tabular-nums text-[10px]">
-                  {rankSlots.map((rk) => (
-                    <span
-                      key={rk}
-                      title={
-                        rk === 1 && entry.top1Metrics.length > 0
-                          ? `Peringkat #1: ${entry.top1Metrics.join(", ")}`
-                          : rk === 2 && entry.top2Metrics.length > 0
-                            ? `Peringkat #2: ${entry.top2Metrics.join(", ")}`
-                            : `Jumlah kali berada di peringkat #${rk}`
-                      }
-                      className={`px-1.5 py-0.5 rounded ${
-                        rk === 1
-                          ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950 font-semibold"
-                          : rk === 2
-                            ? "bg-slate-200/80 text-slate-800 dark:bg-white/[0.12] dark:text-slate-200 font-semibold"
-                            : "bg-slate-100 text-slate-500 dark:bg-white/[0.05] dark:text-slate-400"
-                      }`}
-                    >
-                      #{rk}: {entry.rankCounts[rk] || 0}
-                    </span>
-                  ))}
-                </div>
-
                 {entry.topPillars.length > 0 && (
-                  <p className="text-slate-500 dark:text-slate-400 truncate pt-0.5">
-                    Kuat di:{" "}
+                  <p className="text-slate-500 dark:text-slate-400 truncate">
+                    Kuat di{" "}
                     <span className="text-slate-800 dark:text-slate-200 font-medium">
-                      {entry.topPillars.map((p) => `${p.label} (${p.score})`).join(", ")}
+                      {entry.topPillars.map((p) => p.label).join(" & ")}
                     </span>
                   </p>
                 )}
@@ -128,20 +105,11 @@ export default function ComparisonScoreboard({
 
       {showScoreDetail && (
         <div className="border-t border-slate-200 dark:border-white/[0.08] bg-slate-50/60 dark:bg-white/[0.015] px-4 sm:px-5 py-4 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-            <p>
-              <strong className="text-slate-800 dark:text-slate-200">
-                Skor Laporan (0–100)
-              </strong>{" "}
-              dihitung dari 4 pilar laporan keuangan aktual perusahaan (Valuasi, Profitabilitas,
-              Solvabilitas, Pertumbuhan &amp; Skala).
-            </p>
-            <p className="shrink-0 font-mono">
-              Poin Peringkat: #1={stockCount}, #2={Math.max(1, stockCount - 1)}
-              {stockCount >= 3 ? `, #3=${Math.max(1, stockCount - 2)}` : ""}
-              {stockCount >= 4 ? ", #4=1" : ""}
-            </p>
-          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+            Skor 0 sampai 100 dihitung dari 4 bagian laporan keuangan (Valuasi, Profitabilitas,
+            Utang, dan Pertumbuhan). Poin peringkat memberi nilai lebih besar untuk posisi #1
+            ({stockCount} poin) hingga #{stockCount} (1 poin).
+          </p>
 
           <div className={`grid ${gridCols} gap-4 pt-1 text-[11px]`}>
             {scoreboard.map((entry) => (

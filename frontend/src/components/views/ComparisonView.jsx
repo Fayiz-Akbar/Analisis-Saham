@@ -289,26 +289,27 @@ export default function ComparisonView({
             {/* 7. Perbandingan Sentimen Berita (Stacked Bar / Donut + Isu Utama) */}
             <ComparisonSentimentPanel stocks={activeStocks} isDarkMode={isDarkMode} />
 
-            {/* 8. Ringkasan Perbandingan Faktual */}
+            {/* 8. Ringkasan Singkat */}
             {insights.length > 0 && (
               <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] p-4 sm:p-5 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
                   <div className="flex items-center gap-2">
                     <GitCompareArrows className="w-4 h-4 text-slate-700 dark:text-slate-300" />
                     <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-                      Ringkasan Perbandingan Faktual ({activeStocks.map((s) => s.symbol).join(" vs ")})
-                      {activePeriodLabel ? ` — ${activePeriodLabel}` : ""}
+                      Ringkasan ({activeStocks.map((s) => s.symbol).join(" vs ")})
                     </h2>
                   </div>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Disusun dari data aktual — bukan rekomendasi beli/jual
-                  </span>
+                  {activePeriodLabel && (
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                      {activePeriodLabel}
+                    </span>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3.5">
                   {insights.map((item) => (
-                    <div key={item.category} className="space-y-1">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <div key={item.category} className="space-y-0.5">
+                      <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                         {item.category}
                       </p>
                       <p className="text-xs sm:text-[13px] leading-relaxed text-slate-800 dark:text-slate-200">
@@ -319,6 +320,11 @@ export default function ComparisonView({
                 </div>
               </section>
             )}
+
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center pt-1">
+              Data diambil dari perdagangan bursa dan laporan keuangan terbaru. Informasi ini
+              bersifat faktual, bukan rekomendasi beli atau jual.
+            </p>
           </>
         )
       )}

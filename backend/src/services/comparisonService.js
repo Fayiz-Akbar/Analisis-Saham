@@ -166,9 +166,10 @@ export function aggregateStockNewsSentiment(rawArticles = [], symbol = "") {
       neutralPct: 0,
       negativePct: 0,
       avgScore: 0,
+      isLowSample: false,
       dominantLabel: "Belum tersedia",
       themes: [],
-      issueSummary: `Belum ada berita spesifik ${symbol} yang terindeks pada periode terbaru.`,
+      issueSummary: `Belum ada berita terbaru untuk ${symbol}.`,
       topIssues: [],
     };
   }
@@ -212,12 +213,20 @@ export function aggregateStockNewsSentiment(rawArticles = [], symbol = "") {
 
   const themes = themeCounts.slice(0, 2).map((t) => t.label);
   const latestTitle = String(articles[0]?.title || "").trim();
+  const isLowSample = total > 0 && total < 8;
+
+  const dominantCount =
+    dominantLabel.includes("Positif")
+      ? positive
+      : dominantLabel.includes("Negatif")
+        ? negative
+        : neutral;
 
   const issueSummary =
     themes.length > 0
-      ? `Dari ${total} berita terkini, sentimen ${symbol} bersifat ${dominantLabel.toLowerCase()} dengan fokus utama pada ${themes.join(" dan ")}.`
-      : `Dari ${total} berita terkini, sentimen ${symbol} bersifat ${dominantLabel.toLowerCase()}${
-          latestTitle ? ` dengan sorotan terbaru: "${latestTitle}".` : "."
+      ? `${symbol} dominan ${dominantLabel.toLowerCase()} (${dominantCount} dari ${total} berita), banyak membahas ${themes.join(" dan ")}.`
+      : `${symbol} dominan ${dominantLabel.toLowerCase()} (${dominantCount} dari ${total} berita)${
+          latestTitle ? `, dengan sorotan terbaru: ${latestTitle}.` : "."
         }`;
 
   const topIssues = articles.slice(0, 3).map((item) => ({
@@ -239,6 +248,7 @@ export function aggregateStockNewsSentiment(rawArticles = [], symbol = "") {
     neutralPct,
     negativePct,
     avgScore,
+    isLowSample,
     dominantLabel,
     themes,
     issueSummary,

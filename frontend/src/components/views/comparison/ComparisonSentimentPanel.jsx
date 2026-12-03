@@ -99,7 +99,9 @@ export default function ComparisonSentimentPanel({ stocks = [], isDarkMode = tru
           positivePct: ns.positivePct || 0,
           neutralPct: ns.neutralPct || 0,
           negativePct: ns.negativePct || 0,
+          isLowSample: Boolean(ns.isLowSample ?? ((ns.total || 0) > 0 && (ns.total || 0) < 8)),
           dominantLabel: ns.dominantLabel || "Belum tersedia",
+          themes: Array.isArray(ns.themes) ? ns.themes : [],
           issueSummary: ns.issueSummary || "",
           topIssues: Array.isArray(ns.topIssues) ? ns.topIssues : [],
         };
@@ -128,17 +130,15 @@ export default function ComparisonSentimentPanel({ stocks = [], isDarkMode = tru
   return (
     <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] overflow-hidden">
       {/* Header */}
-      <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
-            <Newspaper className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0" />
-            <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-              Perbandingan Sentimen Berita
-            </h2>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Menghubungkan analisis fundamental dengan sentimen pasar ({totalAnalyzed} berita terkini dianalisis).
-          </p>
+      <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2">
+          <Newspaper className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0" />
+          <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
+            Sentimen Berita
+          </h2>
+          <span className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">
+            ({totalAnalyzed} berita)
+          </span>
         </div>
 
         {/* Toggle Stacked Bar / Donut Chart */}
@@ -163,32 +163,27 @@ export default function ComparisonSentimentPanel({ stocks = [], isDarkMode = tru
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
             }`}
           >
-            Donut Chart
+            Donut
           </button>
         </div>
       </div>
 
       {/* Legenda Sentimen + Area Grafik */}
-      <div className="px-4 sm:px-5 py-4 border-b border-slate-100 dark:border-white/[0.06] space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-            {[
-              { label: "Sentimen Positif", color: posColor },
-              { label: "Sentimen Netral", color: neuColor },
-              { label: "Sentimen Negatif", color: negColor },
-            ].map((item) => (
-              <span key={item.label} className="inline-flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                <span
-                  className="w-2.5 h-2 rounded-[1px] shrink-0"
-                  style={{ backgroundColor: item.color }}
-                />
-                <span>{item.label}</span>
-              </span>
-            ))}
-          </div>
-          <span className="text-[11px] text-slate-400 dark:text-slate-500">
-            Proporsi (%) dari berita terkini terindeks
-          </span>
+      <div className="px-4 sm:px-5 py-4 border-b border-slate-100 dark:border-white/[0.06] space-y-3.5">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+          {[
+            { label: "Positif", color: posColor },
+            { label: "Netral", color: neuColor },
+            { label: "Negatif", color: negColor },
+          ].map((item) => (
+            <span key={item.label} className="inline-flex items-center gap-2 text-slate-600 dark:text-slate-300">
+              <span
+                className="w-2.5 h-2 rounded-[1px] shrink-0"
+                style={{ backgroundColor: item.color }}
+              />
+              <span>{item.label}</span>
+            </span>
+          ))}
         </div>
 
         {totalAnalyzed === 0 ? (
@@ -323,12 +318,12 @@ export default function ComparisonSentimentPanel({ stocks = [], isDarkMode = tru
         )}
       </div>
 
-      {/* Rincian Angka & Ringkasan Isu Utama per Perusahaan */}
+      {/* Rincian Angka & Sorotan Berita per Perusahaan */}
       <div
         className={`grid ${gridCols} divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-white/[0.06]`}
       >
         {sentimentRows.map((row) => (
-          <div key={row.symbol} className="px-4 sm:px-5 py-4 flex flex-col gap-3">
+          <div key={row.symbol} className="px-4 sm:px-5 py-4 flex flex-col gap-2.5">
             {/* Header Emiten & Status Dominan */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -337,79 +332,72 @@ export default function ComparisonSentimentPanel({ stocks = [], isDarkMode = tru
                   {row.symbol}
                 </span>
                 <span className="text-[11px] font-mono tabular-nums text-slate-400">
-                  ({row.total} berita)
+                  {row.total} berita
                 </span>
               </div>
-              <span
-                className={`px-2 py-0.5 rounded text-[10px] font-semibold shrink-0 ${getDominantBadgeClass(
-                  row.dominantLabel
-                )}`}
-              >
-                {row.dominantLabel}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {row.isLowSample && (
+                  <span
+                    title="Jumlah berita masih sedikit (< 8 artikel), persentase bisa cepat berubah"
+                    className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+                  >
+                    Sampel kecil
+                  </span>
+                )}
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-semibold ${getDominantBadgeClass(
+                    row.dominantLabel
+                  )}`}
+                >
+                  {row.dominantLabel}
+                </span>
+              </div>
+            </div>
+
+            {/* Rincian Ringkas Satu Baris */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums pb-2 border-b border-slate-100 dark:border-white/[0.05]">
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                {row.positiveCount} Positif ({row.positivePct.toFixed(0)}%)
+              </span>
+              <span className="text-slate-600 dark:text-slate-400">
+                {row.neutralCount} Netral
+              </span>
+              <span className="font-semibold text-rose-600 dark:text-rose-400">
+                {row.negativeCount} Negatif
               </span>
             </div>
 
-            {/* Rincian Positif / Netral / Negatif */}
-            <div className="grid grid-cols-3 gap-2 text-[11px] font-mono tabular-nums pb-2.5 border-b border-slate-100 dark:border-white/[0.05]">
-              <div>
-                <p className="font-sans text-[10px] text-slate-400">Positif</p>
-                <p className="font-semibold text-emerald-600 dark:text-emerald-400">
-                  {row.positiveCount}{" "}
-                  <span className="text-[10px] opacity-75">({row.positivePct.toFixed(0)}%)</span>
-                </p>
-              </div>
-              <div>
-                <p className="font-sans text-[10px] text-slate-400">Netral</p>
-                <p className="font-semibold text-slate-700 dark:text-slate-300">
-                  {row.neutralCount}{" "}
-                  <span className="text-[10px] opacity-75">({row.neutralPct.toFixed(0)}%)</span>
-                </p>
-              </div>
-              <div>
-                <p className="font-sans text-[10px] text-slate-400">Negatif</p>
-                <p className="font-semibold text-rose-600 dark:text-rose-400">
-                  {row.negativeCount}{" "}
-                  <span className="text-[10px] opacity-75">({row.negativePct.toFixed(0)}%)</span>
-                </p>
-              </div>
-            </div>
+            {/* Ringkasan & Berita Utama */}
+            <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+              {row.issueSummary}
+            </p>
 
-            {/* Ringkasan Isu Utama */}
-            <div className="space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                Ringkasan Isu Utama
-              </p>
-              <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-                {row.issueSummary}
-              </p>
-
-              {row.topIssues.length > 0 && (
-                <ul className="space-y-1.5 pt-1">
-                  {row.topIssues.slice(0, 2).map((issue, idx) => (
-                    <li key={`${row.symbol}-issue-${idx}`} className="text-[11px] leading-snug">
-                      {issue.url ? (
-                        <a
-                          href={issue.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="group inline-flex items-start gap-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white transition-colors"
-                        >
-                          <span className="line-clamp-2 group-hover:underline">{issue.title}</span>
-                          <ExternalLink className="w-3 h-3 shrink-0 mt-0.5 text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white" />
-                        </a>
-                      ) : (
-                        <span className="line-clamp-2 text-slate-600 dark:text-slate-400">
-                          {issue.title}
-                        </span>
-                      )}
-                      <span className="block text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
-                        {issue.source}
+            {row.topIssues.length > 0 && (
+              <ul className="space-y-1.5 pt-0.5">
+                {row.topIssues.slice(0, 2).map((issue, idx) => (
+                  <li key={`${row.symbol}-issue-${idx}`} className="text-[11px] leading-snug">
+                    {issue.url ? (
+                      <a
+                        href={issue.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group inline-flex items-start gap-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white transition-colors"
+                      >
+                        <span className="line-clamp-2 group-hover:underline">{issue.title}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0 mt-0.5 text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white" />
+                      </a>
+                    ) : (
+                      <span className="line-clamp-2 text-slate-600 dark:text-slate-400">
+                        {issue.title}
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+                    )}
+                    <span className="block text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+                      {issue.source}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         ))}
       </div>

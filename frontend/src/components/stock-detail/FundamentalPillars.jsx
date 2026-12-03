@@ -1,12 +1,18 @@
 import React from "react";
 import { cn } from "@/lib/utils";
+import ComparisonPeriodBar from "../views/comparison/ComparisonPeriodBar";
 
 /**
  * 4 Pilar Fundamental Saham
  * Menampilkan data faktual murni dengan istilah yang ramah pemula
  * (tanpa label penilaian/prediksi if-else).
  */
-export default function FundamentalPillars({ fundamentals }) {
+export default function FundamentalPillars({
+  fundamentals,
+  availablePeriods = null,
+  activePeriod = "LATEST",
+  onSelectPeriod,
+}) {
   const f = fundamentals || {};
 
   const formatNum = (val, suffix = "") => {
@@ -84,6 +90,16 @@ export default function FundamentalPillars({ fundamentals }) {
   const periodMode = f.periodMode || "annual";
   const growthSuffix =
     periodMode === "quarterly" ? "(QoQ)" : periodMode === "ttm" ? "(vs FY)" : "(YoY)";
+  const peLabel =
+    periodMode === "annual" ? "PER (Harga dibanding Laba)" : "PER (TTM)";
+  const roeLabel =
+    periodMode === "quarterly"
+      ? "ROE (Disetahunkan)"
+      : "ROE (Laba dari Modal Sendiri)";
+  const roaLabel =
+    periodMode === "quarterly"
+      ? "ROA (Disetahunkan)"
+      : "ROA (Laba dari Aset)";
   const netIncomeLabel =
     periodMode === "quarterly"
       ? "Laba Bersih Kuartal"
@@ -96,20 +112,12 @@ export default function FundamentalPillars({ fundamentals }) {
       : periodMode === "ttm"
         ? "Total Penjualan (TTM)"
         : "Total Penjualan";
-  const roeLabel =
-    periodMode === "quarterly"
-      ? "ROE (Disetahunkan)"
-      : "ROE (Laba dari Modal Sendiri)";
-  const roaLabel =
-    periodMode === "quarterly"
-      ? "ROA (Disetahunkan)"
-      : "ROA (Laba dari Aset)";
 
   const PILLAR_CARDS = [
     {
       id: "valuation",
       eyebrow: "1. Valuasi Harga",
-      headlineLabel: "PER (Harga dibanding Laba)",
+      headlineLabel: peLabel,
       headlineValue: formatNum(pe, "x"),
       headlineClass:
         pe !== null && pe < 0 ? "text-rose-600 dark:text-[#ef5350]" : "text-zinc-900 dark:text-white",
@@ -227,8 +235,8 @@ export default function FundamentalPillars({ fundamentals }) {
 
   return (
     <div className="space-y-3.5">
-      {/* Header Bagian 4 Pilar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2.5 border-b border-zinc-200 dark:border-white/[0.08]">
+      {/* Header Bagian 4 Pilar + Pemilih Periode Laporan */}
+      <div className="pb-3 border-b border-zinc-200 dark:border-white/[0.08] flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
           <h2 className="text-base sm:text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
             4 Pilar Fundamental
@@ -237,10 +245,15 @@ export default function FundamentalPillars({ fundamentals }) {
             Empat kelompok angka utama untuk melihat harga saham, kemampuan cetak laba, beban utang, dan laju bisnis.
           </p>
         </div>
-        {isForeignCurrency && (
-          <span className="text-[11px] font-mono px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-white/[0.04] text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-white/[0.08] w-fit">
-            Kurs USD ke IDR: Rp {Math.round(usdRate).toLocaleString("id-ID")}
-          </span>
+
+        {availablePeriods && (
+          <div className="shrink-0">
+            <ComparisonPeriodBar
+              availablePeriods={availablePeriods}
+              activePeriod={activePeriod}
+              onSelectPeriod={onSelectPeriod}
+            />
+          </div>
         )}
       </div>
 

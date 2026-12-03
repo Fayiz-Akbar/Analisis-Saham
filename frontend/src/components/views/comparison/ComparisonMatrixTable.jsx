@@ -14,7 +14,7 @@ export default function ComparisonMatrixTable({
   onSelectStock,
   isDarkMode = true,
 }) {
-  const [activeCategory, setActiveCategory] = useState("all");
+  const [activeCategory, setActiveCategory] = useState("core");
   const [openTooltipId, setOpenTooltipId] = useState(null);
   const tableRef = useRef(null);
 
@@ -40,7 +40,9 @@ export default function ComparisonMatrixTable({
     () =>
       activeCategory === "all"
         ? COMPARISON_METRICS
-        : COMPARISON_METRICS.filter((m) => m.group === activeCategory),
+        : activeCategory === "core"
+          ? COMPARISON_METRICS.filter((m) => m.core)
+          : COMPARISON_METRICS.filter((m) => m.group === activeCategory),
     [activeCategory]
   );
 
@@ -74,7 +76,7 @@ export default function ComparisonMatrixTable({
             onChange={(e) => onToggleHighlightLeaders?.(e.target.checked)}
             className="rounded border-slate-300 dark:border-white/20 accent-slate-900 dark:accent-white cursor-pointer"
           />
-          <span>Sorot angka unggul per baris</span>
+          <span>Sorot yang unggul</span>
         </label>
       </div>
 
