@@ -7,6 +7,10 @@ import {
   collectAvailableFinancialPeriods,
   normalizeFundamentalCurrency,
 } from "../src/services/comparisonService.js";
+import {
+  filterCredibleRecentNews,
+  isCredibleNewsSource,
+} from "../src/services/newsService.js";
 
 let server;
 let apiBase;
@@ -107,8 +111,37 @@ describe("comparisonService unit tests", () => {
     assert.equal(res.negative, 1);
     assert.equal(res.positivePct, 50);
     assert.equal(res.dominantLabel, "Positif");
+    assert.equal(res.windowDays, 30);
+    assert.equal(res.credibleOnly, true);
     assert.ok(res.issueSummary.includes("BBCA"));
     assert.equal(res.topIssues.length, 3);
+  });
+
+  it("menyaring hanya media kredibel dalam 30 hari terakhir dan menghapus duplikasi sindikasi", () => {
+    const now = Date.now();
+    const daysAgo = (d) => new Date(now - d * 24 * 60 * 60 * 1000).toISOString();
+
+    assert.equal(isCredibleNewsSource("CNBC Indonesia", "https://www.cnbcindonesia.com/market/a"), true);
+    assert.equal(isCredibleNewsSource("KONTAN Investasi on MSN", "https://www.msn.com/id-id/ekonomi"), true);
+    assert.equal(isCredibleNewsSource("Journalarta", "https://journalarta.com/berita"), false);
+    assert.equal(isCredibleNewsSource("demokratis.co.id", "https://demokratis.co.id/artikel"), false);
+
+    const filtered = filterCredibleRecentNews(
+      [
+        { title: "Laba PTBA Naik Kuat", source: "Kontan", url: "https://investasi.kontan.co.id/1", publishedAt: daysAgo(3) },
+        { title: "Laba PTBA Naik Kuat!", source: "KONTAN Investasi on MSN", url: "https://msn.com/1", publishedAt: daysAgo(3) },
+        { title: "Rumor Saham PTBA", source: "Journalarta", url: "https://journalarta.com/2", publishedAt: daysAgo(2) },
+        { title: "Berita PTBA Lama 45 Hari Lalu", source: "CNBC Indonesia", url: "https://cnbcindonesia.com/3", publishedAt: daysAgo(45) },
+        { title: "Dividen PTBA Cair Bulan Ini", source: "Investor Daily", url: "https://investor.id/4", publishedAt: daysAgo(12) },
+      ],
+      { maxDays: 30, maxItems: 100, nowMs: now }
+    );
+
+    assert.equal(filtered.length, 2);
+    assert.deepEqual(
+      filtered.map((x) => x.source),
+      ["Kontan", "Investor Daily"]
+    );
   });
 });
 

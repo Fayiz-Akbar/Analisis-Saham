@@ -99,7 +99,7 @@ export default function ComparisonSentimentPanel({ stocks = [], isDarkMode = tru
           positivePct: ns.positivePct || 0,
           neutralPct: ns.neutralPct || 0,
           negativePct: ns.negativePct || 0,
-          isLowSample: Boolean(ns.isLowSample ?? ((ns.total || 0) > 0 && (ns.total || 0) < 8)),
+          isLowSample: Boolean(ns.isLowSample ?? ((ns.total || 0) > 0 && (ns.total || 0) < 5)),
           dominantLabel: ns.dominantLabel || "Belum tersedia",
           themes: Array.isArray(ns.themes) ? ns.themes : [],
           issueSummary: ns.issueSummary || "",
@@ -113,6 +113,8 @@ export default function ComparisonSentimentPanel({ stocks = [], isDarkMode = tru
     () => sentimentRows.reduce((acc, r) => acc + r.total, 0),
     [sentimentRows]
   );
+
+  const windowDays = stocks[0]?.newsSentiment?.windowDays || 30;
 
   if (sentimentRows.length === 0) return null;
 
@@ -131,13 +133,13 @@ export default function ComparisonSentimentPanel({ stocks = [], isDarkMode = tru
     <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] overflow-hidden">
       {/* Header */}
       <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <Newspaper className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0" />
           <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
             Sentimen Berita
           </h2>
-          <span className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">
-            ({totalAnalyzed} berita)
+          <span className="text-xs text-slate-400 dark:text-slate-500">
+            ({totalAnalyzed} berita kredibel, {windowDays} hari terakhir)
           </span>
         </div>
 
@@ -338,7 +340,7 @@ export default function ComparisonSentimentPanel({ stocks = [], isDarkMode = tru
               <div className="flex items-center gap-1.5 shrink-0">
                 {row.isLowSample && (
                   <span
-                    title="Jumlah berita masih sedikit (< 8 artikel), persentase bisa cepat berubah"
+                    title="Jumlah berita masih sedikit (< 5 artikel), persentase bisa cepat berubah"
                     className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
                   >
                     Sampel kecil

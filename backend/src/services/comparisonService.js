@@ -1,7 +1,7 @@
 import prisma from "../lib/prisma.js";
 import { AppError } from "../utils/appError.js";
 import { MarketDataService } from "./marketDataService.js";
-import { NewsService } from "./newsService.js";
+import { NEWS_CREDIBILITY_WINDOW_DAYS, NewsService } from "./newsService.js";
 import { syncIdx80Constituents } from "./idx80SyncService.js";
 
 export const COMPARE_RANGE_CONFIG = {
@@ -150,10 +150,14 @@ const ISSUE_THEMES = [
 ];
 
 /**
- * Agregasi sentimen berita & ringkasan isu utama per emiten dari data news_sentiment.
+ * Agregasi sentimen berita kredibel & ringkasan isu utama per emiten dalam jendela 30 hari terakhir.
  */
-export function aggregateStockNewsSentiment(rawArticles = [], symbol = "") {
-  const articles = (Array.isArray(rawArticles) ? rawArticles : []).slice(0, 25);
+export function aggregateStockNewsSentiment(
+  rawArticles = [],
+  symbol = "",
+  { windowDays = NEWS_CREDIBILITY_WINDOW_DAYS } = {}
+) {
+  const articles = Array.isArray(rawArticles) ? rawArticles : [];
   const total = articles.length;
 
   if (total === 0) {
@@ -166,10 +170,12 @@ export function aggregateStockNewsSentiment(rawArticles = [], symbol = "") {
       neutralPct: 0,
       negativePct: 0,
       avgScore: 0,
+      windowDays,
+      credibleOnly: true,
       isLowSample: false,
       dominantLabel: "Belum tersedia",
       themes: [],
-      issueSummary: `Belum ada berita terbaru untuk ${symbol}.`,
+      issueSummary: `Belum ada berita kredibel untuk ${symbol} dalam ${windowDays} hari terakhir.`,
       topIssues: [],
     };
   }
@@ -213,7 +219,7 @@ export function aggregateStockNewsSentiment(rawArticles = [], symbol = "") {
 
   const themes = themeCounts.slice(0, 2).map((t) => t.label);
   const latestTitle = String(articles[0]?.title || "").trim();
-  const isLowSample = total > 0 && total < 8;
+  const isLowSample = total > 0 && total < 5;
 
   const dominantCount =
     dominantLabel.includes("Positif")
@@ -248,6 +254,8 @@ export function aggregateStockNewsSentiment(rawArticles = [], symbol = "") {
     neutralPct,
     negativePct,
     avgScore,
+    windowDays,
+    credibleOnly: true,
     isLowSample,
     dominantLabel,
     themes,
@@ -585,28 +593,14 @@ export async function buildStockComparison({
   const range = COMPARE_RANGE_CONFIG[rawRange] ? rawRange : "1y";
   const lookbackSec = COMPARE_RANGE_CONFIG[range].days * 24 * 60 * 60;
 
-  // Batch lookup cache financial_history dan news_sentiment agar tidak N+1 query
+  // Batch lookup cache financial_history agar tidak N+1 query
   const finCacheKeys = targetSymbols.map((sym) => `financial_history_${sym}`);
-  const [finCacheRows, newsRows] = await Promise.all([
-    prisma.apiCache.findMany({
-      where: { endpointKey: { in: finCacheKeys } },
-    }),
-    prisma.newsSentiment.findMany({
-      where: { symbol: { in: targetSymbols } },
-      orderBy: { publishedAt: "desc" },
-      take: targetSymbols.length * 25,
-    }),
-  ]);
+  const finCacheRows = await prisma.apiCache.findMany({
+    where: { endpointKey: { in: finCacheKeys } },
+  });
   const finCacheBySym = new Map(
     finCacheRows.map((row) => [row.endpointKey.replace("financial_history_", ""), row])
   );
-  const newsBySym = new Map(targetSymbols.map((sym) => [sym, []]));
-  for (const row of newsRows) {
-    const bucket = newsBySym.get(row.symbol);
-    if (bucket && bucket.length < 25) {
-      bucket.push(row);
-    }
-  }
 
   const settled = await Promise.allSettled(
     targetSymbols.map(async (sym) => {
@@ -785,21 +779,40 @@ export async function buildStockComparison({
       const normalizedFund = normalizeFundamentalCurrency(baseFund, currentPrice);
       const financialPeriods = buildFinancialPeriodSnapshots(finHistoryData, normalizedFund);
 
-      let symNews = newsBySym.get(sym) || [];
-      if (symNews.length === 0) {
+      // Ambil seluruh berita kredibel dalam 30 hari terakhir (tanpa batas 9, dengan safety cap 100)
+      let symNews = [];
+      try {
+        let timerId;
+        const newsPromise = NewsService.getCredibleCompanyNewsWindow(sym, {
+          maxDays: NEWS_CREDIBILITY_WINDOW_DAYS,
+          maxItems: 100,
+        });
+        const timeoutPromise = new Promise((resolve) => {
+          timerId = setTimeout(() => resolve(null), 12000);
+        });
+        const liveNews = await Promise.race([newsPromise, timeoutPromise]);
+        clearTimeout(timerId);
+
+        if (Array.isArray(liveNews)) {
+          symNews = liveNews;
+        } else {
+          // Jika RSS sedang lambat (>12s), tetap baca seluruh cache kredibel 30 hari dari DB
+          symNews = await NewsService.getCachedCompanyNews(100, sym, null, {
+            maxDays: NEWS_CREDIBILITY_WINDOW_DAYS,
+          });
+        }
+      } catch {
         try {
-          const liveNews = await Promise.race([
-            NewsService.getLatestFinancialNews(8, sym),
-            new Promise((resolve) => setTimeout(() => resolve([]), 4000)),
-          ]);
-          if (Array.isArray(liveNews) && liveNews.length > 0) {
-            symNews = liveNews;
-          }
+          symNews = await NewsService.getCachedCompanyNews(100, sym, null, {
+            maxDays: NEWS_CREDIBILITY_WINDOW_DAYS,
+          });
         } catch {
-          // Abaikan jika RSS sedang tidak dapat dijangkau
+          symNews = [];
         }
       }
-      const newsSentiment = aggregateStockNewsSentiment(symNews, sym);
+      const newsSentiment = aggregateStockNewsSentiment(symNews, sym, {
+        windowDays: NEWS_CREDIBILITY_WINDOW_DAYS,
+      });
 
       return {
         symbol: sym,

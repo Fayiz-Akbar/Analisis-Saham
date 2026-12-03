@@ -2,7 +2,147 @@ import prisma from "../lib/prisma.js";
 import crypto from "crypto";
 
 const CACHE_TTL_MS = 20 * 60 * 1000; // 20 Menit TTL Caching
+export const NEWS_CREDIBILITY_WINDOW_DAYS = 30; // Batas kesegaran berita pasar (30 hari terakhir)
 const USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
+// Whitelist media finansial, pasar modal, dan media nasional arus utama terverifikasi
+const CREDIBLE_SOURCE_PATTERNS = [
+  /cnbc/i,
+  /kontan/i,
+  /bisnis\.com/i,
+  /investor(\s+daily|\.id)/i,
+  /katadata/i,
+  /idx\s*channel/i,
+  /bloomberg/i,
+  /emiten\s*news/i,
+  /idn\s*financials?/i,
+  /bareksa/i,
+  /pasardana/i,
+  /warta\s*ekonomi/i,
+  /infobank/i,
+  /fortune/i,
+  /stockwatch/i,
+  /detik/i,
+  /kompas/i,
+  /tempo/i,
+  /liputan\s*6/i,
+  /antara/i,
+  /cnn\s*indonesia/i,
+  /sindo\s*news/i,
+  /okezone/i,
+  /viva\.co\.id/i,
+  /suara\.com/i,
+  /kumparan/i,
+  /republika/i,
+  /media\s*indonesia/i,
+  /jpnn/i,
+  /merdeka/i,
+  /tirto/i,
+  /investing\.com/i,
+  /reuters/i,
+  /yahoo\s*finance/i,
+  /neraca/i,
+  /swa/i,
+];
+
+const CREDIBLE_DOMAINS = [
+  "cnbcindonesia.com",
+  "kontan.co.id",
+  "bisnis.com",
+  "investor.id",
+  "katadata.co.id",
+  "idxchannel.com",
+  "bloombergtechnoz.com",
+  "bloomberg.com",
+  "emitennews.com",
+  "idnfinancials.com",
+  "bareksa.com",
+  "pasardana.id",
+  "wartaekonomi.co.id",
+  "infobanknews.com",
+  "fortuneidn.com",
+  "stockwatch.id",
+  "detik.com",
+  "kompas.com",
+  "tempo.co",
+  "liputan6.com",
+  "antaranews.com",
+  "cnnindonesia.com",
+  "sindonews.com",
+  "okezone.com",
+  "viva.co.id",
+  "suara.com",
+  "kumparan.com",
+  "republika.co.id",
+  "mediaindonesia.com",
+  "jpnn.com",
+  "merdeka.com",
+  "tirto.id",
+  "investing.com",
+  "reuters.com",
+  "finance.yahoo.com",
+];
+
+/**
+ * Validasi apakah sumber atau domain berita termasuk media pasar modal / nasional kredibel.
+ */
+export function isCredibleNewsSource(source = "", url = "") {
+  const srcText = String(source || "").trim();
+  if (srcText && CREDIBLE_SOURCE_PATTERNS.some((re) => re.test(srcText))) {
+    return true;
+  }
+  const urlText = String(url || "").trim();
+  if (urlText) {
+    try {
+      const host = new URL(urlText).hostname.toLowerCase().replace(/^www\./, "");
+      if (CREDIBLE_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`))) {
+        return true;
+      }
+    } catch {
+      // URL tidak valid, abaikan
+    }
+  }
+  return false;
+}
+
+const normalizeNewsTitleKey = (title = "") =>
+  String(title || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * Saring berita berdasarkan kredibilitas media, rentang waktu (default 30 hari terakhir),
+ * serta deduplikasi artikel sindikasi dengan judul identik.
+ */
+export function filterCredibleRecentNews(
+  rows = [],
+  { maxDays = NEWS_CREDIBILITY_WINDOW_DAYS, maxItems = 100, nowMs = Date.now() } = {}
+) {
+  const cutoffMs = nowMs - maxDays * 24 * 60 * 60 * 1000;
+  const seenTitles = new Set();
+  const filtered = [];
+
+  for (const item of Array.isArray(rows) ? rows : []) {
+    if (!isCredibleNewsSource(item?.source, item?.url)) continue;
+
+    const rawDate = item?.publishedAt || item?.published_at;
+    if (rawDate) {
+      const ts = new Date(rawDate).getTime();
+      if (!Number.isFinite(ts) || ts < cutoffMs) continue;
+    }
+
+    const titleKey = normalizeNewsTitleKey(item?.title);
+    if (!titleKey || seenTitles.has(titleKey)) continue;
+    seenTitles.add(titleKey);
+
+    filtered.push(item);
+    if (maxItems && filtered.length >= maxItems) break;
+  }
+
+  return filtered;
+}
 
 // Daftar konstituen populer IDX80 untuk deteksi otomatis simbol saham pada judul
 const IDX80_TAGS = [
@@ -397,9 +537,10 @@ export async function fetchCompanyNewsWithPhotos(symbol, stock = null) {
     "https://foto.kontan.co.id/SatJ3Cl7tKOA0lVbsxy-JR4HO2w=/smart/2021/05/02/1683488261p.jpg",
   ];
 
-  // 1. Tarik dari Bing News RSS Indonesia (Menyediakan tag <News:Image> dengan foto asli artikel)
+  // 1. Tarik dari Bing News RSS Indonesia (hanya media kredibel & dalam rentang 30 hari terakhir)
+  const cutoffMs = Date.now() - NEWS_CREDIBILITY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
   for (const q of queries) {
-    if (items.length >= 9) break;
+    if (items.length >= 24) break;
     try {
       const url = `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&cc=id&setlang=id`;
       const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
@@ -409,7 +550,7 @@ export async function fetchCompanyNewsWithPhotos(symbol, stock = null) {
       const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
       let match;
 
-      while ((match = itemRegex.exec(xml)) !== null && items.length < 12) {
+      while ((match = itemRegex.exec(xml)) !== null && items.length < 24) {
         const block = match[1];
         const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
         const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
@@ -423,11 +564,22 @@ export async function fetchCompanyNewsWithPhotos(symbol, stock = null) {
 
         if (!rawTitle || !link) continue;
 
+        // Ekstraksi URL tujuan asli dan validasi kredibilitas sumber
+        const cleanLink = link.replace(/&amp;/g, "&");
+        const urlMatch = cleanLink.match(/[?&]url=([^&]+)/);
+        const realUrl = urlMatch ? decodeURIComponent(urlMatch[1]) : cleanLink;
+        if (!isCredibleNewsSource(source, realUrl)) continue;
+
+        // Tolak berita yang sudah melewati jendela kesegaran (30 hari terakhir)
+        const publishedAt = pubDateMatch ? new Date(pubDateMatch[1]) : new Date();
+        if (!Number.isFinite(publishedAt.getTime()) || publishedAt.getTime() < cutoffMs) continue;
+
         // Bersihkan navigasi atau breadcrumb
         let cleanTitle = rawTitle.replace(/^Home\s*[›>]\s*Investasi\s*[›>]\s*/i, "").trim();
         const lowerTitle = cleanTitle.toLowerCase();
+        const titleKey = normalizeNewsTitleKey(cleanTitle);
 
-        if (seenTitles.has(lowerTitle)) continue;
+        if (!titleKey || seenTitles.has(titleKey)) continue;
 
         // Validasi keterkaitan dengan emiten
         const keywords = [sym.toLowerCase(), cleanName.toLowerCase(), ...aliases.map((a) => a.toLowerCase())].filter(
@@ -435,11 +587,6 @@ export async function fetchCompanyNewsWithPhotos(symbol, stock = null) {
         );
         const isRelevant = keywords.length === 0 || keywords.some((kw) => lowerTitle.includes(kw));
         if (!isRelevant && items.length > 0) continue;
-
-        // Ekstraksi URL tujuan asli
-        const cleanLink = link.replace(/&amp;/g, "&");
-        const urlMatch = cleanLink.match(/[?&]url=([^&]+)/);
-        const realUrl = urlMatch ? decodeURIComponent(urlMatch[1]) : cleanLink;
 
         // Ambil foto artikel asli (bukan logo)
         let imageUrl = null;
@@ -455,7 +602,7 @@ export async function fetchCompanyNewsWithPhotos(symbol, stock = null) {
           imageUrl = DEFAULT_MARKET_PHOTOS[items.length % DEFAULT_MARKET_PHOTOS.length];
         }
 
-        seenTitles.add(lowerTitle);
+        seenTitles.add(titleKey);
         const { label, score } = await classifySentiment(cleanTitle);
 
         items.push({
@@ -464,7 +611,7 @@ export async function fetchCompanyNewsWithPhotos(symbol, stock = null) {
           source: source,
           url: realUrl,
           imageUrl: imageUrl,
-          publishedAt: pubDateMatch ? new Date(pubDateMatch[1]) : new Date(),
+          publishedAt,
           sentiment: label,
           sentimentScore: score,
           symbol: sym,
@@ -484,43 +631,110 @@ export const fetchCompanyNewsFromGoogle = fetchCompanyNewsWithPhotos;
 
 export class NewsService {
   /**
-   * Mengambil berita finansial terkini dengan caching PostgreSQL
-   * PERMANENT MANDATE: Jika filterSymbol diberikan, HANYA kembalikan berita emiten tersebut.
-   * Tidak boleh memaksa memasukkan filler berita umum jika data belum ada ("ga wajib dipaksa ada kalau gaada gapapa").
+   * Bangun filter Prisma OR yang identik untuk pencarian berita spesifik emiten
+   * dalam jendela kesegaran (default 30 hari terakhir).
    */
-  static async getLatestFinancialNews(limit = 6, filterSymbol = null, filterSentiment = null) {
+  static async buildCompanyNewsWhere(
+    filterSymbol,
+    filterSentiment = null,
+    { maxDays = NEWS_CREDIBILITY_WINDOW_DAYS } = {}
+  ) {
+    const symbol = filterSymbol.trim().toUpperCase();
+    const stock = await prisma.stock.findUnique({ where: { symbol } }).catch(() => null);
+    const aliases = COMPANY_ALIASES[symbol] || [];
+    const cleanName = stock?.companyName
+      ? stock.companyName.replace(/Tbk\.?|PT\.?|\(Persero\)/gi, "").trim()
+      : "";
+
+    const allKeywords = [symbol, cleanName, ...aliases].filter((k) => k && k.length >= 3);
+    const whereConditions = [
+      { symbol: symbol },
+      ...allKeywords.map((kw) => ({ title: { contains: kw, mode: "insensitive" } })),
+      ...allKeywords.map((kw) => ({ description: { contains: kw, mode: "insensitive" } })),
+    ];
+
+    const cutoffDate = maxDays ? new Date(Date.now() - maxDays * 24 * 60 * 60 * 1000) : null;
+
+    return {
+      symbol,
+      stock,
+      where: {
+        OR: whereConditions,
+        ...(cutoffDate ? { publishedAt: { gte: cutoffDate } } : {}),
+        ...(filterSentiment ? { sentiment: filterSentiment.toUpperCase() } : {}),
+      },
+    };
+  }
+
+  /**
+   * Ambil seluruh berita kredibel spesifik emiten dari cache DB dalam rentang waktu aktif.
+   */
+  static async getCachedCompanyNews(
+    limit = 100,
+    filterSymbol = null,
+    filterSentiment = null,
+    { maxDays = NEWS_CREDIBILITY_WINDOW_DAYS } = {}
+  ) {
+    if (!filterSymbol) return [];
+    const { where } = await this.buildCompanyNewsWhere(filterSymbol, filterSentiment, { maxDays });
+    const rawRows = await prisma.newsSentiment.findMany({
+      where,
+      orderBy: { publishedAt: "desc" },
+      take: Math.min(200, Math.max(limit * 3, 60)),
+    });
+    const credibleRows = filterCredibleRecentNews(rawRows, { maxDays, maxItems: limit });
+    return credibleRows.map(this.formatNewsItem);
+  }
+
+  /**
+   * Ambil SELURUH berita kredibel untuk emiten tertentu dalam rentang waktu (default 30 hari)
+   * tanpa batas angka kecil, sekaligus menyinkronkan RSS bila cache belum segar.
+   */
+  static async getCredibleCompanyNewsWindow(
+    filterSymbol,
+    { maxDays = NEWS_CREDIBILITY_WINDOW_DAYS, maxItems = 100 } = {}
+  ) {
+    if (!filterSymbol) return [];
+    return this.getLatestFinancialNews(maxItems, filterSymbol, null, { maxDays });
+  }
+
+  /**
+   * Mengambil berita finansial terkini dengan caching PostgreSQL
+   * PERMANENT MANDATE: Jika filterSymbol diberikan, HANYA kembalikan berita kredibel emiten tersebut
+   * dalam jendela kesegaran (30 hari terakhir). Tanpa filler berita umum!
+   */
+  static async getLatestFinancialNews(
+    limit = 6,
+    filterSymbol = null,
+    filterSentiment = null,
+    { maxDays = NEWS_CREDIBILITY_WINDOW_DAYS } = {}
+  ) {
     try {
       const now = new Date();
 
       // =========================================================================
-      // KASUS 1: PENGGUNA MEMBUKA DETAIL SAHAM SPESIFIK (e.g. BRIS, BBCA, BBRI)
+      // KASUS 1: PENGGUNA MEMBUKA DETAIL SAHAM ATAU KOMPARASI EMITEN SPESIFIK
       // =========================================================================
       if (filterSymbol) {
-        const symbol = filterSymbol.trim().toUpperCase();
-        const stock = await prisma.stock.findUnique({ where: { symbol } }).catch(() => null);
-        const aliases = COMPANY_ALIASES[symbol] || [];
-        const cleanName = stock?.companyName
-          ? stock.companyName.replace(/Tbk\.?|PT\.?|\(Persero\)/gi, "").trim()
-          : "";
+        const { symbol, stock, where } = await this.buildCompanyNewsWhere(
+          filterSymbol,
+          filterSentiment,
+          { maxDays }
+        );
+        const queryCap = Math.min(200, Math.max(limit * 3, 60));
 
-        const allKeywords = [symbol, cleanName, ...aliases].filter((k) => k && k.length >= 3);
-        const whereConditions = [
-          { symbol: symbol },
-          ...allKeywords.map((kw) => ({ title: { contains: kw, mode: "insensitive" } })),
-          ...allKeywords.map((kw) => ({ description: { contains: kw, mode: "insensitive" } })),
-        ];
-
-        // 1. Cek database lokal terlebih dahulu
-        let cachedCompanyNews = await prisma.newsSentiment.findMany({
-          where: {
-            OR: whereConditions,
-            ...(filterSentiment ? { sentiment: filterSentiment.toUpperCase() } : {}),
-          },
+        // 1. Cek database lokal terlebih dahulu, lalu saring hanya media kredibel & deduplikasi
+        const rawCached = await prisma.newsSentiment.findMany({
+          where,
           orderBy: { publishedAt: "desc" },
-          take: limit,
+          take: queryCap,
+        });
+        let cachedCompanyNews = filterCredibleRecentNews(rawCached, {
+          maxDays,
+          maxItems: limit,
         });
 
-        // 2. Cek apakah berita di DB sudah memiliki FOTO ARTIKEL ASLI (bukan logo stockbit) dan masih segar
+        // 2. Cek apakah berita kredibel di DB sudah cukup dan masih segar
         const hasAuthenticPhotos =
           cachedCompanyNews.length >= 3 &&
           cachedCompanyNews.every((n) => n.imageUrl && !n.imageUrl.includes("assets.stockbit.com"));
@@ -571,19 +785,20 @@ export class NewsService {
               }
             }
 
-            // Query ulang database setelah sinkronisasi
-            cachedCompanyNews = await prisma.newsSentiment.findMany({
-              where: {
-                OR: whereConditions,
-                ...(filterSentiment ? { sentiment: filterSentiment.toUpperCase() } : {}),
-              },
+            // Query ulang database setelah sinkronisasi lalu saring kredibilitas & deduplikasi
+            const refreshedRaw = await prisma.newsSentiment.findMany({
+              where,
               orderBy: { publishedAt: "desc" },
-              take: limit,
+              take: queryCap,
+            });
+            cachedCompanyNews = filterCredibleRecentNews(refreshedRaw, {
+              maxDays,
+              maxItems: limit,
             });
           }
         }
 
-        // STRICT MANDATE: Kembalikan HANYA berita yang cocok dengan emiten ini. Tanpa filler!
+        // STRICT MANDATE: Kembalikan HANYA berita kredibel dalam jendela 30 hari. Tanpa filler!
         return cachedCompanyNews.map(this.formatNewsItem);
       }
 
