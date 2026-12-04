@@ -9,11 +9,8 @@ export const TRACK_EDITORIAL_META = {
   BEGINNER: {
     volumeCode: "01",
     label: "Pemula",
-    profileTitle: "Baru Kenal Saham BEI",
-    profileHint:
-      "Pahami konsep saham, satuan lot 100 lembar, bid/ask, IHSG, dan kapitalisasi pasar.",
-    defaultDescription:
-      "Fondasi pasar modal Indonesia: bukti kepemilikan perusahaan terbuka (Tbk), aturan satuan lot BEI, pembentukan harga, IHSG, dan kapitalisasi pasar.",
+    visualTab: "01 Lot BEI",
+    shortTagline: "Dasar saham, satuan lot, dan mekanisme pasar.",
     accentBarClass: "bg-slate-900 dark:bg-white",
     accentTextClass: "text-slate-700 dark:text-slate-300",
     accentTagClass:
@@ -22,11 +19,8 @@ export const TRACK_EDITORIAL_META = {
   INTERMEDIATE: {
     volumeCode: "02",
     label: "Menengah",
-    profileTitle: "Ingin Bedah Laporan Keuangan",
-    profileHint:
-      "Pelajari 4 pilar rasio fundamental: ROE, NPM, PER, PBV, dan audit utang DER.",
-    defaultDescription:
-      "Analisis fundamental terstruktur untuk menilai kualitas laba bisnis serta kewajaran valuasi dan risiko solvabilitas emiten.",
+    visualTab: "02 Rasio 4 Pilar",
+    shortTagline: "Laporan keuangan dan rasio valuasi emiten.",
     accentBarClass: "bg-emerald-600 dark:bg-[#34d399]",
     accentTextClass: "text-emerald-700 dark:text-[#34d399]",
     accentTagClass:
@@ -35,11 +29,8 @@ export const TRACK_EDITORIAL_META = {
   ADVANCED: {
     volumeCode: "03",
     label: "Mahir",
-    profileTitle: "Susun Strategi & Risiko Portofolio",
-    profileHint:
-      "Kuasai keseimbangan ROI vs volatilitas, diversifikasi lintas sektor, dan strategi DCA berbasis lot.",
-    defaultDescription:
-      "Manajemen risiko portofolio modern, diversifikasi lintas sektor, evaluasi volatilitas imbal hasil, serta disiplin Dollar-Cost Averaging realistis.",
+    visualTab: "03 Kurva DCA",
+    shortTagline: "Risiko portofolio, diversifikasi, dan strategi DCA.",
     accentBarClass: "bg-amber-600 dark:bg-amber-400",
     accentTextClass: "text-amber-700 dark:text-amber-300",
     accentTagClass:
@@ -47,88 +38,89 @@ export const TRACK_EDITORIAL_META = {
   },
 };
 
-export const CATALOG_MECHANISMS = [
-  {
-    id: "progress",
-    tabLabel: "Progres Persisten",
-    headline: "Status baca tersimpan otomatis dan terpisah dari kuis",
-    description:
-      "Setiap materi yang Anda buka langsung tercatat sebagai sesi aktif di tabel learning_progress, sehingga Anda bebas mengulang atau menandai selesai tanpa bergantung pada nilai kuis.",
-    details: [
-      "Pembukaan materi otomatis mencatat status IN_PROGRESS pada akun terdaftar.",
-      "Tombol selesai membaca dapat diubah kapan saja sesuai kesiapan belajar Anda.",
-      "Progres dihitung per tingkat (Pemula, Menengah, Mahir) maupun keseluruhan kurikulum.",
-    ],
-  },
-  {
-    id: "quiz",
-    tabLabel: "Kuis Deterministik",
-    headline: "Penilaian objektif berbasis kunci jawaban dan pembahasan resmi",
-    description:
-      "Butir evaluasi pada tiap modul dicocokkan langsung dengan kunci jawaban resmi di server, bukan tebakan model bahasa, sehingga skor berskala 0 hingga 100 selalu konsisten.",
-    details: [
-      "Pembahasan resmi tampil per soal beserta indikator konsep yang diuji.",
-      "Percobaan dapat diulang kapan saja tanpa memblokir akses ke modul berikutnya.",
-      "Skor terbaik per modul direkam di riwayat percobaan akun Anda.",
-    ],
-  },
-  {
-    id: "notes-tutor",
-    tabLabel: "Catatan & Tutor",
-    headline: "Catatan belajar per artikel dan tanya-jawab terarah pada materi",
-    description:
-      "Simpan rangkuman rumus atau poin penting langsung di samping pembaca artikel, serta ajukan pertanyaan konseptual ke Tutor berbasis isi materi yang sedang dipelajari.",
-    details: [
-      "Catatan tersimpan aman per pengguna dan dapat disunting atau dihapus kapan saja.",
-      "Jawaban Tutor merujuk definisi dan konteks materi kurikulum, bukan sinyal beli atau jual.",
-      "Seluruh ruang belajar tetap menjaga pemisahan tegas antara edukasi dan saran investasi.",
-    ],
-  },
-];
+export const INTERACTIVE_VISUAL_DATA = {
+  lotSteps: [1, 2, 5],
+  fundamentalPillars: [
+    {
+      id: "PER",
+      code: "PER",
+      name: "Valuasi Laba",
+      formula: "Harga / Laba per Saham",
+      heightPct: 64,
+    },
+    {
+      id: "PBV",
+      code: "PBV",
+      name: "Valuasi Buku",
+      formula: "Harga / Nilai Buku",
+      heightPct: 48,
+    },
+    {
+      id: "ROE",
+      code: "ROE",
+      name: "Profitabilitas",
+      formula: "Laba Bersih / Ekuitas",
+      heightPct: 84,
+    },
+    {
+      id: "DER",
+      code: "DER",
+      name: "Solvabilitas",
+      formula: "Total Utang / Ekuitas",
+      heightPct: 42,
+    },
+  ],
+  dcaMilestones: [
+    {
+      id: "m1",
+      label: "Bln 1",
+      cx: 48,
+      cy: 64,
+      priceY: 50,
+      caption: "Mulai akumulasi rutin bulanan",
+    },
+    {
+      id: "m6",
+      label: "Bln 6",
+      cx: 162,
+      cy: 72,
+      priceY: 96,
+      caption: "Harga turun: dapat lebih banyak lot",
+    },
+    {
+      id: "m12",
+      label: "Bln 12",
+      cx: 278,
+      cy: 52,
+      priceY: 32,
+      caption: "Rata-rata beli lebih stabil",
+    },
+  ],
+};
 
-const VERIFIED_CONCEPT_PROBES = [
-  { id: "lot", label: "Satuan Lot", matchTerms: ["satuan lot", "100 lembar", "lot"] },
-  { id: "ihsg", label: "IHSG & IDX80", matchTerms: ["ihsg", "idx80"] },
-  {
-    id: "mcap",
-    label: "Kapitalisasi Pasar",
-    matchTerms: ["kapitalisasi pasar", "market cap", "blue chip"],
-  },
-  {
-    id: "roe-npm",
-    label: "ROE & NPM",
-    matchTerms: ["roe", "return on equity", "npm", "net profit margin"],
-  },
-  { id: "per-pbv", label: "PER & PBV", matchTerms: ["per", "pbv", "valuasi"] },
-  {
-    id: "der",
-    label: "Rasio DER",
-    matchTerms: ["der", "debt to equity", "solvabilitas"],
-  },
-  {
-    id: "diversifikasi",
-    label: "Diversifikasi",
-    matchTerms: ["diversifikasi", "risiko portofolio", "volatilitas"],
-  },
-  {
-    id: "dca",
-    label: "Strategi DCA",
-    matchTerms: ["dca", "dollar-cost averaging", "rollover"],
-  },
-];
-
-const dedupeStrings = (items = []) => {
-  const seen = new Set();
-  const out = [];
-  for (const raw of items) {
-    const cleaned = String(raw || "").trim();
-    if (!cleaned) continue;
-    const key = cleaned.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(cleaned);
+export const resolveModuleIllustrationKey = (mod) => {
+  const hay = `${mod?.slug || ""} ${mod?.title || ""}`.toLowerCase();
+  if (hay.includes("lot") || hay.includes("mengenal-saham")) return "lot";
+  if (hay.includes("ihsg") || hay.includes("harga") || hay.includes("market-cap")) {
+    return "index";
   }
-  return out;
+  if (hay.includes("roe") || hay.includes("profitabilitas") || hay.includes("npm")) {
+    return "profitability";
+  }
+  if (
+    hay.includes("per") ||
+    hay.includes("pbv") ||
+    hay.includes("der") ||
+    hay.includes("valuasi")
+  ) {
+    return "valuation";
+  }
+  if (hay.includes("dca") || hay.includes("risiko") || hay.includes("portofolio")) {
+    return "portfolio";
+  }
+  if (mod?.level === "INTERMEDIATE") return "profitability";
+  if (mod?.level === "ADVANCED") return "portfolio";
+  return "lot";
 };
 
 export const normalizeCatalogModules = (courses = [], isAuthenticated = false) => {
@@ -167,26 +159,12 @@ export const normalizeCatalogModules = (courses = [], isAuthenticated = false) =
         displayLessons.reduce((sum, les) => sum + les.durationMinutes, 0) ||
         Number(mod.estimatedMinutes || 5);
 
-      const objectives = dedupeStrings(
-        displayLessons.flatMap((les) =>
-          Array.isArray(les.learningObjectives) ? les.learningObjectives : []
-        )
-      );
-
-      const keywords = dedupeStrings(
-        displayLessons.flatMap((les) =>
-          Array.isArray(les.keywords) ? les.keywords : []
-        )
-      );
-
       const searchableText = [
         mod.title,
         mod.summary,
         mod.submoduleTitle,
         course.title,
         ...displayLessons.map((l) => `${l.displayTitle} ${l.summary || ""}`),
-        ...objectives,
-        ...keywords,
       ]
         .filter(Boolean)
         .join(" ")
@@ -211,56 +189,12 @@ export const normalizeCatalogModules = (courses = [], isAuthenticated = false) =
             ? Number(mod.bestQuizScore)
             : null,
         firstLessonSlug: displayLessons[0]?.slug || mod.slug,
-        objectives,
-        keywords,
         searchableText,
       });
     }
   }
 
   return normalized;
-};
-
-export const extractCatalogConcepts = (allModules = []) => {
-  if (!Array.isArray(allModules) || allModules.length === 0) return [];
-
-  const concepts = [];
-  const seenLabels = new Set();
-
-  for (const mod of allModules) {
-    for (const kw of mod.keywords || []) {
-      const key = kw.toLowerCase();
-      if (seenLabels.has(key)) continue;
-      seenLabels.add(key);
-      concepts.push({
-        id: `kw-${key.replace(/[^a-z0-9]+/g, "-")}`,
-        label: kw,
-        matchTerms: [key],
-      });
-      if (concepts.length >= 8) return concepts;
-    }
-  }
-
-  for (const probe of VERIFIED_CONCEPT_PROBES) {
-    if (concepts.length >= 8) break;
-    const key = probe.label.toLowerCase();
-    if (seenLabels.has(key)) continue;
-    const hasMatch = allModules.some((mod) =>
-      probe.matchTerms.some((term) => mod.searchableText.includes(term))
-    );
-    if (hasMatch) {
-      seenLabels.add(key);
-      concepts.push(probe);
-    }
-  }
-
-  return concepts;
-};
-
-export const moduleMatchesConcept = (mod, concept) => {
-  if (!concept) return true;
-  const hay = mod?.searchableText || "";
-  return (concept.matchTerms || []).some((term) => hay.includes(term.toLowerCase()));
 };
 
 export const buildLevelVolumes = (courses = [], allModules = [], stats = null) => {
@@ -286,24 +220,11 @@ export const buildLevelVolumes = (courses = [], allModules = [], stats = null) =
       levelStats?.percentage ??
       (totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0);
 
-    const rawCourseObjectives = Array.isArray(course?.learningObjectives)
-      ? course.learningObjectives
-      : [];
-    const fallbackObjectives = modules.flatMap((m) => m.objectives);
-    const fallbackTitles = modules.map((m) => m.title);
-
-    const outcomes = dedupeStrings([
-      ...rawCourseObjectives,
-      ...fallbackObjectives,
-      ...fallbackTitles,
-    ]).slice(0, 3);
-
     return {
       level,
       meta,
       course,
-      title: course?.title || `Investasi Saham Level ${meta.label}`,
-      description: course?.description || meta.defaultDescription,
+      title: course?.title || `Level ${meta.label}`,
       modules,
       totalMinutes,
       totalLessons,
@@ -311,7 +232,6 @@ export const buildLevelVolumes = (courses = [], allModules = [], stats = null) =
       completedLessons,
       percentage,
       firstSlug: modules[0]?.firstLessonSlug || null,
-      outcomes,
     };
   });
 };
@@ -343,14 +263,14 @@ export const computeCatalogTotals = (allModules = [], stats = null) => {
 export const getPrimaryActionMeta = (isAuthenticated, modStatus) => {
   if (!isAuthenticated) {
     return {
-      label: "Masuk untuk Membaca",
+      label: "Masuk",
       className:
         "bg-slate-950 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-200 dark:text-slate-950",
     };
   }
   if (modStatus === "COMPLETED") {
     return {
-      label: "Baca Ulang",
+      label: "Ulangi",
       className:
         "border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:border-[#0e4429] dark:bg-[#062c19] dark:hover:bg-[#0a3c23] dark:text-[#34d399]",
     };
@@ -362,7 +282,7 @@ export const getPrimaryActionMeta = (isAuthenticated, modStatus) => {
     };
   }
   return {
-    label: "Mulai Membaca",
+    label: "Mulai",
     className:
       "bg-slate-950 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-200 dark:text-slate-950",
   };

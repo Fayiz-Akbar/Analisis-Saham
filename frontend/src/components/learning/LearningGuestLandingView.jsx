@@ -3,8 +3,6 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 import {
   buildLevelVolumes,
   computeCatalogTotals,
-  extractCatalogConcepts,
-  moduleMatchesConcept,
   normalizeCatalogModules,
 } from "../../utils/catalogHelpers";
 import CatalogFilterToolbar from "./CatalogFilterToolbar";
@@ -28,7 +26,6 @@ export default function LearningGuestLandingView({
   const [selectedPlacementLevel, setSelectedPlacementLevel] = useState("BEGINNER");
   const [catalogSearch, setCatalogSearch] = useState("");
   const [moduleFilterLevel, setModuleFilterLevel] = useState("ALL");
-  const [selectedConceptId, setSelectedConceptId] = useState(null);
   const [viewMode, setViewMode] = useState("volumes");
   const [expandedModuleIds, setExpandedModuleIds] = useState({});
   const [detailModalModule, setDetailModalModule] = useState(null);
@@ -36,11 +33,6 @@ export default function LearningGuestLandingView({
   const allModules = useMemo(
     () => normalizeCatalogModules(courses, isAuthenticated),
     [courses, isAuthenticated]
-  );
-
-  const concepts = useMemo(
-    () => extractCatalogConcepts(allModules),
-    [allModules]
   );
 
   const volumes = useMemo(
@@ -61,18 +53,10 @@ export default function LearningGuestLandingView({
     return counts;
   }, [allModules]);
 
-  const activeConcept = useMemo(
-    () => concepts.find((c) => c.id === selectedConceptId) || null,
-    [concepts, selectedConceptId]
-  );
-
   const filteredModules = useMemo(() => {
     const q = catalogSearch.trim().toLowerCase();
     return allModules.filter((mod) => {
       if (moduleFilterLevel !== "ALL" && mod.level !== moduleFilterLevel) {
-        return false;
-      }
-      if (activeConcept && !moduleMatchesConcept(mod, activeConcept)) {
         return false;
       }
       if (q && !mod.searchableText.includes(q)) {
@@ -80,7 +64,7 @@ export default function LearningGuestLandingView({
       }
       return true;
     });
-  }, [allModules, moduleFilterLevel, activeConcept, catalogSearch]);
+  }, [allModules, moduleFilterLevel, catalogSearch]);
 
   const visibleVolumes = useMemo(() => {
     const visibleIds = new Set(filteredModules.map((m) => m.id));
@@ -102,12 +86,10 @@ export default function LearningGuestLandingView({
   const handleResetFilters = useCallback(() => {
     setCatalogSearch("");
     setModuleFilterLevel("ALL");
-    setSelectedConceptId(null);
   }, []);
 
   const handleJumpToLevel = useCallback((lvl) => {
     setModuleFilterLevel(lvl || "ALL");
-    setSelectedConceptId(null);
     setViewMode("volumes");
     if (typeof document !== "undefined") {
       const el = document.getElementById("indeks-silabus");
@@ -116,7 +98,7 @@ export default function LearningGuestLandingView({
   }, []);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 pb-20 space-y-12 sm:space-y-16">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 pb-20 space-y-10 sm:space-y-12">
       <CatalogMastheadHero
         volumes={volumes}
         totals={totals}
@@ -134,7 +116,7 @@ export default function LearningGuestLandingView({
       {!isLoading && error && (
         <div
           role="alert"
-          className="rounded-xl bg-rose-50 dark:bg-[#2a0e12]/50 border border-rose-200 dark:border-[#4c151c] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="rounded-xl bg-rose-50 dark:bg-[#2a0e12]/50 border border-rose-200 dark:border-[#4c151c] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="flex items-start gap-2.5">
             <AlertCircle
@@ -156,21 +138,16 @@ export default function LearningGuestLandingView({
         </div>
       )}
 
-      <div className="space-y-8">
+      <div className="space-y-7">
         <CatalogFilterToolbar
           searchQuery={catalogSearch}
           onSearchChange={setCatalogSearch}
           levelFilter={moduleFilterLevel}
           onLevelFilterChange={setModuleFilterLevel}
           levelCounts={levelCounts}
-          concepts={concepts}
-          selectedConceptId={selectedConceptId}
-          onSelectConcept={setSelectedConceptId}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
-          filteredCount={filteredModules.length}
           totalCount={allModules.length}
-          onResetFilters={handleResetFilters}
         />
 
         <CatalogVolumeList
