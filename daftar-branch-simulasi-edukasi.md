@@ -59,6 +59,7 @@ Admin Login ──> Verifikasi Role ADMIN ──> Dashboard Admin
 
 ### BRANCH 2: `feat/edukasi-kurikulum-materi`
 * **Sprint Terkait:** Sprint 2  
+* **Status Implementasi:** **SELESAI (100% Implemented & Verified)**  
 * **Relasi Kebutuhan & Backlog:** `KF-02`, `KF-03`, `KNF-04`, `PB-02`  
 * **Tujuan Branch:** Menyediakan antarmuka pembelajaran terstruktur dalam 3 level bertingkat bagi pengguna (Investor) serta pencatatan kemajuan belajar (*learning progress tracking*) yang persisten.
 
@@ -92,6 +93,7 @@ Investor Akses /learn ──> Sistem tampilkan daftar modul Level 1, 2, 3 besert
 
 ### BRANCH 3: `feat/kuis-deterministik-llm-feedback`
 * **Sprint Terkait:** Sprint 2  
+* **Status Implementasi:** **SELESAI (100% Implemented & Verified)**  
 * **Relasi Kebutuhan & Backlog:** `KF-04`, `KF-05`, `KF-06`, `KF-17`, `PB-04`, `RQ2`  
 * **Tujuan Branch:** Mengimplementasikan instrumen kuis evaluasi pilihan ganda yang dinilai secara deterministik oleh sistem berdasarkan kunci jawaban, dipadukan dengan **Evaluasi Pemahaman Berbantuan LLM** (analisis indikator konsep & umpan balik rekomendasi belajar).
 

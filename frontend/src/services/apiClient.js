@@ -207,8 +207,14 @@ export const learningApi = {
       method: "DELETE",
     }),
 
-  getModuleQuiz: (moduleId) =>
-    apiRequest(`/learning/modules/${encodeURIComponent(moduleId)}/quiz`),
+  getModuleQuiz: (moduleId, { shuffle = true } = {}) =>
+    apiRequest(
+      `/learning/modules/${encodeURIComponent(moduleId)}/quiz?shuffle=${shuffle ? "true" : "false"}`
+    ),
+  getModuleQuizAttempts: (moduleId, limit = 10) =>
+    apiRequest(
+      `/learning/modules/${encodeURIComponent(moduleId)}/quiz/attempts?limit=${encodeURIComponent(limit)}`
+    ),
   submitModuleQuiz: (moduleId, answers) =>
     apiRequest(`/learning/modules/${encodeURIComponent(moduleId)}/quiz/submit`, {
       method: "POST",

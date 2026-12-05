@@ -55,9 +55,12 @@ export default function UserLearningPage({
   const [quizData, setQuizData] = useState(null);
   const [quizAnswers, setQuizAnswers] = useState({});
   const [quizResult, setQuizResult] = useState(null);
+  const [quizAttempts, setQuizAttempts] = useState([]);
+  const [quizSessionSeq, setQuizSessionSeq] = useState(0);
   const [isLoadingQuiz, setIsLoadingQuiz] = useState(false);
   const [isSubmittingQuiz, setIsSubmittingQuiz] = useState(false);
   const [quizError, setQuizError] = useState(null);
+  const [quizValidationError, setQuizValidationError] = useState(null);
 
   const navigateLearning = useCallback(
     ({ view = "landing", lessonSlug = null }) => {
@@ -172,12 +175,28 @@ export default function UserLearningPage({
       setQuizModalOpen(true);
       setIsLoadingQuiz(true);
       setQuizError(null);
+      setQuizValidationError(null);
       setQuizResult(null);
       setQuizAnswers({});
+      setQuizSessionSeq((prev) => prev + 1);
 
       try {
-        const res = await learningApi.getModuleQuiz(moduleId);
-        setQuizData(res?.data || null);
+        const [quizRes, attemptsRes] = await Promise.allSettled([
+          learningApi.getModuleQuiz(moduleId, { shuffle: true }),
+          learningApi.getModuleQuizAttempts(moduleId, 10),
+        ]);
+
+        if (quizRes.status === "fulfilled") {
+          setQuizData(quizRes.value?.data || null);
+        } else {
+          throw quizRes.reason;
+        }
+
+        if (attemptsRes.status === "fulfilled") {
+          setQuizAttempts(attemptsRes.value?.data?.attempts || []);
+        } else {
+          setQuizAttempts([]);
+        }
       } catch (err) {
         setQuizError(err.message || "Gagal memuat instrumen kuis modul.");
       } finally {
@@ -190,26 +209,41 @@ export default function UserLearningPage({
   const handleSubmitQuiz = useCallback(async () => {
     if (!quizData?.module?.id || !isAuthenticated) return;
     const questions = quizData.questions || [];
+    const unanswered = questions.filter((q) => !quizAnswers[q.id]);
+    if (unanswered.length > 0) {
+      setQuizValidationError(
+        `Masih ada ${unanswered.length} soal yang belum dijawab. Lengkapi seluruh pilihan A sampai D sebelum mengirim.`
+      );
+      return;
+    }
+
     const formattedAnswers = questions.map((q) => ({
       questionId: q.id,
-      selectedKey: quizAnswers[q.id] || "A",
-      selectedOption: quizAnswers[q.id] || "A",
+      selectedKey: quizAnswers[q.id],
     }));
 
     try {
       setIsSubmittingQuiz(true);
       setQuizError(null);
+      setQuizValidationError(null);
       const res = await learningApi.submitModuleQuiz(
         quizData.module.id,
         formattedAnswers
       );
       setQuizResult(res?.data || null);
+      try {
+        const attRes = await learningApi.getModuleQuizAttempts(quizData.module.id, 10);
+        setQuizAttempts(attRes?.data?.attempts || []);
+      } catch {
+        // Non-blocking history refresh
+      }
+      reloadCatalog();
     } catch (err) {
       setQuizError(err.message || "Gagal mengirimkan jawaban kuis evaluasi.");
     } finally {
       setIsSubmittingQuiz(false);
     }
-  }, [isAuthenticated, quizAnswers, quizData]);
+  }, [isAuthenticated, quizAnswers, quizData, reloadCatalog]);
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-[#080808] text-slate-900 dark:text-slate-100">
@@ -312,6 +346,7 @@ export default function UserLearningPage({
             isLoadingAllNotes={isLoadingAllNotes}
             onDeleteNoteGlobal={deleteNoteById}
             onOpenTutor={() => setTutorOpen(true)}
+            onOpenQuiz={handleOpenQuiz}
             onBackToLanding={() =>
               navigateLearning({ view: "catalog", lessonSlug: null })
             }
@@ -440,18 +475,23 @@ export default function UserLearningPage({
             onClose={() => setQuizModalOpen(false)}
             quizData={quizData}
             quizAnswers={quizAnswers}
-            onSelectAnswer={(qId, letter) =>
-              setQuizAnswers((prev) => ({ ...prev, [qId]: letter }))
-            }
+            onSelectAnswer={(qId, letter) => {
+              setQuizValidationError(null);
+              setQuizAnswers((prev) => ({ ...prev, [qId]: letter }));
+            }}
             quizResult={quizResult}
+            quizAttempts={quizAttempts}
+            quizSessionSeq={quizSessionSeq}
             isLoadingQuiz={isLoadingQuiz}
             isSubmittingQuiz={isSubmittingQuiz}
             quizError={quizError}
+            quizValidationError={quizValidationError}
             onRetryLoadQuiz={() => handleOpenQuiz(quizModuleId)}
             onSubmitQuiz={handleSubmitQuiz}
-            onResetQuiz={() => {
-              setQuizResult(null);
-              setQuizAnswers({});
+            onResetQuiz={() => handleOpenQuiz(quizModuleId)}
+            onSelectRecommendedModule={(slug) => {
+              setQuizModalOpen(false);
+              if (slug) handleOpenLesson(slug);
             }}
           />
         </>

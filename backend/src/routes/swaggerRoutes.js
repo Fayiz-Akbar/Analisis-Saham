@@ -254,6 +254,70 @@ export const openApiSpec = {
         responses: { 200: { description: "Progres modul tersimpan di database" } },
       },
     },
+    "/api/learning/modules/{id}/quiz": {
+      get: {
+        tags: ["User Learning"],
+        summary: "Ambil butir soal kuis evaluasi modul tanpa membocorkan kunci jawaban",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+          { name: "shuffle", in: "query", required: false, schema: { type: "boolean", default: true } },
+        ],
+        responses: {
+          200: { description: "Instrumen soal kuis dan ringkasan statistik pengguna" },
+          401: { description: "Akses ditolak karena pengguna belum login" },
+          404: { description: "Modul tidak ditemukan atau belum dipublikasikan" },
+        },
+      },
+    },
+    "/api/learning/modules/{id}/quiz/submit": {
+      post: {
+        tags: ["User Learning"],
+        summary: "Kirim jawaban kuis (penilaian deterministik 0-100%, pembahasan resmi, & umpan balik pemahaman LLM)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["answers"],
+                properties: {
+                  answers: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      required: ["questionId", "selectedKey"],
+                      properties: {
+                        questionId: { type: "string", format: "uuid" },
+                        selectedKey: { type: "string", enum: ["A", "B", "C", "D"] },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Hasil skor deterministik, pembahasan resmi, dan umpan balik LLM atau fallback" },
+          400: { description: "Validasi payload jawaban kuis gagal" },
+        },
+      },
+    },
+    "/api/learning/modules/{id}/quiz/attempts": {
+      get: {
+        tags: ["User Learning"],
+        summary: "Ambil riwayat percobaan kuis pengguna pada modul terkait",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 10, maximum: 20 } },
+        ],
+        responses: { 200: { description: "Daftar riwayat percobaan kuis pengguna" } },
+      },
+    },
     "/api/learning/lessons/{idOrSlug}": {
       get: {
         tags: ["User Learning"],

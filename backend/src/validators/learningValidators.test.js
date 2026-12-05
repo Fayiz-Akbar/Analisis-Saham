@@ -8,6 +8,9 @@ import {
   moduleProgressBodySchema,
   createNoteBodySchema,
   updateNoteBodySchema,
+  quizQuerySchema,
+  quizAttemptsQuerySchema,
+  submitQuizBodySchema,
 } from "./learningValidators.js";
 
 describe("learningValidators", () => {
@@ -74,5 +77,35 @@ describe("learningValidators", () => {
 
     assert.equal(updateNoteBodySchema.safeParse({}).success, false);
     assert.equal(updateNoteBodySchema.safeParse({ content: "Revisi" }).success, true);
+  });
+
+  it("validates quizQuerySchema, quizAttemptsQuerySchema, and submitQuizBodySchema", () => {
+    assert.equal(quizQuerySchema.parse({}).shuffle, true);
+    assert.equal(quizQuerySchema.parse({ shuffle: "false" }).shuffle, false);
+    assert.equal(quizAttemptsQuerySchema.parse({}).limit, 10);
+    assert.equal(quizAttemptsQuerySchema.safeParse({ limit: 25 }).success, false);
+
+    const parsedSubmit = submitQuizBodySchema.parse({
+      answers: [
+        {
+          question_id: "550e8400-e29b-41d4-a716-446655440000",
+          selectedOption: "B",
+        },
+      ],
+    });
+    assert.deepEqual(parsedSubmit.answers, [
+      {
+        questionId: "550e8400-e29b-41d4-a716-446655440000",
+        selectedKey: "B",
+      },
+    ]);
+
+    assert.equal(submitQuizBodySchema.safeParse({ answers: [] }).success, false);
+    assert.equal(
+      submitQuizBodySchema.safeParse({
+        answers: [{ questionId: "550e8400-e29b-41d4-a716-446655440000" }],
+      }).success,
+      false
+    );
   });
 });

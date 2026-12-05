@@ -1,4 +1,5 @@
-import { ensureCmsHierarchyInitialized, getModuleQuizForUser, submitModuleQuizForUser } from "../services/cmsLearningService.js";
+import { ensureCmsHierarchyInitialized } from "../services/cmsLearningService.js";
+import * as quizEvaluationService from "../services/quizEvaluationService.js";
 import * as userLearningService from "../services/userLearningService.js";
 import { NotFoundError, ValidationError, formatZodIssues } from "../utils/appError.js";
 import { sendSuccess } from "../utils/response.js";
@@ -10,6 +11,8 @@ import {
   lessonProgressBodySchema,
   moduleProgressBodySchema,
   notesQuerySchema,
+  quizAttemptsQuerySchema,
+  quizQuerySchema,
   submitQuizBodySchema,
   updateNoteBodySchema,
   uuidIdParamSchema,
@@ -184,7 +187,12 @@ export const deleteNote = async (req, res, next) => {
 export const getModuleQuiz = async (req, res, next) => {
   try {
     const { id } = parseWithSchema(uuidIdParamSchema, req.params);
-    const data = await getModuleQuizForUser(id);
+    const { shuffle } = parseWithSchema(quizQuerySchema, req.query || {});
+    const data = await quizEvaluationService.getModuleQuizForUser(
+      id,
+      req.user?.id || null,
+      { shuffle }
+    );
     return sendSuccess(res, 200, "Instrumen kuis evaluasi berhasil dimuat.", data);
   } catch (error) {
     return next(error);
@@ -195,8 +203,27 @@ export const submitModuleQuiz = async (req, res, next) => {
   try {
     const { id } = parseWithSchema(uuidIdParamSchema, req.params);
     const { answers } = parseWithSchema(submitQuizBodySchema, req.body || {});
-    const data = await submitModuleQuizForUser(req.user?.id || null, id, answers);
+    const data = await quizEvaluationService.submitModuleQuizForUser(
+      req.user?.id || null,
+      id,
+      answers
+    );
     return sendSuccess(res, 200, "Evaluasi kuis berhasil diproses.", data);
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const getModuleQuizAttempts = async (req, res, next) => {
+  try {
+    const { id } = parseWithSchema(uuidIdParamSchema, req.params);
+    const { limit } = parseWithSchema(quizAttemptsQuerySchema, req.query || {});
+    const data = await quizEvaluationService.getModuleQuizAttemptsForUser(
+      req.user.id,
+      id,
+      { limit }
+    );
+    return sendSuccess(res, 200, "Riwayat percobaan kuis berhasil dimuat.", data);
   } catch (error) {
     return next(error);
   }
