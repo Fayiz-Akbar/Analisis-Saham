@@ -104,16 +104,43 @@ export const updateNoteBodySchema = z
     message: "Minimal satu kolom (title atau content) wajib diisi untuk diperbarui",
   });
 
+export const quizQuerySchema = z.object({
+  shuffle: z
+    .preprocess(
+      (v) => (v === undefined ? true : v === "false" || v === false ? false : true),
+      z.boolean()
+    )
+    .default(true),
+});
+
+export const quizAttemptsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(20).default(10),
+});
+
 export const submitQuizBodySchema = z.object({
   answers: z
     .array(
-      z.object({
-        questionId: z.string().uuid().optional(),
-        question_id: z.string().uuid().optional(),
-        selectedKey: z.enum(QUIZ_OPTION_KEYS).optional(),
-        selectedOption: z.enum(QUIZ_OPTION_KEYS).optional(),
-        selected_key: z.enum(QUIZ_OPTION_KEYS).optional(),
-      })
+      z
+        .object({
+          questionId: z.string().uuid("Format questionId tidak valid (UUID)").optional(),
+          question_id: z.string().uuid("Format question_id tidak valid (UUID)").optional(),
+          selectedKey: z.enum(QUIZ_OPTION_KEYS).optional(),
+          selectedOption: z.enum(QUIZ_OPTION_KEYS).optional(),
+          selected_key: z.enum(QUIZ_OPTION_KEYS).optional(),
+        })
+        .refine(
+          (item) => Boolean(item.questionId || item.question_id),
+          "Setiap jawaban harus menyertakan questionId"
+        )
+        .refine(
+          (item) => Boolean(item.selectedKey || item.selectedOption || item.selected_key),
+          "Setiap butir soal wajib memiliki pilihan jawaban (A, B, C, atau D)"
+        )
+        .transform((item) => ({
+          questionId: item.questionId || item.question_id,
+          selectedKey: item.selectedKey || item.selectedOption || item.selected_key,
+        }))
     )
-    .max(100),
+    .min(1, "Minimal satu jawaban kuis wajib dikirimkan")
+    .max(100, "Maksimal 100 jawaban dalam satu pengiriman kuis"),
 });

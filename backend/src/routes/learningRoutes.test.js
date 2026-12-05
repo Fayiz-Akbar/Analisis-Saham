@@ -50,6 +50,7 @@ describe("learningRoutes authentication gating", () => {
       ["post", "/modules/:id/progress"],
       ["get", "/modules/:id/quiz"],
       ["post", "/modules/:id/quiz/submit"],
+      ["get", "/modules/:id/quiz/attempts"],
       ["get", "/notes"],
       ["post", "/notes"],
       ["put", "/notes/:id"],

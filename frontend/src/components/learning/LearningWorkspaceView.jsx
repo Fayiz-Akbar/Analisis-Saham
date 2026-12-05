@@ -49,6 +49,7 @@ export default function LearningWorkspaceView({
   isLoadingAllNotes,
   onDeleteNoteGlobal,
   onOpenTutor,
+  onOpenQuiz = null,
   onBackToLanding = null,
 }) {
   const [activeSection, setActiveSection] = useState("beranda");
@@ -197,6 +198,11 @@ export default function LearningWorkspaceView({
                     {mod.quizCount} kuis
                   </span>
                 )}
+                {mod.bestQuizScore !== null && mod.bestQuizScore !== undefined && (
+                  <span className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-[#34d399]">
+                    Skor terbaik {Math.round(mod.bestQuizScore)}%
+                  </span>
+                )}
               </div>
             </div>
 
@@ -222,6 +228,16 @@ export default function LearningWorkspaceView({
             >
               Detail Modul
             </button>
+            {mod.quizCount > 0 && onOpenQuiz && (
+              <button
+                type="button"
+                onClick={() => onOpenQuiz(mod.id)}
+                className="min-h-[40px] px-3.5 rounded-lg border border-slate-200 dark:border-[#2a3040] bg-white dark:bg-[#141720] hover:bg-slate-50 dark:hover:bg-[#1b202d] text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <FileQuestion className="w-3.5 h-3.5 text-[#e3252f]" aria-hidden="true" />
+                <span>Kuis</span>
+              </button>
+            )}
           </div>
         </div>
       </article>

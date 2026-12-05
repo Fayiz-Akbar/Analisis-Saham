@@ -34,6 +34,11 @@ router.post(
   learningController.submitModuleQuiz
 );
 router.get(
+  "/modules/:id/quiz/attempts",
+  authenticateToken,
+  learningController.getModuleQuizAttempts
+);
+router.get(
   "/modules/:idOrSlug",
   authenticateToken,
   learningController.getModuleDetail
