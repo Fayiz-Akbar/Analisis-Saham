@@ -35,6 +35,13 @@ export class ConflictError extends AppError {
   }
 }
 
+export class ForbiddenError extends AppError {
+  constructor(message = "Akses ditolak", details = null, code = "FORBIDDEN") {
+    super(message, 403, code, details);
+    this.name = "ForbiddenError";
+  }
+}
+
 /**
  * Konversi hasil ZodError menjadi array detail { field, message } yang ramah frontend.
  */
