@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Circle,
   Edit3,
+  MessageSquare,
   NotebookPen,
   Plus,
   Search,
@@ -64,6 +65,7 @@ export default function LearningSidebar({
   onDeleteNote,
   mobileOpen,
   onCloseMobile,
+  onOpenTutor = null,
 }) {
   const [sidebarTab, setSidebarTab] = useState("modules");
   const [searchQuery, setSearchQuery] = useState("");
@@ -109,11 +111,12 @@ export default function LearningSidebar({
       aria-label="Navigasi kurikulum dan catatan belajar"
       className={`${
         mobileOpen
-          ? "fixed inset-0 z-50 flex bg-black/50 lg:static lg:bg-transparent"
-          : "hidden lg:block"
+          ? "fixed inset-0 z-50 flex bg-black/50 lg:sticky lg:top-20 lg:self-start lg:inset-auto lg:z-20 lg:bg-transparent"
+          : "hidden lg:block lg:sticky lg:top-20 lg:self-start lg:z-20"
       } lg:w-80 shrink-0`}
     >
-      <div className="w-80 max-w-[85vw] h-full lg:h-auto bg-white dark:bg-[#101010] border-r lg:border border-slate-200 dark:border-[#272727] lg:rounded-xl p-4 space-y-4 overflow-y-auto">
+      <div className="w-80 max-w-[85vw] h-full lg:max-h-[calc(100vh-6rem)] bg-white dark:bg-[#101010] border-r lg:border border-slate-200 dark:border-[#272727] lg:rounded-xl flex flex-col overflow-hidden">
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
         <div className="flex items-center justify-between gap-2">
           <a
             href="/learn"
@@ -414,6 +417,23 @@ export default function LearningSidebar({
                 ))}
               </div>
             )}
+          </div>
+        )}
+        </div>
+
+        {onOpenTutor && (
+          <div className="p-3 border-t border-slate-200 dark:border-[#222222] bg-slate-50/80 dark:bg-[#0d0e12] shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                onCloseMobile();
+                onOpenTutor();
+              }}
+              className="w-full min-h-[42px] px-4 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+            >
+              <MessageSquare className="w-4 h-4" aria-hidden="true" />
+              <span>Tanya Tutor Materi</span>
+            </button>
           </div>
         )}
       </div>

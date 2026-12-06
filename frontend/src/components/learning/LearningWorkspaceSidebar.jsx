@@ -5,6 +5,7 @@ import {
   GraduationCap,
   Home,
   Layers,
+  MessageSquare,
   NotebookPen,
   X,
 } from "lucide-react";
@@ -29,6 +30,7 @@ export default function LearningWorkspaceSidebar({
   allNotesCount = 0,
   mobileOpen = false,
   onCloseMobile,
+  onOpenTutor = null,
 }) {
   useEffect(() => {
     if (!mobileOpen) return;
@@ -77,11 +79,12 @@ export default function LearningWorkspaceSidebar({
       aria-label="Navigasi ruang belajar"
       className={`${
         mobileOpen
-          ? "fixed inset-0 z-50 flex bg-black/50 lg:static lg:bg-transparent"
-          : "hidden lg:block"
+          ? "fixed inset-0 z-50 flex bg-black/50 lg:sticky lg:top-20 lg:self-start lg:inset-auto lg:z-20 lg:bg-transparent"
+          : "hidden lg:block lg:sticky lg:top-20 lg:self-start lg:z-20"
       } lg:w-64 shrink-0`}
     >
-      <div className="w-64 h-full lg:h-auto bg-white dark:bg-[#0e1017] border-r lg:border border-slate-200 dark:border-[#222736] lg:rounded-2xl p-3.5 space-y-5 overflow-y-auto">
+      <div className="w-64 h-full lg:max-h-[calc(100vh-6rem)] bg-white dark:bg-[#0e1017] border-r lg:border border-slate-200 dark:border-[#222736] lg:rounded-2xl flex flex-col overflow-hidden">
+        <div className="flex-1 overflow-y-auto p-3.5 space-y-5 custom-scrollbar">
         {/* Header Visual Gelap Minimalis ala LMS Workspace */}
         <div className="relative h-24 rounded-xl bg-gradient-to-br from-[#0f172a] via-[#172038] to-[#0c1220] p-4 flex flex-col justify-between overflow-hidden border border-slate-800/80">
           <div
@@ -147,6 +150,23 @@ export default function LearningWorkspaceSidebar({
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Katalog Edukasi</span>
             </a>
+          </div>
+        )}
+        </div>
+
+        {onOpenTutor && (
+          <div className="p-3 border-t border-slate-200 dark:border-[#222736] bg-slate-50/80 dark:bg-[#0b0d13] shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                onCloseMobile();
+                onOpenTutor();
+              }}
+              className="w-full min-h-[42px] px-3.5 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+            >
+              <MessageSquare className="w-4 h-4" aria-hidden="true" />
+              <span>Tanya Tutor</span>
+            </button>
           </div>
         )}
       </div>

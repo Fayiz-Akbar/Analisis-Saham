@@ -105,9 +105,9 @@ export default function LearningLessonReader({
   const nextLesson = lessonContext?.nextLesson || null;
 
   return (
-    <article className="flex-1 min-w-0 rounded-xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222] overflow-hidden">
-      {/* Top Bar Ringkas */}
-      <div className="px-5 sm:px-8 py-3.5 border-b border-slate-100 dark:border-[#1c1c1c] flex items-center justify-between gap-3">
+    <article className="flex-1 min-w-0 rounded-xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222]">
+      {/* Top Bar Lengket dengan Akses Cepat Tanya Tutor */}
+      <div className="sticky top-14 lg:top-16 z-20 rounded-t-xl px-5 sm:px-8 py-3 border-b border-slate-200/90 dark:border-[#22242d] bg-white/95 dark:bg-[#0e0e0e]/95 backdrop-blur-xs flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -152,9 +152,9 @@ export default function LearningLessonReader({
             <button
               type="button"
               onClick={onOpenTutor}
-              className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#141414] hover:bg-slate-50 dark:hover:bg-[#1c1c1c] font-sans text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[36px] px-3.5 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white font-sans text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
             >
-              <MessageSquare className="w-3.5 h-3.5 text-[#e3252f]" aria-hidden="true" />
+              <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Tanya Tutor</span>
             </button>
           )}
@@ -282,6 +282,16 @@ export default function LearningLessonReader({
                 >
                   <FileQuestion className="w-4 h-4 text-[#e3252f]" aria-hidden="true" />
                   <span>Kuis ({quizCount} Soal)</span>
+                </button>
+              )}
+              {onOpenTutor && (
+                <button
+                  type="button"
+                  onClick={onOpenTutor}
+                  className="min-h-[44px] px-4 rounded-lg border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#141414] hover:bg-slate-50 dark:hover:bg-[#1c1c1c] text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+                >
+                  <MessageSquare className="w-4 h-4 text-[#e3252f]" aria-hidden="true" />
+                  <span>Tanya Tutor</span>
                 </button>
               )}
             </div>

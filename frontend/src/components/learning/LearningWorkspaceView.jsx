@@ -246,7 +246,7 @@ export default function LearningWorkspaceView({
 
   return (
     <div className="max-w-7xl mx-auto px-2 sm:px-4 py-4 pb-24">
-      {/* Bar Atas Mobile untuk Membuka Sidebar Ruang Belajar */}
+      {/* Bar Atas Mobile untuk Membuka Sidebar Ruang Belajar & Tanya Tutor */}
       <div className="lg:hidden mb-4 flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-[#222736]">
         <button
           type="button"
@@ -256,9 +256,21 @@ export default function LearningWorkspaceView({
           <Menu className="w-4 h-4" aria-hidden="true" />
           <span>Menu Belajar</span>
         </button>
-        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-          {SECTION_TITLES[activeSection]}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            {SECTION_TITLES[activeSection]}
+          </span>
+          {onOpenTutor && (
+            <button
+              type="button"
+              onClick={onOpenTutor}
+              className="min-h-[36px] px-3 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Tanya Tutor</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col lg:flex-row items-start gap-6">
@@ -271,6 +283,7 @@ export default function LearningWorkspaceView({
           allNotesCount={allNotes.length}
           mobileOpen={mobileNavOpen}
           onCloseMobile={() => setMobileNavOpen(false)}
+          onOpenTutor={onOpenTutor}
         />
 
         <div className="flex-1 min-w-0 w-full space-y-8">

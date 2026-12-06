@@ -440,6 +440,7 @@ export default function UserLearningPage({
             onDeleteNote={deleteNote}
             mobileOpen={mobileSidebarOpen}
             onCloseMobile={() => setMobileSidebarOpen(false)}
+            onOpenTutor={() => setTutorOpen(true)}
           />
 
           <LearningLessonReader
