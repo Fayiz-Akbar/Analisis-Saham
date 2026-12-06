@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  MIN_QUIZ_QUESTIONS_PER_MODULE,
   PASSING_SCORE_THRESHOLD,
   assertModuleUnlockedForUser,
   evaluateCurriculumProgression,
@@ -208,6 +209,10 @@ const createCurriculumMockDb = ({
 };
 
 describe("moduleProgressionService", () => {
+  it("enforces a minimum of 4 quiz questions per module constant", () => {
+    assert.equal(MIN_QUIZ_QUESTIONS_PER_MODULE, 4);
+  });
+
   it("locks module 2 when module 1 has incomplete lessons even if quiz score >= 75%", () => {
     const courses = buildThreeLevelCourses();
     const { progressionMap } = evaluateCurriculumProgression(courses, {

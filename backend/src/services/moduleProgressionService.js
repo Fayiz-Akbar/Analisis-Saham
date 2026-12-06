@@ -2,6 +2,7 @@ import prisma from "../lib/prisma.js";
 import { ForbiddenError } from "../utils/appError.js";
 
 export const PASSING_SCORE_THRESHOLD = 75;
+export const MIN_QUIZ_QUESTIONS_PER_MODULE = 4;
 export const LEVEL_ORDER = ["BEGINNER", "INTERMEDIATE", "ADVANCED"];
 export const LEVEL_RANK = {
   BEGINNER: 0,
