@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Circle,
   Edit3,
-  MessageSquare,
   NotebookPen,
   Plus,
   Search,
@@ -65,7 +64,6 @@ export default function LearningSidebar({
   onDeleteNote,
   mobileOpen,
   onCloseMobile,
-  onOpenTutor = null,
 }) {
   const [sidebarTab, setSidebarTab] = useState("modules");
   const [searchQuery, setSearchQuery] = useState("");
@@ -420,22 +418,6 @@ export default function LearningSidebar({
           </div>
         )}
         </div>
-
-        {onOpenTutor && (
-          <div className="p-3 border-t border-slate-200 dark:border-[#222222] bg-slate-50/80 dark:bg-[#0d0e12] shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                onCloseMobile();
-                onOpenTutor();
-              }}
-              className="w-full min-h-[42px] px-4 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
-            >
-              <MessageSquare className="w-4 h-4" aria-hidden="true" />
-              <span>Tanya Tutor Materi</span>
-            </button>
-          </div>
-        )}
       </div>
     </aside>
   );

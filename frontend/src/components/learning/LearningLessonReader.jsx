@@ -284,16 +284,6 @@ export default function LearningLessonReader({
                   <span>Kuis ({quizCount} Soal)</span>
                 </button>
               )}
-              {onOpenTutor && (
-                <button
-                  type="button"
-                  onClick={onOpenTutor}
-                  className="min-h-[44px] px-4 rounded-lg border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#141414] hover:bg-slate-50 dark:hover:bg-[#1c1c1c] text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
-                >
-                  <MessageSquare className="w-4 h-4 text-[#e3252f]" aria-hidden="true" />
-                  <span>Tanya Tutor</span>
-                </button>
-              )}
             </div>
 
             <span className="text-xs text-slate-400 dark:text-slate-500">
