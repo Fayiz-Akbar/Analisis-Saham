@@ -227,6 +227,7 @@ export const openApiSpec = {
         responses: {
           200: { description: "Detail modul pembelajaran" },
           401: { description: "Akses ditolak karena pengguna belum login" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
           404: { description: "Modul tidak ditemukan atau belum dipublikasikan" },
         },
       },
@@ -251,7 +252,10 @@ export const openApiSpec = {
             },
           },
         },
-        responses: { 200: { description: "Progres modul tersimpan di database" } },
+        responses: {
+          200: { description: "Progres modul tersimpan di database" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
+        },
       },
     },
     "/api/learning/modules/{id}/quiz": {
@@ -266,6 +270,7 @@ export const openApiSpec = {
         responses: {
           200: { description: "Instrumen soal kuis dan ringkasan statistik pengguna" },
           401: { description: "Akses ditolak karena pengguna belum login" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
           404: { description: "Modul tidak ditemukan atau belum dipublikasikan" },
         },
       },
@@ -303,6 +308,7 @@ export const openApiSpec = {
         responses: {
           200: { description: "Hasil skor deterministik, pembahasan resmi, dan umpan balik LLM atau fallback" },
           400: { description: "Validasi payload jawaban kuis gagal" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
         },
       },
     },
@@ -327,6 +333,7 @@ export const openApiSpec = {
         responses: {
           200: { description: "Detail materi pembelajaran dan sesi belajar" },
           401: { description: "Akses ditolak karena pengguna belum login" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
           404: { description: "Materi tidak ditemukan atau berstatus Draft" },
         },
       },
@@ -352,7 +359,10 @@ export const openApiSpec = {
             },
           },
         },
-        responses: { 200: { description: "Progres tersimpan di database" } },
+        responses: {
+          200: { description: "Progres tersimpan di database" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
+        },
       },
     },
     "/api/learning/notes": {

@@ -19,6 +19,7 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
   const [lessonDetailState, setLessonDetailState] = useState(null);
   const [isLoadingLessonState, setIsLoadingLessonState] = useState(false);
   const [lessonErrorState, setLessonErrorState] = useState(null);
+  const [lessonErrorMeta, setLessonErrorMeta] = useState({ code: null, details: null });
   const [lessonNonce, setLessonNonce] = useState(0);
 
   const [isUpdatingProgress, setIsUpdatingProgress] = useState(false);
@@ -86,6 +87,7 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
       try {
         setIsLoadingLessonState(true);
         setLessonErrorState(null);
+        setLessonErrorMeta({ code: null, details: null });
         setProgressFeedback(null);
         const res = await learningApi.getLessonDetail(activeLessonSlug, {
           signal: controller.signal,
@@ -117,6 +119,10 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
         setLessonErrorState(
           err.message || "Materi pembelajaran tidak ditemukan atau gagal dimuat."
         );
+        setLessonErrorMeta({
+          code: err.code || null,
+          details: err.payload?.error?.details || null,
+        });
       } finally {
         if (!cancelled) {
           setIsLoadingLessonState(false);
@@ -135,6 +141,8 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
   const lessonDetail = canReadLesson ? lessonDetailState : null;
   const isLoadingLesson = canReadLesson ? isLoadingLessonState : false;
   const lessonError = canReadLesson ? lessonErrorState : null;
+  const lessonErrorCode = canReadLesson ? lessonErrorMeta.code : null;
+  const lessonLockDetails = canReadLesson ? lessonErrorMeta.details : null;
   const activeLessonId = lessonDetail?.id || null;
 
   // 3. Muat seluruh catatan belajar user untuk tampilan workspace (saat login)
@@ -296,6 +304,7 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
               ? "Materi ditandai selesai dibaca."
               : "Status baca dikembalikan ke sedang dipelajari.",
         });
+        reloadCatalog();
         return true;
       } catch (err) {
         setProgressFeedback({
@@ -307,7 +316,7 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
         setIsUpdatingProgress(false);
       }
     },
-    [lessonDetail, activeLessonId, isAuthenticated, isUpdatingProgress]
+    [lessonDetail, activeLessonId, isAuthenticated, isUpdatingProgress, reloadCatalog]
   );
 
   // 7. Toggle status selesai baca seluruh modul ke database (khusus user login)
@@ -347,6 +356,7 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
             ),
           }))
         );
+        reloadCatalog();
         return true;
       } catch (err) {
         setProgressFeedback({
@@ -358,7 +368,7 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
         setIsUpdatingProgress(false);
       }
     },
-    [isAuthenticated, isUpdatingProgress]
+    [isAuthenticated, isUpdatingProgress, reloadCatalog]
   );
 
   // 8. CRUD Catatan Belajar ke database (khusus user login)
@@ -451,6 +461,8 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
     lessonDetail,
     isLoadingLesson,
     lessonError,
+    lessonErrorCode,
+    lessonLockDetails,
     reloadLesson,
     lessonContext,
     stats,

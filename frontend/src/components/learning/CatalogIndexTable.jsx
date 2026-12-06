@@ -25,7 +25,11 @@ export default function CatalogIndexTable({
           {modules.map((mod) => {
             const meta =
               TRACK_EDITORIAL_META[mod.level] || TRACK_EDITORIAL_META.BEGINNER;
-            const action = getPrimaryActionMeta(isAuthenticated, mod.modStatus);
+            const action = getPrimaryActionMeta(
+              isAuthenticated,
+              mod.modStatus,
+              mod.isUnlocked
+            );
             return (
               <div
                 key={mod.id}
@@ -60,8 +64,16 @@ export default function CatalogIndexTable({
                   </button>
                   <button
                     type="button"
+                    disabled={action.disabled}
+                    title={
+                      action.disabled
+                        ? mod.lockReason || "Modul terkunci"
+                        : undefined
+                    }
                     onClick={() => onOpenLesson(mod.firstLessonSlug)}
-                    className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${action.className}`}
+                    className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
+                      action.disabled ? "" : "cursor-pointer"
+                    } ${action.className}`}
                   >
                     {action.label}
                   </button>

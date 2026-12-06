@@ -5,10 +5,12 @@ import {
   Circle,
   Clock,
   FileQuestion,
+  Lock,
   X,
 } from "lucide-react";
 import {
   LEVEL_DETAILS,
+  PASSING_SCORE_THRESHOLD,
   getDisplayLessonTitle,
   getEffectiveLessonStatus,
 } from "../../utils/learningHelpers";
@@ -33,6 +35,10 @@ export default function ModuleDetailModal({
   if (!open || !moduleItem) return null;
 
   const lessons = moduleItem.lessons || [];
+  const isLocked = isAuthenticated && moduleItem.isUnlocked === false;
+  const passingThreshold = Number(
+    moduleItem.passingThreshold || PASSING_SCORE_THRESHOLD
+  );
   const levelLabel = LEVEL_DETAILS[moduleItem.level]?.shortLabel || "Pemula";
   const totalMinutes =
     lessons.reduce(
@@ -91,6 +97,19 @@ export default function ModuleDetailModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {isLocked && (
+            <div className="rounded-xl bg-amber-50/70 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 p-4 flex items-start gap-2.5">
+              <Lock className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="space-y-1 text-xs text-amber-900 dark:text-amber-200">
+                <div className="font-semibold">Modul Ini Masih Terkunci</div>
+                <p>
+                  {moduleItem.lockReason ||
+                    `Selesaikan seluruh materi dan raih nilai kuis minimal ${passingThreshold}% pada modul sebelumnya.`}
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5" aria-hidden="true" />
@@ -138,6 +157,23 @@ export default function ModuleDetailModal({
                     isAuthenticated &&
                     getEffectiveLessonStatus(les, true, {}) === "COMPLETED";
                   const title = getDisplayLessonTitle(les, moduleItem);
+                  if (isLocked) {
+                    return (
+                      <div
+                        key={les.id}
+                        aria-disabled="true"
+                        className="min-h-[42px] px-3.5 py-2 flex items-center justify-between gap-3 text-xs text-slate-400 dark:text-slate-500 cursor-not-allowed"
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                          <span className="font-medium truncate">{title}</span>
+                        </span>
+                        <span className="font-mono tabular-nums text-[11px] text-slate-400 shrink-0">
+                          {les.estimatedDuration || les.estimatedMinutes || 5} mnt
+                        </span>
+                      </div>
+                    );
+                  }
                   return (
                     <a
                       key={les.id}
@@ -187,13 +223,25 @@ export default function ModuleDetailModal({
           {primaryLesson && (
             <button
               type="button"
+              disabled={isLocked}
               onClick={() => {
                 onClose();
                 onStartLesson(primaryLesson.slug);
               }}
-              className="min-h-[40px] px-4 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
+              className={`min-h-[40px] px-4 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${
+                isLocked
+                  ? "bg-slate-100 border border-slate-200 text-slate-400 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-500 cursor-not-allowed"
+                  : "bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 cursor-pointer"
+              }`}
             >
-              {isAuthenticated ? "Mulai Belajar" : "Masuk untuk Belajar"}
+              {isLocked && <Lock className="w-3.5 h-3.5" aria-hidden="true" />}
+              <span>
+                {isLocked
+                  ? "Modul Terkunci"
+                  : isAuthenticated
+                    ? "Mulai Belajar"
+                    : "Masuk untuk Belajar"}
+              </span>
             </button>
           )}
         </div>

@@ -21,6 +21,7 @@ const PlaceholderView = lazy(() => import("./components/views/PlaceholderView"))
 const AdminDashboardPage = lazy(() => import("./components/admin/AdminDashboardPage"));
 const AdminLoginPage = lazy(() => import("./components/admin/AdminLoginPage"));
 const UserLearningPage = lazy(() => import("./components/learning/UserLearningPage"));
+const AiAssistantChatPage = lazy(() => import("./components/learning/AiAssistantChatPage"));
 
 const THEME_STORAGE_KEY = "investpedia_theme";
 const VALID_RANGES = new Set(["1d", "1mo", "3mo", "1y", "5y", "max"]);
@@ -716,6 +717,7 @@ export default function App() {
                     defaultOpenAi={false}
                     learningView={route.learningView}
                     initialLessonSlug={route.lessonSlug}
+                    onOpenFullAiChat={() => setActiveTab("ai")}
                     onLearningRouteChange={({ view, lessonSlug }, options) =>
                       commitRoute(
                         (prev) => ({
@@ -732,21 +734,14 @@ export default function App() {
                 )}
 
                 {activeTab === "ai" && (
-                  <UserLearningPage
-                    defaultOpenAi={true}
-                    learningView={route.learningView}
-                    initialLessonSlug={route.lessonSlug}
-                    onLearningRouteChange={({ view, lessonSlug }, options) =>
-                      commitRoute(
-                        (prev) => ({
-                          ...prev,
-                          tab: "learning",
-                          learningView:
-                            view || (lessonSlug ? "lesson" : "landing"),
-                          lessonSlug: lessonSlug || null,
-                        }),
-                        options
-                      )
+                  <AiAssistantChatPage
+                    onOpenLesson={(slug) =>
+                      commitRoute((prev) => ({
+                        ...prev,
+                        tab: "learning",
+                        learningView: slug ? "lesson" : "auto",
+                        lessonSlug: slug || null,
+                      }))
                     }
                   />
                 )}

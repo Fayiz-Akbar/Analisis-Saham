@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Circle,
   Edit3,
+  Lock,
   NotebookPen,
   Plus,
   Search,
@@ -109,11 +110,12 @@ export default function LearningSidebar({
       aria-label="Navigasi kurikulum dan catatan belajar"
       className={`${
         mobileOpen
-          ? "fixed inset-0 z-50 flex bg-black/50 lg:static lg:bg-transparent"
-          : "hidden lg:block"
+          ? "fixed inset-0 z-50 flex bg-black/50 lg:sticky lg:top-20 lg:self-start lg:inset-auto lg:z-20 lg:bg-transparent"
+          : "hidden lg:block lg:sticky lg:top-20 lg:self-start lg:z-20"
       } lg:w-80 shrink-0`}
     >
-      <div className="w-80 max-w-[85vw] h-full lg:h-auto bg-white dark:bg-[#101010] border-r lg:border border-slate-200 dark:border-[#272727] lg:rounded-xl p-4 space-y-4 overflow-y-auto">
+      <div className="w-80 max-w-[85vw] h-full lg:max-h-[calc(100vh-6rem)] bg-white dark:bg-[#101010] border-r lg:border border-slate-200 dark:border-[#272727] lg:rounded-xl flex flex-col overflow-hidden">
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
         <div className="flex items-center justify-between gap-2">
           <a
             href="/learn"
@@ -161,11 +163,22 @@ export default function LearningSidebar({
               }}
               className="w-full min-h-[44px] px-3 rounded-lg text-xs font-semibold bg-white dark:bg-[#141414] border border-slate-200 dark:border-[#272727] text-slate-900 dark:text-slate-100 cursor-pointer focus:outline-none focus:border-slate-900 dark:focus:border-slate-400"
             >
-              {courses.map((course) => (
-                <option key={course.id} value={course.slug}>
-                  {course.title}
-                </option>
-              ))}
+              {courses.map((course) => {
+                const courseLocked =
+                  isAuthenticated &&
+                  (course.modules || []).length > 0 &&
+                  (course.modules || []).every((m) => m.isUnlocked === false);
+                return (
+                  <option
+                    key={course.id}
+                    value={course.slug}
+                    disabled={courseLocked}
+                  >
+                    {course.title}
+                    {courseLocked ? " (Terkunci)" : ""}
+                  </option>
+                );
+              })}
             </select>
           </div>
         )}
@@ -243,11 +256,16 @@ export default function LearningSidebar({
                 );
                 if (filteredLessons.length === 0) return null;
                 const isCollapsed = Boolean(collapsedModules[mod.id]);
+                const isModuleLocked = isAuthenticated && mod.isUnlocked === false;
 
                 return (
                   <div
                     key={mod.id}
-                    className="rounded-lg border border-slate-200 dark:border-[#242424] overflow-hidden"
+                    className={`rounded-lg border overflow-hidden ${
+                      isModuleLocked
+                        ? "border-slate-200/80 dark:border-[#202020] opacity-75"
+                        : "border-slate-200 dark:border-[#242424]"
+                    }`}
                   >
                     <button
                       type="button"
@@ -255,7 +273,12 @@ export default function LearningSidebar({
                       aria-expanded={!isCollapsed}
                       className="w-full px-3 py-2.5 bg-slate-50 dark:bg-[#141414] flex items-center justify-between gap-2 text-left text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer"
                     >
-                      <span className="truncate">{mod.title}</span>
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        {isModuleLocked && (
+                          <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                        )}
+                        <span className="truncate">{mod.title}</span>
+                      </span>
                       {isCollapsed ? (
                         <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                       ) : (
@@ -272,6 +295,28 @@ export default function LearningSidebar({
                             isAuthenticated,
                             guestProgressMap
                           );
+
+                          if (isModuleLocked) {
+                            return (
+                              <div
+                                key={lesson.id}
+                                aria-disabled="true"
+                                title={
+                                  mod.lockReason ||
+                                  "Selesaikan modul sebelumnya dan lulus kuis minimal 75% untuk membuka modul ini"
+                                }
+                                className="min-h-[42px] px-3 py-2 flex items-center gap-2.5 text-xs text-slate-400 dark:text-slate-500 bg-slate-50/50 dark:bg-[#0d0d0d] cursor-not-allowed select-none"
+                              >
+                                <Lock
+                                  className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span className="flex-1 line-clamp-2">
+                                  {getDisplayLessonTitle(lesson, mod)}
+                                </span>
+                              </div>
+                            );
+                          }
 
                           return (
                             <a
@@ -416,6 +461,7 @@ export default function LearningSidebar({
             )}
           </div>
         )}
+        </div>
       </div>
     </aside>
   );

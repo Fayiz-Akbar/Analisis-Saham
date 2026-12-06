@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, Clock, RotateCcw } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, RotateCcw } from "lucide-react";
 
 const formatDuration = (seconds = 0) => {
   const safe = Math.max(0, Number(seconds) || 0);
@@ -12,6 +12,7 @@ export default function QuizResultCard({
   quizResult,
   elapsedSeconds = 0,
   onResetQuiz,
+  onContinueNextModule = null,
 }) {
   if (!quizResult) return null;
 
@@ -62,21 +63,43 @@ export default function QuizResultCard({
         </div>
       </div>
 
+      {passed && quizResult.currentModuleLessonsCompleted === false && (
+        <div className="px-3 py-2 rounded-lg bg-amber-100/80 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200">
+          Nilai kuis sudah memenuhi syarat minimal {threshold}%. Tandai seluruh materi modul selesai dibaca untuk membuka modul berikutnya.
+        </div>
+      )}
+
       <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <p className="text-xs text-slate-600 dark:text-slate-300">
-          Skor dinilai secara deterministik oleh sistem dan terpisah dari progres baca.
+          Skor minimal {threshold}% diperlukan bersama penyelesaian seluruh materi untuk membuka modul berikutnya.
         </p>
 
-        {onResetQuiz && (
-          <button
-            type="button"
-            onClick={onResetQuiz}
-            className="min-h-[40px] px-3.5 rounded-lg bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Ulangi Evaluasi</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {passed &&
+            quizResult.nextModuleUnlocked &&
+            quizResult.nextModule &&
+            onContinueNextModule && (
+              <button
+                type="button"
+                onClick={() => onContinueNextModule(quizResult.nextModule)}
+                className="min-h-[40px] px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              >
+                <span>Lanjut Modul Berikutnya</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+
+          {onResetQuiz && (
+            <button
+              type="button"
+              onClick={onResetQuiz}
+              className="min-h-[40px] px-3.5 rounded-lg bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Ulangi Evaluasi</span>
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );

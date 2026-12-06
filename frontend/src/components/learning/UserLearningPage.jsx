@@ -17,6 +17,7 @@ export default function UserLearningPage({
   initialLessonSlug = null,
   onLearningRouteChange = null,
   onLessonSlugChange = null,
+  onOpenFullAiChat = null,
 }) {
   const { user, isAuthenticated, isLoading: isAuthLoading, openAuthModal } =
     useAuth();
@@ -127,6 +128,8 @@ export default function UserLearningPage({
     lessonDetail,
     isLoadingLesson,
     lessonError,
+    lessonErrorCode,
+    lessonLockDetails,
     reloadLesson,
     lessonContext,
     stats,
@@ -156,12 +159,15 @@ export default function UserLearningPage({
 
   const handleSelectCourse = useCallback(
     (course) => {
-      const firstLesson = course?.modules?.[0]?.lessons?.[0];
+      const unlockedMod = (course?.modules || []).find(
+        (m) => !isAuthenticated || m.isUnlocked !== false
+      );
+      const firstLesson = unlockedMod?.lessons?.[0];
       if (firstLesson?.slug) {
         handleOpenLesson(firstLesson.slug);
       }
     },
-    [handleOpenLesson]
+    [handleOpenLesson, isAuthenticated]
   );
 
   const handleOpenQuiz = useCallback(
@@ -447,6 +453,8 @@ export default function UserLearningPage({
             effectiveStatus={activeLessonStatus}
             isLoading={isLoadingLesson}
             error={lessonError}
+            errorCode={lessonErrorCode}
+            lockDetails={lessonLockDetails}
             onRetry={reloadLesson}
             onBackToRoadmap={() =>
               navigateLearning({ view: "auto", lessonSlug: null })
@@ -456,6 +464,7 @@ export default function UserLearningPage({
             isUpdatingProgress={isUpdatingProgress}
             progressFeedback={progressFeedback}
             onOpenQuiz={handleOpenQuiz}
+            onOpenTutor={() => setTutorOpen(true)}
             onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
           />
         </div>
@@ -466,6 +475,7 @@ export default function UserLearningPage({
           <AiTutorDrawer
             expanded={tutorOpen}
             onExpandedChange={setTutorOpen}
+            onOpenFullAiChat={onOpenFullAiChat}
             activeCourse={activeCourse}
             lessonDetail={lessonDetail}
           />
@@ -490,8 +500,27 @@ export default function UserLearningPage({
             onSubmitQuiz={handleSubmitQuiz}
             onResetQuiz={() => handleOpenQuiz(quizModuleId)}
             onSelectRecommendedModule={(slug) => {
+              if (!slug) {
+                setQuizModalOpen(false);
+                return;
+              }
+              const targetMod = courses
+                .flatMap((c) => c.modules || [])
+                .find(
+                  (m) =>
+                    m.slug === slug || (m.lessons || []).some((l) => l.slug === slug)
+                );
+              if (targetMod && isAuthenticated && targetMod.isUnlocked === false) {
+                return;
+              }
               setQuizModalOpen(false);
-              if (slug) handleOpenLesson(slug);
+              handleOpenLesson(slug);
+            }}
+            onContinueNextModule={(nextMod) => {
+              const targetSlug = nextMod?.firstLessonSlug || nextMod?.slug;
+              if (!targetSlug) return;
+              setQuizModalOpen(false);
+              handleOpenLesson(targetSlug);
             }}
           />
         </>

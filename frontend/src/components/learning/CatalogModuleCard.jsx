@@ -6,12 +6,20 @@ import {
 } from "../../utils/catalogHelpers";
 import CatalogTopicIllustration from "./CatalogTopicIllustration";
 
-function ModuleStatusTag({ isAuthenticated, modStatus }) {
+function ModuleStatusTag({ isAuthenticated, modStatus, isUnlocked = true }) {
   if (!isAuthenticated) {
     return (
       <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
         <Lock className="w-3 h-3" aria-hidden="true" />
         <span>Perlu Login</span>
+      </span>
+    );
+  }
+  if (isUnlocked === false) {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold bg-slate-100 border-slate-200 text-slate-500 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-400">
+        <Lock className="w-3 h-3" aria-hidden="true" />
+        <span>Terkunci</span>
       </span>
     );
   }
@@ -41,7 +49,8 @@ export default function CatalogModuleCard({
   onOpenDetailModal,
   isAuthenticated = false,
 }) {
-  const action = getPrimaryActionMeta(isAuthenticated, mod.modStatus);
+  const isLocked = isAuthenticated && mod.isUnlocked === false;
+  const action = getPrimaryActionMeta(isAuthenticated, mod.modStatus, mod.isUnlocked);
   const topicKey = resolveModuleIllustrationKey(mod);
 
   return (
@@ -79,6 +88,7 @@ export default function CatalogModuleCard({
             <ModuleStatusTag
               isAuthenticated={isAuthenticated}
               modStatus={mod.modStatus}
+              isUnlocked={mod.isUnlocked}
             />
           </div>
 
@@ -89,7 +99,7 @@ export default function CatalogModuleCard({
             </h3>
             {mod.summary && (
               <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-1">
-                {mod.summary}
+                {isLocked && mod.lockReason ? mod.lockReason : mod.summary}
               </p>
             )}
           </div>
@@ -125,10 +135,15 @@ export default function CatalogModuleCard({
 
             <button
               type="button"
+              disabled={action.disabled}
+              title={isLocked ? mod.lockReason || "Modul terkunci" : undefined}
               onClick={() => onOpenLesson(mod.firstLessonSlug)}
-              className={`min-h-[38px] px-4 rounded-lg text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${action.className}`}
+              className={`min-h-[38px] px-4 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
+                action.disabled ? "" : "cursor-pointer"
+              } ${action.className}`}
             >
-              {action.label}
+              {isLocked && <Lock className="w-3.5 h-3.5" aria-hidden="true" />}
+              <span>{action.label}</span>
             </button>
           </div>
         </div>
@@ -144,6 +159,28 @@ export default function CatalogModuleCard({
             {mod.displayLessons.map((les) => {
               const done =
                 isAuthenticated && les.effectiveStatus === "COMPLETED";
+
+              if (isLocked) {
+                return (
+                  <div
+                    key={les.id}
+                    aria-disabled="true"
+                    className="min-h-[40px] px-3 py-2 flex items-center justify-between gap-3 text-xs text-slate-400 dark:text-slate-500 cursor-not-allowed"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                      <span className="font-mono tabular-nums text-[11px] font-semibold text-slate-400 shrink-0">
+                        {les.lessonCode}
+                      </span>
+                      <span className="font-medium truncate">{les.displayTitle}</span>
+                    </span>
+                    <span className="font-mono tabular-nums text-[11px] text-slate-400 shrink-0">
+                      {les.durationMinutes} mnt
+                    </span>
+                  </div>
+                );
+              }
+
               return (
                 <a
                   key={les.id}

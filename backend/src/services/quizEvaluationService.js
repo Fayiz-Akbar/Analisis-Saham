@@ -1,8 +1,13 @@
 import prisma from "../lib/prisma.js";
 import { NotFoundError, ValidationError } from "../utils/appError.js";
 import { sanitizeText } from "../utils/textSanitizer.js";
+import {
+  PASSING_SCORE_THRESHOLD,
+  assertModuleUnlockedForUser,
+  loadCurriculumProgressionForUser,
+} from "./moduleProgressionService.js";
 
-export const PASSING_SCORE_THRESHOLD = 75;
+export { PASSING_SCORE_THRESHOLD };
 export const DEFAULT_GEMINI_TIMEOUT_MS = 5000;
 export const DEFAULT_GEMINI_MODEL = "gemini-2.0-flash";
 
@@ -430,6 +435,7 @@ export const generateLlmQuizFeedback = async (
     for (const rawSlug of rawSlugs) {
       const slug = cleanText(rawSlug);
       if (!slug || seenSlugs.has(slug)) continue;
+      if (!grading.passed && slug !== mod.slug) continue;
       const catalogMod = catalogBySlug.get(slug);
       if (!catalogMod) continue;
       seenSlugs.add(slug);
@@ -524,6 +530,8 @@ export const getModuleQuizForUser = async (
   if (!mod || !mod.isPublished) {
     throw new NotFoundError("Modul kuis tidak ditemukan.");
   }
+
+  await assertModuleUnlockedForUser(db, userId, mod.id);
 
   const orderedQuestions =
     shuffle === false
@@ -625,6 +633,8 @@ export const submitModuleQuizForUser = async (
     throw new ValidationError("Modul ini belum memiliki soal kuis evaluasi.");
   }
 
+  await assertModuleUnlockedForUser(db, userId, mod.id);
+
   const grading = gradeQuizDeterministically(mod.quizQuestions, answers);
   const aiFeedback = await generateLlmQuizFeedback(
     mod,
@@ -634,6 +644,7 @@ export const submitModuleQuizForUser = async (
   );
 
   let savedAttempt = null;
+  let currentProg = null;
   if (userId) {
     savedAttempt = await db.quizAttempt.create({
       data: {
@@ -648,6 +659,8 @@ export const submitModuleQuizForUser = async (
         createdAt: true,
       },
     });
+    const progResult = await loadCurriculumProgressionForUser(db, userId);
+    currentProg = progResult?.progressionMap?.get(mod.id) || null;
   }
 
   return {
@@ -662,6 +675,11 @@ export const submitModuleQuizForUser = async (
     answeredCount: grading.answeredCount,
     passed: grading.passed,
     passingThreshold: PASSING_SCORE_THRESHOLD,
+    currentModuleLessonsCompleted: currentProg ? currentProg.lessonsCompleted : null,
+    nextModuleUnlocked: currentProg
+      ? Boolean(currentProg.isModulePassed && currentProg.nextModule)
+      : false,
+    nextModule: currentProg?.nextModule || null,
     evaluations: grading.evaluations,
     aiFeedback,
   };

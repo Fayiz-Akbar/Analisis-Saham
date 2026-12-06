@@ -6,6 +6,12 @@ import {
   sanitizeImageUrl,
   sanitizeReferences,
 } from "../utils/urlSanitizer.js";
+import {
+  PASSING_SCORE_THRESHOLD,
+  assertModuleUnlockedForUser,
+  evaluateCurriculumProgression,
+  sortCoursesByCurriculumOrder,
+} from "./moduleProgressionService.js";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -104,8 +110,8 @@ const loadUserProgressMaps = async (db, userId) => {
     }),
     db.quizAttempt.findMany({
       where: { userId },
-      orderBy: { createdAt: "desc" },
-      take: 200,
+      orderBy: { scorePercentage: "desc" },
+      take: 500,
       select: {
         moduleId: true,
         scorePercentage: true,
@@ -161,7 +167,6 @@ export const getPublicLearningCatalog = async (
   const courses = await db.learningCourse.findMany({
     where: {
       status: "PUBLISHED",
-      ...(levelFilter ? { learningLevel: levelFilter } : {}),
     },
     orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
     select: {
@@ -215,6 +220,18 @@ export const getPublicLearningCatalog = async (
   const { lessonProgressMap, moduleProgressMap, quizAttemptMap } =
     await loadUserProgressMaps(db, userId);
 
+  const sortedCourses = sortCoursesByCurriculumOrder(courses);
+  const { progressionMap } = evaluateCurriculumProgression(sortedCourses, {
+    lessonProgressMap,
+    moduleProgressMap,
+    quizAttemptMap,
+    isAuthenticated: Boolean(userId),
+  });
+
+  const activeCourses = levelFilter
+    ? sortedCourses.filter((c) => (c.learningLevel || c.level) === levelFilter)
+    : sortedCourses;
+
   const levelsSummary = createEmptyLevelsSummary();
   let globalTotalLessons = 0;
   let globalCompletedLessons = 0;
@@ -222,7 +239,7 @@ export const getPublicLearningCatalog = async (
   let globalCompletedModules = 0;
   const flatModules = [];
 
-  const formattedCourses = courses.map((course) => {
+  const formattedCourses = activeCourses.map((course) => {
     let courseTotalLessons = 0;
     let courseCompletedLessons = 0;
 
@@ -300,6 +317,9 @@ export const getPublicLearningCatalog = async (
               ? 100
               : 0;
 
+        const prog = progressionMap.get(mod.id);
+        const quizCount = mod._count?.quizQuestions ?? 0;
+
         const formattedModule = {
           id: mod.id,
           courseId: course.id,
@@ -312,8 +332,15 @@ export const getPublicLearningCatalog = async (
           summary: mod.summary || "",
           estimatedMinutes: mod.estimatedMinutes || 5,
           orderIndex: mod.orderIndex || 1,
-          quizCount: mod._count?.quizQuestions ?? 0,
+          quizCount,
           bestQuizScore: quizAttemptMap[mod.id] ?? null,
+          passingThreshold: PASSING_SCORE_THRESHOLD,
+          lessonsCompleted: prog?.lessonsCompleted ?? isModuleCompleted,
+          quizPassed: prog?.quizPassed ?? quizCount === 0,
+          isModulePassed: prog?.isModulePassed ?? false,
+          isUnlocked: prog ? prog.isUnlocked : true,
+          lockReason: prog?.lockReason ?? null,
+          prerequisiteModule: prog?.prerequisiteModule ?? null,
           isCompleted: isModuleCompleted,
           completedAt: modCompletedAt,
           completedLessonsCount: completedCountInMod,
@@ -499,6 +526,12 @@ export const getPublicLessonDetail = async (
     );
   }
 
+  const moduleProgression = await assertModuleUnlockedForUser(
+    db,
+    userId,
+    lesson.moduleId
+  );
+
   let progress = null;
   if (userId) {
     const existingProgress = await db.learningLessonProgress.findUnique({
@@ -572,6 +605,7 @@ export const getPublicLessonDetail = async (
       progressStatus: progress?.status || (userId ? "IN_PROGRESS" : "NOT_STARTED"),
       completedAt: progress?.completedAt || null,
       lastAccessedAt: progress?.lastAccessedAt || null,
+      ...(moduleProgression ? { moduleProgression } : {}),
       siblingLessons: Array.isArray(lesson.module.lessons)
         ? lesson.module.lessons.map((sib) => ({
             ...sib,
@@ -610,6 +644,8 @@ export const getPublicModuleDetail = async (
   if (!mod) {
     throw new NotFoundError("Modul pembelajaran tidak ditemukan atau belum dipublikasikan.");
   }
+
+  const moduleProgression = await assertModuleUnlockedForUser(db, userId, mod.id);
 
   let modProgress = null;
   const lessonProgMap = {};
@@ -660,6 +696,7 @@ export const getPublicModuleDetail = async (
       quizCount: mod._count?.quizQuestions ?? 0,
       isCompleted,
       completedAt: modProgress?.completedAt || null,
+      ...(moduleProgression ? { moduleProgression } : {}),
       lessons: formattedLessons,
     },
   };
@@ -692,6 +729,8 @@ export const updateUserLessonProgress = async (
   if (!lesson || !lesson.module?.isPublished) {
     throw new NotFoundError("Materi pembelajaran tidak ditemukan.");
   }
+
+  await assertModuleUnlockedForUser(db, userId, lesson.moduleId);
 
   const normalizedStatus = ["NOT_STARTED", "IN_PROGRESS", "COMPLETED"].includes(status)
     ? status
@@ -795,6 +834,8 @@ export const updateUserModuleProgress = async (
   if (!mod) {
     throw new NotFoundError("Modul pembelajaran tidak ditemukan.");
   }
+
+  await assertModuleUnlockedForUser(db, userId, mod.id);
 
   const isCompleted = Boolean(completed);
   const targetStatus = isCompleted ? "COMPLETED" : "IN_PROGRESS";

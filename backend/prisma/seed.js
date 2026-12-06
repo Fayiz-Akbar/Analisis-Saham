@@ -154,6 +154,18 @@ Jika harga saham **BBRI** saat ini adalah **Rp 4.800** per lembar dan Anda ingin
           "Capital Gain adalah selisih keuntungan positif antara harga jual saham yang lebih tinggi dibandingkan harga beli rata-rata.",
         indicatorConcept: "Perbedaan Capital Gain, Capital Loss, dan Dividen",
       },
+      {
+        questionText:
+          "Pembagian sebagian laba bersih perusahaan kepada para pemegang saham berdasarkan keputusan Rapat Umum Pemegang Saham (RUPS) disebut...",
+        optionA: "Capital Gain",
+        optionB: "Dividen Tunai",
+        optionC: "Biaya Broker",
+        optionD: "Stock Split",
+        correctKey: "B",
+        explanationText:
+          "Dividen Tunai adalah pembagian sebagian laba bersih perusahaan kepada pemegang saham secara proporsional sesuai jumlah kepemilikan saham berdasarkan keputusan RUPS.",
+        indicatorConcept: "Konsep Dividen Tunai dan Keputusan RUPS",
+      },
     ],
   },
   {
@@ -207,6 +219,30 @@ Klasifikasi umum di Indonesia:
         explanationText:
           "Indeks IDX80 merupakan indeks resmi BEI yang beranggotakan 80 konstituen saham terpilih dengan likuiditas transaksi dan kapitalisasi pasar yang besar.",
         indicatorConcept: "Memahami Indeks Pasar Modal (IHSG & IDX80)",
+      },
+      {
+        questionText:
+          "Dalam mekanisme perdagangan saham di bursa, antrean pesanan dari investor yang ingin membeli saham pada harga tertentu disebut...",
+        optionA: "Bid",
+        optionB: "Offer / Ask",
+        optionC: "Dividen",
+        optionD: "Yield",
+        correctKey: "A",
+        explanationText:
+          "Bid adalah antrean beli dari investor yang menawar harga pembelian, sedangkan Offer atau Ask adalah antrean jual dari pihak yang menawarkan saham.",
+        indicatorConcept: "Mekanisme Antrean Beli (Bid) dan Jual (Offer/Ask)",
+      },
+      {
+        questionText:
+          "Berdasarkan klasifikasi kapitalisasi pasar di Indonesia, emiten dengan Market Cap di atas Rp 10 Triliun seperti BBCA, BBRI, dan TLKM termasuk kategori...",
+        optionA: "Small Cap (Third Liner)",
+        optionB: "Mid Cap (Second Liner)",
+        optionC: "Big Cap (Blue Chip)",
+        optionD: "Micro Cap",
+        correctKey: "C",
+        explanationText:
+          "Emiten dengan kapitalisasi pasar di atas Rp 10 Triliun diklasifikasikan sebagai Big Cap (Blue Chip), Rp 1 Triliun hingga Rp 10 Triliun sebagai Mid Cap, dan di bawah Rp 1 Triliun sebagai Small Cap.",
+        indicatorConcept: "Klasifikasi Kapitalisasi Pasar (Big, Mid, Small Cap)",
       },
     ],
   },
@@ -277,6 +313,18 @@ Jika PT Bank Central Asia Tbk (BBCA) membukukan ROE sebesar **21,5%**, artinya d
           "NPM 18% menunjukkan bahwa setiap Rp 100 pendapatan (revenue) yang masuk menghasilkan Rp 18 laba bersih setelah seluruh biaya dan pajak dibayarkan.",
         indicatorConcept: "Interpretasi Net Profit Margin (NPM)",
       },
+      {
+        questionText:
+          "Sebuah perusahaan mencatat total pendapatan (revenue) sebesar Rp 500 Miliar dan laba bersih Rp 75 Miliar dalam setahun. Berapakah Net Profit Margin (NPM) perusahaan tersebut?",
+        optionA: "10%",
+        optionB: "12%",
+        optionC: "15%",
+        optionD: "25%",
+        correctKey: "C",
+        explanationText:
+          "NPM = (Laba Bersih / Total Pendapatan) x 100% = (Rp 75 Miliar / Rp 500 Miliar) x 100% = 15%.",
+        indicatorConcept: "Perhitungan Numerik Net Profit Margin (NPM)",
+      },
     ],
   },
   {
@@ -340,6 +388,30 @@ Untuk perusahaan non-keuangan, **DER < 1,0x** umumnya dianggap konservatif dan s
           "Debt to Equity Ratio (DER) membandingkan total liabilitas terhadap total ekuitas untuk menilai tingkat leverage atau risiko solvabilitas perusahaan.",
         indicatorConcept: "Evaluasi Risiko Utang dengan Debt to Equity Ratio (DER)",
       },
+      {
+        questionText:
+          "Saham sebuah bank diperdagangkan pada harga Rp 4.500 per lembar dengan Nilai Buku per Saham (BVPS) sebesar Rp 3.000. Berapakah rasio Price to Book Value (PBV) saham tersebut?",
+        optionA: "0,67x",
+        optionB: "1,25x",
+        optionC: "1,50x",
+        optionD: "2,00x",
+        correctKey: "C",
+        explanationText:
+          "PBV = Harga Saham per Lembar / BVPS = Rp 4.500 / Rp 3.000 = 1,50x. PBV merupakan indikator valuasi utama pada sektor perbankan.",
+        indicatorConcept: "Perhitungan Valuasi Price to Book Value (PBV)",
+      },
+      {
+        questionText:
+          "Untuk perusahaan non-keuangan, batas umum rasio Debt to Equity Ratio (DER) yang dianggap konservatif dan sehat adalah...",
+        optionA: "DER < 1,0x karena total utang lebih kecil dibandingkan modal ekuitas",
+        optionB: "DER > 5,0x karena menandakan utang sangat besar",
+        optionC: "DER harus selalu negatif",
+        optionD: "DER tidak berkaitan dengan beban utang perusahaan",
+        correctKey: "A",
+        explanationText:
+          "Pada emiten non-keuangan, DER di bawah 1,0x menunjukkan total liabilitas masih lebih kecil dari ekuitas sendiri sehingga risiko beban utang relatif terjaga.",
+        indicatorConcept: "Interpretasi Kesehatan Solvabilitas DER Non-Keuangan",
+      },
     ],
   },
   {
@@ -390,6 +462,30 @@ Pada strategi **DCA**, investor menginvestasikan nominal dana tetap secara berka
         explanationText:
           "Karena perdagangan reguler BEI mewajibkan kelipatan bulat 1 lot (100 lembar), dana yang belum mencukupi 1 lot disimpan sebagai saldo kas rollover dan ditambahkan ke modal bulan berikutnya.",
         indicatorConcept: "Mekanisme Cash Rollover pada DCA Realistic Lot Mode",
+      },
+      {
+        questionText:
+          "Seorang investor memulai portofolio dengan modal awal Rp 10.000.000 dan setelah satu tahun nilai akhirnya menjadi Rp 12.500.000. Berapakah Return on Investment (ROI) portofolio tersebut?",
+        optionA: "12,5%",
+        optionB: "20%",
+        optionC: "25%",
+        optionD: "125%",
+        correctKey: "C",
+        explanationText:
+          "ROI = ((Nilai Akhir - Modal Awal) / Modal Awal) x 100% = ((Rp 12.500.000 - Rp 10.000.000) / Rp 10.000.000) x 100% = 25%.",
+        indicatorConcept: "Perhitungan Return on Investment (ROI) Portofolio",
+      },
+      {
+        questionText:
+          "Apa tujuan utama menerapkan diversifikasi lintas sektor (misalnya menggabungkan Perbankan, Konsumer Primer, dan Infrastruktur Telekomunikasi) dalam portofolio saham?",
+        optionA: "Menghilangkan seluruh fluktuasi harga pasar menjadi nol",
+        optionB: "Mengurangi risiko terkonsentrasi ketika salah satu sektor mengalami tekanan",
+        optionC: "Memperoleh jaminan imbal hasil tetap setiap bulan",
+        optionD: "Menghindari aturan pembelian minimal 1 lot di BEI",
+        correctKey: "B",
+        explanationText:
+          "Diversifikasi lintas sektor yang tidak berkorelasi penuh bertujuan meredam risiko terkonsentrasi sehingga penurunan satu sektor tidak langsung menjatuhkan keseluruhan portofolio.",
+        indicatorConcept: "Prinsip Diversifikasi Portofolio Lintas Sektor",
       },
     ],
   },
@@ -516,13 +612,20 @@ async function main() {
     });
     seededModulesCount += 1;
 
-    const existingQuestions = await prisma.quizQuestion.count({
+    const existingRows = await prisma.quizQuestion.findMany({
       where: { moduleId: savedModule.id },
+      select: { questionText: true },
     });
+    const existingTexts = new Set(
+      existingRows.map((row) => String(row.questionText || "").trim().toLowerCase())
+    );
+    const missingQuizzes = (quizzes || []).filter(
+      (q) => !existingTexts.has(String(q.questionText || "").trim().toLowerCase())
+    );
 
-    if (existingQuestions === 0 && Array.isArray(quizzes) && quizzes.length > 0) {
+    if (missingQuizzes.length > 0) {
       await prisma.quizQuestion.createMany({
-        data: quizzes.map((q) => ({
+        data: missingQuizzes.map((q) => ({
           moduleId: savedModule.id,
           questionText: q.questionText,
           optionA: q.optionA,
@@ -534,7 +637,7 @@ async function main() {
           indicatorConcept: q.indicatorConcept,
         })),
       });
-      seededQuizzesCount += quizzes.length;
+      seededQuizzesCount += missingQuizzes.length;
     }
   }
 

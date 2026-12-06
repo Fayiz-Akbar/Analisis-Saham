@@ -4,14 +4,18 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Circle,
   ExternalLink,
   FileQuestion,
   Loader2,
+  Lock,
   Menu,
+  MessageSquare,
   RefreshCw,
 } from "lucide-react";
 import {
   LEVEL_DETAILS,
+  PASSING_SCORE_THRESHOLD,
   getDisplayLessonTitle,
 } from "../../utils/learningHelpers";
 import { getSafeExternalUrl } from "../../utils/safeUrl";
@@ -23,6 +27,8 @@ export default function LearningLessonReader({
   effectiveStatus,
   isLoading,
   error,
+  errorCode = null,
+  lockDetails = null,
   onRetry,
   onBackToRoadmap,
   onSelectLesson,
@@ -30,6 +36,7 @@ export default function LearningLessonReader({
   isUpdatingProgress,
   progressFeedback,
   onOpenQuiz,
+  onOpenTutor = null,
   onOpenMobileSidebar,
 }) {
   if (isLoading) {
@@ -47,6 +54,100 @@ export default function LearningLessonReader({
   }
 
   if (error || !lessonDetail) {
+    if (errorCode === "MODULE_LOCKED") {
+      const prereq = lockDetails?.prerequisiteModule || null;
+      const threshold =
+        lockDetails?.passingThreshold ||
+        prereq?.passingThreshold ||
+        PASSING_SCORE_THRESHOLD;
+      const prereqSlug = prereq?.firstLessonSlug || prereq?.slug || null;
+
+      return (
+        <div
+          role="alert"
+          className="flex-1 rounded-xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222] p-6 sm:p-8 space-y-5"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-[#181818] border border-slate-200 dark:border-[#272727] flex items-center justify-center shrink-0">
+              <Lock className="w-5 h-5 text-slate-700 dark:text-slate-300" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Modul Terkunci
+              </span>
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                Selesaikan Modul Sebelumnya Terlebih Dahulu
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                {error ||
+                  `Selesaikan seluruh materi dan raih skor kuis minimal ${threshold}% pada modul sebelumnya untuk membuka modul ini.`}
+              </p>
+            </div>
+          </div>
+
+          {prereq && (
+            <div className="rounded-lg bg-slate-50 dark:bg-[#141414] border border-slate-200 dark:border-[#242424] p-4 space-y-2.5">
+              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                Syarat pada modul: {prereq.title}
+              </div>
+              <ul className="space-y-1.5 text-xs">
+                <li className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                  {prereq.lessonsCompleted ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-[#34d399] shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Circle className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    Selesaikan seluruh materi ({prereq.completedLessonsCount}/{prereq.totalLessonsCount})
+                  </span>
+                </li>
+                {prereq.quizCount > 0 && (
+                  <li className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                    {prereq.quizPassed ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-[#34d399] shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Circle className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>
+                      Lulus kuis evaluasi minimal {threshold}% (skor terbaik:{" "}
+                      {prereq.bestQuizScore !== null && prereq.bestQuizScore !== undefined
+                        ? `${Math.round(prereq.bestQuizScore)}%`
+                        : "belum dikerjakan"}
+                      )
+                    </span>
+                  </li>
+                )}
+              </ul>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {prereqSlug && (
+              <button
+                type="button"
+                onClick={() => onSelectLesson(prereqSlug)}
+                className="min-h-[42px] px-4 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+              >
+                <span>Buka Modul Prasyarat</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+            <a
+              href="/learn"
+              onClick={(e) => {
+                e.preventDefault();
+                onBackToRoadmap();
+              }}
+              className="min-h-[42px] px-4 rounded-lg border border-slate-200 dark:border-[#272727] text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Kembali ke Roadmap</span>
+            </a>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div
         role="alert"
@@ -101,11 +202,21 @@ export default function LearningLessonReader({
     lessonDetail.quizCount || lessonContext?.module?.quizCount || 0;
   const prevLesson = lessonContext?.prevLesson || null;
   const nextLesson = lessonContext?.nextLesson || null;
+  const currentModuleProgression = lessonContext?.currentModuleProgression || null;
+  const isCrossModuleNext = Boolean(
+    nextLesson && lessonContext?.isNextLessonDifferentModule
+  );
+  const passingThreshold =
+    currentModuleProgression?.passingThreshold || PASSING_SCORE_THRESHOLD;
+  const canMoveToNextModule =
+    !isCrossModuleNext ||
+    (Boolean(currentModuleProgression?.isModulePassed) &&
+      lessonContext?.nextModule?.isUnlocked !== false);
 
   return (
-    <article className="flex-1 min-w-0 rounded-xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222] overflow-hidden">
-      {/* Top Bar Ringkas */}
-      <div className="px-5 sm:px-8 py-3.5 border-b border-slate-100 dark:border-[#1c1c1c] flex items-center justify-between gap-3">
+    <article className="flex-1 min-w-0 rounded-xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222]">
+      {/* Top Bar Lengket dengan Akses Cepat Tanya Tutor */}
+      <div className="sticky top-14 lg:top-16 z-20 rounded-t-xl px-5 sm:px-8 py-3 border-b border-slate-200/90 dark:border-[#22242d] bg-white/95 dark:bg-[#0e0e0e]/95 backdrop-blur-xs flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -145,6 +256,16 @@ export default function LearningLessonReader({
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Selesai</span>
             </span>
+          )}
+          {onOpenTutor && (
+            <button
+              type="button"
+              onClick={onOpenTutor}
+              className="min-h-[36px] px-3.5 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white font-sans text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+            >
+              <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Tanya Tutor</span>
+            </button>
           )}
         </div>
       </div>
@@ -275,9 +396,60 @@ export default function LearningLessonReader({
             </div>
 
             <span className="text-xs text-slate-400 dark:text-slate-500">
-              Progres baca terpisah dari nilai kuis.
+              {quizCount > 0
+                ? `Selesaikan materi & lulus kuis min. ${passingThreshold}% untuk lanjut modul berikutnya.`
+                : "Selesaikan seluruh materi modul untuk membuka modul berikutnya."}
             </span>
           </div>
+
+          {isCrossModuleNext && !canMoveToNextModule && currentModuleProgression && (
+            <div className="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
+                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Syarat Pindah ke Modul Berikutnya</span>
+                </div>
+                {quizCount > 0 && !currentModuleProgression.quizPassed && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenQuiz(lessonDetail.moduleId)}
+                    className="min-h-[32px] px-3 rounded-md bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-[11px] font-semibold cursor-pointer"
+                  >
+                    Kerjakan Kuis Sekarang
+                  </button>
+                )}
+              </div>
+
+              <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-300">
+                <li className="flex items-center gap-2">
+                  {currentModuleProgression.lessonsCompleted ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-[#34d399] shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Circle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    Materi modul selesai dibaca ({currentModuleProgression.completedLessonsCount}/{currentModuleProgression.totalLessonsCount})
+                  </span>
+                </li>
+                {quizCount > 0 && (
+                  <li className="flex items-center gap-2">
+                    {currentModuleProgression.quizPassed ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-[#34d399] shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Circle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>
+                      Nilai kuis minimal {passingThreshold}% (skor terbaik:{" "}
+                      {currentModuleProgression.bestQuizScore !== null
+                        ? `${Math.round(currentModuleProgression.bestQuizScore)}%`
+                        : "belum ada"}
+                      )
+                    </span>
+                  </li>
+                )}
+              </ul>
+            </div>
+          )}
 
           {(prevLesson || nextLesson) && (
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2">
@@ -299,21 +471,43 @@ export default function LearningLessonReader({
                 <div />
               )}
 
-              {nextLesson && (
-                <a
-                  href={`/learn/${encodeURIComponent(nextLesson.slug)}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onSelectLesson(nextLesson.slug);
-                  }}
-                  className="min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[#242424] hover:bg-slate-50 dark:hover:bg-[#141414] inline-flex items-center justify-end gap-2 text-xs font-semibold text-slate-900 dark:text-white cursor-pointer"
-                >
-                  <span className="truncate max-w-[220px]">
-                    {getDisplayLessonTitle(nextLesson)}
-                  </span>
-                  <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                </a>
-              )}
+              {nextLesson &&
+                (canMoveToNextModule ? (
+                  <a
+                    href={`/learn/${encodeURIComponent(nextLesson.slug)}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onSelectLesson(nextLesson.slug);
+                    }}
+                    className={`min-h-[44px] px-3.5 py-2 rounded-lg border inline-flex items-center justify-end gap-2 text-xs font-semibold cursor-pointer ${
+                      isCrossModuleNext
+                        ? "border-emerald-300 dark:border-[#0e4429] bg-emerald-50 dark:bg-[#062c19] text-emerald-800 dark:text-[#34d399] hover:bg-emerald-100 dark:hover:bg-[#0a3c23]"
+                        : "border-slate-200 dark:border-[#242424] hover:bg-slate-50 dark:hover:bg-[#141414] text-slate-900 dark:text-white"
+                    }`}
+                  >
+                    <span className="truncate max-w-[240px]">
+                      {isCrossModuleNext
+                        ? `Lanjut Modul: ${getDisplayLessonTitle(nextLesson)}`
+                        : getDisplayLessonTitle(nextLesson)}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    title={
+                      lessonContext?.nextModule?.lockReason ||
+                      `Selesaikan materi dan kuis minimal ${passingThreshold}% untuk membuka modul berikutnya`
+                    }
+                    className="min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[#242424] bg-slate-100 dark:bg-[#151515] inline-flex items-center justify-end gap-2 text-xs font-semibold text-slate-400 dark:text-slate-500 cursor-not-allowed"
+                  >
+                    <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate max-w-[240px]">
+                      Terkunci: {getDisplayLessonTitle(nextLesson)}
+                    </span>
+                  </button>
+                ))}
             </div>
           )}
         </footer>
