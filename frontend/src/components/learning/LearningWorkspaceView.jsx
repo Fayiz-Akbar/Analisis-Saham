@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   FileQuestion,
+  Lock,
   Menu,
   MessageSquare,
   NotebookPen,
@@ -18,6 +19,7 @@ import {
 import {
   LEVEL_DETAILS,
   LEVEL_ORDER,
+  PASSING_SCORE_THRESHOLD,
   getEffectiveLessonStatus,
   getEffectiveModuleStatus,
 } from "../../utils/learningHelpers";
@@ -97,11 +99,26 @@ export default function LearningWorkspaceView({
             (l) => getEffectiveLessonStatus(l, true, {}) !== "COMPLETED"
           ) || lessons[0];
 
+        const passingThreshold = Number(
+          mod.passingThreshold || PASSING_SCORE_THRESHOLD
+        );
+        const isLocked = mod.isUnlocked === false;
+        const quizPassed =
+          mod.quizPassed !== undefined
+            ? Boolean(mod.quizPassed)
+            : (mod.quizCount || 0) === 0 ||
+              (mod.bestQuizScore !== null &&
+                mod.bestQuizScore !== undefined &&
+                Number(mod.bestQuizScore) >= passingThreshold);
+
         items.push({
           ...mod,
           level: modLevel,
           courseTitle: course.title,
           status,
+          isLocked,
+          quizPassed,
+          passingThreshold,
           completedInMod,
           totalInMod: lessons.length,
           percent,
@@ -113,19 +130,27 @@ export default function LearningWorkspaceView({
     return items;
   }, [courses]);
 
-  // Prioritaskan modul yang sedang dipelajari atau belum dimulai untuk bagian atas Beranda
+  // Prioritaskan modul terbuka yang sedang dipelajari atau belum dimulai untuk bagian atas Beranda
   const featuredProgressModules = useMemo(() => {
     const priorityRank = { IN_PROGRESS: 0, NOT_STARTED: 1, COMPLETED: 2 };
     return [...allModules]
-      .sort((a, b) => priorityRank[a.status] - priorityRank[b.status])
+      .sort((a, b) => {
+        if (a.isLocked !== b.isLocked) return Number(a.isLocked) - Number(b.isLocked);
+        return priorityRank[a.status] - priorityRank[b.status];
+      })
       .slice(0, 2);
   }, [allModules]);
 
-  // Rekomendasi Modul pada Beranda: prioritaskan yang belum selesai terlebih dahulu
+  // Rekomendasi Modul pada Beranda: prioritaskan modul terbuka yang belum tuntas
   const recommendedModules = useMemo(() => {
-    const notCompleted = allModules.filter((m) => m.status !== "COMPLETED");
-    const list = notCompleted.length > 0 ? notCompleted : allModules;
-    return list.slice(0, 4);
+    const unlockedIncomplete = allModules.filter(
+      (m) => !m.isLocked && (m.status !== "COMPLETED" || !m.quizPassed)
+    );
+    const list =
+      unlockedIncomplete.length > 0
+        ? unlockedIncomplete
+        : allModules.filter((m) => !m.isLocked);
+    return (list.length > 0 ? list : allModules).slice(0, 4);
   }, [allModules]);
 
   const filteredCatalogModules = useMemo(() => {
@@ -149,7 +174,9 @@ export default function LearningWorkspaceView({
   const resumeSlug =
     recommendedLesson?.slug || allModules[0]?.targetSlug || null;
 
-  const renderModuleActionLabel = (status) => {
+  const renderModuleActionLabel = (mod) => {
+    if (mod?.isLocked) return "Terkunci";
+    const status = typeof mod === "string" ? mod : mod?.status;
     if (status === "COMPLETED") return "Baca Ulang";
     if (status === "IN_PROGRESS") return "Lanjut Belajar";
     return "Mulai Belajar";
@@ -157,23 +184,30 @@ export default function LearningWorkspaceView({
 
   const renderModuleRowCard = (mod) => {
     const levelLabel = LEVEL_DETAILS[mod.level]?.shortLabel || "Pemula";
-    const statusText =
-      mod.status === "COMPLETED"
+    const statusText = mod.isLocked
+      ? "Terkunci"
+      : mod.status === "COMPLETED" && mod.quizPassed
         ? "Selesai"
-        : mod.status === "IN_PROGRESS"
-          ? `${mod.percent}%`
-          : "Tersedia";
-    const statusClass =
-      mod.status === "COMPLETED"
+        : mod.status === "COMPLETED" && mod.quizCount > 0 && !mod.quizPassed
+          ? `Kuis min. ${mod.passingThreshold}%`
+          : mod.status === "IN_PROGRESS"
+            ? `${mod.percent}%`
+            : "Tersedia";
+    const statusClass = mod.isLocked
+      ? "bg-slate-100 border-slate-200 text-slate-500 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-400"
+      : mod.status === "COMPLETED" && mod.quizPassed
         ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399]"
-        : mod.status === "IN_PROGRESS"
+        : mod.status === "IN_PROGRESS" ||
+            (mod.status === "COMPLETED" && mod.quizCount > 0 && !mod.quizPassed)
           ? "bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-950/60 dark:border-amber-800/50 dark:text-amber-300"
           : "bg-slate-100 border-slate-200 text-slate-600 dark:bg-[#171b24] dark:border-[#272c3a] dark:text-slate-300";
 
     return (
       <article
         key={mod.id}
-        className="rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] p-4 sm:p-5 flex flex-col sm:flex-row items-start gap-4"
+        className={`rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] p-4 sm:p-5 flex flex-col sm:flex-row items-start gap-4 ${
+          mod.isLocked ? "opacity-80" : ""
+        }`}
       >
         <LearningLevelEmblem level={mod.level} size="lg" />
 
@@ -195,31 +229,50 @@ export default function LearningWorkspaceView({
                 {mod.quizCount > 0 && (
                   <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                     <FileQuestion className="w-3.5 h-3.5" aria-hidden="true" />
-                    {mod.quizCount} kuis
+                    {mod.quizCount} kuis (min. {mod.passingThreshold}%)
                   </span>
                 )}
                 {mod.bestQuizScore !== null && mod.bestQuizScore !== undefined && (
-                  <span className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-[#34d399]">
+                  <span
+                    className={`font-mono tabular-nums font-semibold ${
+                      mod.quizPassed
+                        ? "text-emerald-700 dark:text-[#34d399]"
+                        : "text-amber-700 dark:text-amber-300"
+                    }`}
+                  >
                     Skor terbaik {Math.round(mod.bestQuizScore)}%
                   </span>
                 )}
               </div>
+              {mod.isLocked && mod.lockReason && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 pt-0.5 flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{mod.lockReason}</span>
+                </p>
+              )}
             </div>
 
             <span
-              className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold border shrink-0 font-mono tabular-nums ${statusClass}`}
+              className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold border shrink-0 font-mono tabular-nums inline-flex items-center gap-1 ${statusClass}`}
             >
-              {statusText}
+              {mod.isLocked && <Lock className="w-3 h-3" aria-hidden="true" />}
+              <span>{statusText}</span>
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              disabled={mod.isLocked}
               onClick={() => onOpenLesson(mod.targetSlug)}
-              className="min-h-[40px] px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
+              className={`min-h-[40px] px-4 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${
+                mod.isLocked
+                  ? "bg-slate-100 border border-slate-200 text-slate-400 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-500 cursor-not-allowed"
+                  : "bg-[#0f172a] hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 cursor-pointer"
+              }`}
             >
-              {renderModuleActionLabel(mod.status)}
+              {mod.isLocked && <Lock className="w-3.5 h-3.5" aria-hidden="true" />}
+              <span>{renderModuleActionLabel(mod)}</span>
             </button>
             <button
               type="button"
@@ -228,7 +281,7 @@ export default function LearningWorkspaceView({
             >
               Detail Modul
             </button>
-            {mod.quizCount > 0 && onOpenQuiz && (
+            {mod.quizCount > 0 && onOpenQuiz && !mod.isLocked && (
               <button
                 type="button"
                 onClick={() => onOpenQuiz(mod.id)}
@@ -387,10 +440,16 @@ export default function LearningWorkspaceView({
                           <div className="flex justify-end">
                             <button
                               type="button"
+                              disabled={mod.isLocked}
                               onClick={() => onOpenLesson(mod.targetSlug)}
-                              className="min-h-[40px] px-4 rounded-lg bg-[#0f172a] hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
+                              className={`min-h-[40px] px-4 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${
+                                mod.isLocked
+                                  ? "bg-slate-100 border border-slate-200 text-slate-400 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-500 cursor-not-allowed"
+                                  : "bg-[#0f172a] hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 cursor-pointer"
+                              }`}
                             >
-                              {renderModuleActionLabel(mod.status)}
+                              {mod.isLocked && <Lock className="w-3.5 h-3.5" aria-hidden="true" />}
+                              <span>{renderModuleActionLabel(mod)}</span>
                             </button>
                           </div>
                         </div>
@@ -455,7 +514,7 @@ export default function LearningWorkspaceView({
                     </div>
 
                     <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {overall.completedLessons} dari {overall.totalLessons} materi telah selesai dibaca ({overall.percentage}%). Status baca tersimpan mandiri dan tidak dibatasi nilai kuis.
+                      {overall.completedLessons} dari {overall.totalLessons} materi telah selesai dibaca ({overall.percentage}%). Selesaikan seluruh materi dan raih nilai kuis minimal {PASSING_SCORE_THRESHOLD}% untuk membuka modul berikutnya.
                     </p>
 
                     <div className="grid grid-cols-3 gap-2 pt-1">
@@ -619,27 +678,41 @@ export default function LearningWorkspaceView({
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          disabled={isUpdatingProgress}
+                          disabled={isUpdatingProgress || mod.isLocked}
                           onClick={() => onToggleModuleCompleted(mod)}
-                          className={`min-h-[38px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-                            mod.status === "COMPLETED"
-                              ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399]"
-                              : "bg-white dark:bg-[#141720] border-slate-200 dark:border-[#2a3040] text-slate-700 dark:text-slate-300"
+                          className={`min-h-[38px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 ${
+                            mod.isLocked
+                              ? "bg-slate-100 dark:bg-[#171717] border-slate-200 dark:border-[#262626] text-slate-400 cursor-not-allowed"
+                              : mod.status === "COMPLETED"
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399] cursor-pointer"
+                                : "bg-white dark:bg-[#141720] border-slate-200 dark:border-[#2a3040] text-slate-700 dark:text-slate-300 cursor-pointer"
                           }`}
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          {mod.isLocked ? (
+                            <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                          ) : (
+                            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
                           <span>
-                            {mod.status === "COMPLETED"
-                              ? "Selesai"
-                              : "Tandai Selesai"}
+                            {mod.isLocked
+                              ? "Terkunci"
+                              : mod.status === "COMPLETED"
+                                ? "Selesai"
+                                : "Tandai Selesai"}
                           </span>
                         </button>
                         <button
                           type="button"
+                          disabled={mod.isLocked}
                           onClick={() => onOpenLesson(mod.targetSlug)}
-                          className="min-h-[38px] px-3.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
+                          className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${
+                            mod.isLocked
+                              ? "bg-slate-100 border border-slate-200 text-slate-400 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-500 cursor-not-allowed"
+                              : "bg-[#0f172a] hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 cursor-pointer"
+                          }`}
                         >
-                          {renderModuleActionLabel(mod.status)}
+                          {mod.isLocked && <Lock className="w-3.5 h-3.5" aria-hidden="true" />}
+                          <span>{renderModuleActionLabel(mod)}</span>
                         </button>
                       </div>
                     </div>

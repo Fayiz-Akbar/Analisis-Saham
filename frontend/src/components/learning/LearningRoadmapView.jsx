@@ -357,6 +357,8 @@ export default function LearningRoadmapView({
               <div className="rounded-xl border border-slate-200 dark:border-[#222222] bg-white dark:bg-[#0e0e0e] divide-y divide-slate-100 dark:divide-[#1a1a1a] overflow-hidden">
                 {track.modules.map((mod) => {
                   const lessons = mod.lessons || [];
+                  const isModuleUnlocked =
+                    !isAuthenticated || mod.isUnlocked !== false;
                   const modStatus = isAuthenticated
                     ? getEffectiveModuleStatus(mod, true, guestProgressMap)
                     : "NOT_STARTED";
@@ -384,26 +386,34 @@ export default function LearningRoadmapView({
                   }
 
                   return (
-                    <div key={mod.id}>
+                    <div key={mod.id} className={!isModuleUnlocked ? "opacity-75" : ""}>
                       <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3.5 hover:bg-slate-50/90 dark:hover:bg-[#141414] transition-colors">
                         {isAuthenticated ? (
                           <button
                             type="button"
-                            disabled={isUpdatingProgress}
+                            disabled={isUpdatingProgress || !isModuleUnlocked}
                             onClick={() => onToggleModuleCompleted(mod)}
                             aria-label={
-                              modStatus === "COMPLETED"
-                                ? `Batalkan tanda selesai ${mod.title}`
-                                : `Tandai selesai ${mod.title}`
+                              !isModuleUnlocked
+                                ? `${mod.title} terkunci`
+                                : modStatus === "COMPLETED"
+                                  ? `Batalkan tanda selesai ${mod.title}`
+                                  : `Tandai selesai ${mod.title}`
                             }
                             title={
-                              modStatus === "COMPLETED"
-                                ? "Selesai dibaca (klik untuk ubah)"
-                                : "Tandai selesai dibaca"
+                              !isModuleUnlocked
+                                ? mod.lockReason ||
+                                  "Selesaikan modul sebelumnya dan lulus kuis minimal 75%"
+                                : modStatus === "COMPLETED"
+                                  ? "Selesai dibaca (klik untuk ubah)"
+                                  : "Tandai selesai dibaca"
                             }
-                            className="w-10 h-10 -ml-1.5 rounded-lg flex items-center justify-center shrink-0 hover:bg-slate-100 dark:hover:bg-[#1e1e1e] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+                            className="w-10 h-10 -ml-1.5 rounded-lg flex items-center justify-center shrink-0 hover:bg-slate-100 dark:hover:bg-[#1e1e1e] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
                           >
-                            <StatusMarker status={modStatus} locked={false} />
+                            <StatusMarker
+                              status={modStatus}
+                              locked={!isModuleUnlocked}
+                            />
                           </button>
                         ) : (
                           <span className="w-7 h-10 flex items-center justify-center shrink-0">
@@ -411,7 +421,7 @@ export default function LearningRoadmapView({
                           </span>
                         )}
 
-                        {targetLesson ? (
+                        {targetLesson && isModuleUnlocked ? (
                           <a
                             href={`/learn/${encodeURIComponent(targetLesson.slug)}`}
                             onClick={(e) => {
@@ -447,10 +457,20 @@ export default function LearningRoadmapView({
                             </div>
                           </a>
                         ) : (
-                          <div className="flex-1 min-w-0 py-0.5">
-                            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                              {mod.title}
-                            </h3>
+                          <div className="flex-1 min-w-0 flex items-center justify-between gap-4 py-0.5">
+                            <div className="min-w-0">
+                              <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-400 truncate">
+                                {mod.title}
+                              </h3>
+                              <p className="text-xs text-slate-400 dark:text-slate-500 line-clamp-1 mt-0.5">
+                                {(!isModuleUnlocked && mod.lockReason) || mod.summary}
+                              </p>
+                            </div>
+                            {!isModuleUnlocked && (
+                              <span className="px-2 py-0.5 rounded border border-slate-200 dark:border-[#272727] bg-slate-100 dark:bg-[#161616] text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                                Terkunci
+                              </span>
+                            )}
                           </div>
                         )}
                       </div>
@@ -469,6 +489,28 @@ export default function LearningRoadmapView({
                               lesson,
                               mod
                             );
+
+                            if (isAuthenticated && !isModuleUnlocked) {
+                              return (
+                                <div
+                                  key={lesson.id}
+                                  aria-disabled="true"
+                                  className="min-h-[36px] px-2.5 py-1 rounded-md flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500 cursor-not-allowed"
+                                >
+                                  <span className="flex items-center gap-2 min-w-0">
+                                    <StatusMarker status={lesStatus} locked={true} />
+                                    <span className="truncate">{displayTitle}</span>
+                                  </span>
+                                  <span className="font-mono tabular-nums text-[11px] text-slate-400 shrink-0">
+                                    {lesson.estimatedDuration ||
+                                      lesson.estimatedMinutes ||
+                                      5}{" "}
+                                    mnt
+                                  </span>
+                                </div>
+                              );
+                            }
+
                             return (
                               <a
                                 key={lesson.id}
