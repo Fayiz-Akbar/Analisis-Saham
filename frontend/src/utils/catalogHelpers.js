@@ -188,6 +188,13 @@ export const normalizeCatalogModules = (courses = [], isAuthenticated = false) =
           mod.bestQuizScore !== undefined
             ? Number(mod.bestQuizScore)
             : null,
+        passingThreshold: Number(mod.passingThreshold || 75),
+        lessonsCompleted: Boolean(mod.lessonsCompleted),
+        quizPassed: mod.quizPassed !== undefined ? Boolean(mod.quizPassed) : Number(mod.quizCount || 0) === 0,
+        isModulePassed: Boolean(mod.isModulePassed),
+        isUnlocked: isAuthenticated ? mod.isUnlocked !== false : true,
+        lockReason: mod.lockReason || null,
+        prerequisiteModule: mod.prerequisiteModule || null,
         firstLessonSlug: displayLessons[0]?.slug || mod.slug,
         searchableText,
       });
@@ -260,17 +267,27 @@ export const computeCatalogTotals = (allModules = [], stats = null) => {
   };
 };
 
-export const getPrimaryActionMeta = (isAuthenticated, modStatus) => {
+export const getPrimaryActionMeta = (isAuthenticated, modStatus, isUnlocked = true) => {
   if (!isAuthenticated) {
     return {
       label: "Masuk",
+      disabled: false,
       className:
         "bg-slate-950 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-200 dark:text-slate-950",
+    };
+  }
+  if (isUnlocked === false) {
+    return {
+      label: "Terkunci",
+      disabled: true,
+      className:
+        "bg-slate-100 border border-slate-200 text-slate-400 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-500 cursor-not-allowed",
     };
   }
   if (modStatus === "COMPLETED") {
     return {
       label: "Ulangi",
+      disabled: false,
       className:
         "border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:border-[#0e4429] dark:bg-[#062c19] dark:hover:bg-[#0a3c23] dark:text-[#34d399]",
     };
@@ -278,11 +295,13 @@ export const getPrimaryActionMeta = (isAuthenticated, modStatus) => {
   if (modStatus === "IN_PROGRESS") {
     return {
       label: "Lanjutkan",
+      disabled: false,
       className: "bg-[#e3252f] hover:bg-[#c91f28] text-white",
     };
   }
   return {
     label: "Mulai",
+    disabled: false,
     className:
       "bg-slate-950 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-200 dark:text-slate-950",
   };

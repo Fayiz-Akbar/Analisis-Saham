@@ -28,6 +28,7 @@ export default function ModuleQuizModal({
   onSubmitQuiz,
   onResetQuiz,
   onSelectRecommendedModule,
+  onContinueNextModule = null,
 }) {
   const sessionKey = `${quizData?.module?.id || "none"}-${quizSessionSeq}`;
   const [timerState, setTimerState] = useState({ key: sessionKey, seconds: 0 });
@@ -114,7 +115,12 @@ export default function ModuleQuizModal({
             </div>
           ) : quizResult ? (
             <>
-              <QuizResultCard quizResult={quizResult} elapsedSeconds={elapsedSeconds} onResetQuiz={onResetQuiz} />
+              <QuizResultCard
+                quizResult={quizResult}
+                elapsedSeconds={elapsedSeconds}
+                onResetQuiz={onResetQuiz}
+                onContinueNextModule={onContinueNextModule}
+              />
               <AiFeedbackNarrativeCard aiFeedback={quizResult.aiFeedback} onSelectRecommendedModule={onSelectRecommendedModule} />
               <OfficialExplanationList evaluations={quizResult.evaluations || []} />
             </>

@@ -1,5 +1,6 @@
 export const GUEST_PROGRESS_STORAGE_KEY = "investpedia_guest_lesson_progress_v1";
 export const GUEST_NOTES_STORAGE_KEY = "investpedia_guest_study_notes_v1";
+export const PASSING_SCORE_THRESHOLD = 75;
 
 export const LEVEL_ORDER = ["BEGINNER", "INTERMEDIATE", "ADVANCED"];
 
@@ -177,6 +178,77 @@ export const computeCurriculumStats = (
   };
 };
 
+export const sortCoursesByLevel = (courses = []) =>
+  [...(courses || [])].sort((a, b) => {
+    const lvlA = LEVEL_ORDER.indexOf(a.learningLevel || a.level || "BEGINNER");
+    const lvlB = LEVEL_ORDER.indexOf(b.learningLevel || b.level || "BEGINNER");
+    const rankA = lvlA === -1 ? 99 : lvlA;
+    const rankB = lvlB === -1 ? 99 : lvlB;
+    if (rankA !== rankB) return rankA - rankB;
+    return (a.orderIndex || 1) - (b.orderIndex || 1);
+  });
+
+export const getModuleProgressionState = (
+  mod,
+  isAuthenticated = false,
+  guestProgressMap = {}
+) => {
+  if (!mod) {
+    return {
+      lessonsCompleted: false,
+      completedLessonsCount: 0,
+      totalLessonsCount: 0,
+      quizCount: 0,
+      bestQuizScore: null,
+      passingThreshold: PASSING_SCORE_THRESHOLD,
+      quizPassed: true,
+      isModulePassed: false,
+      isUnlocked: true,
+      lockReason: null,
+      prerequisiteModule: null,
+    };
+  }
+
+  const lessons = mod.lessons || [];
+  let completedLessonsCount = 0;
+  for (const les of lessons) {
+    if (
+      getEffectiveLessonStatus(les, isAuthenticated, guestProgressMap) === "COMPLETED"
+    ) {
+      completedLessonsCount += 1;
+    }
+  }
+  const totalLessonsCount = lessons.length;
+  const lessonsCompleted =
+    totalLessonsCount > 0
+      ? completedLessonsCount >= totalLessonsCount
+      : Boolean(mod.isCompleted || mod.lessonsCompleted);
+
+  const quizCount = Number(mod.quizCount || 0);
+  const passingThreshold = Number(mod.passingThreshold || PASSING_SCORE_THRESHOLD);
+  const bestQuizScore =
+    mod.bestQuizScore !== null && mod.bestQuizScore !== undefined
+      ? Number(mod.bestQuizScore)
+      : null;
+  const quizPassed =
+    quizCount === 0 || (bestQuizScore !== null && bestQuizScore >= passingThreshold);
+  const isModulePassed = lessonsCompleted && quizPassed;
+
+  return {
+    lessonsCompleted,
+    completedLessonsCount,
+    totalLessonsCount,
+    quizCount,
+    bestQuizScore,
+    passingThreshold,
+    quizPassed,
+    isModulePassed,
+    isUnlocked: isAuthenticated ? mod.isUnlocked !== false : true,
+    lockReason: mod.lockReason || null,
+    prerequisiteModule: mod.prerequisiteModule || null,
+  };
+};
+
 export const findLessonContextBySlug = (
   courses = [],
   slug,
@@ -187,9 +259,15 @@ export const findLessonContextBySlug = (
     return null;
   }
 
-  for (const course of courses) {
-    const flatLessons = [];
+  const sortedCourses = sortCoursesByLevel(courses);
+  const flatLessons = [];
+  const moduleById = new Map();
+  const courseById = new Map();
+
+  for (const course of sortedCourses) {
+    courseById.set(course.id, course);
     for (const mod of course.modules || []) {
+      moduleById.set(mod.id, mod);
       for (const lesson of mod.lessons || []) {
         flatLessons.push({
           ...lesson,
@@ -199,40 +277,55 @@ export const findLessonContextBySlug = (
             isAuthenticated,
             guestProgressMap
           ),
+          courseId: course.id,
           moduleId: mod.id,
           moduleTitle: mod.title,
           moduleSlug: mod.slug,
           moduleQuizCount: mod.quizCount ?? 0,
+          moduleIsUnlocked: mod.isUnlocked !== false,
           level: lesson.difficultyLevel || mod.level || course.learningLevel,
         });
       }
     }
-
-    let matchIndex = flatLessons.findIndex((l) => l.slug === slug);
-    if (matchIndex === -1) {
-      matchIndex = flatLessons.findIndex((l) => l.moduleSlug === slug);
-    }
-
-    if (matchIndex !== -1) {
-      const targetLesson = flatLessons[matchIndex];
-      const targetModule = (course.modules || []).find(
-        (m) => m.id === targetLesson.moduleId
-      );
-      return {
-        course,
-        module: targetModule || null,
-        lesson: targetLesson,
-        prevLesson: matchIndex > 0 ? flatLessons[matchIndex - 1] : null,
-        nextLesson:
-          matchIndex < flatLessons.length - 1
-            ? flatLessons[matchIndex + 1]
-            : null,
-        courseLessonsFlat: flatLessons,
-      };
-    }
   }
 
-  return null;
+  let matchIndex = flatLessons.findIndex((l) => l.slug === slug);
+  if (matchIndex === -1) {
+    matchIndex = flatLessons.findIndex((l) => l.moduleSlug === slug);
+  }
+
+  if (matchIndex === -1) {
+    return null;
+  }
+
+  const targetLesson = flatLessons[matchIndex];
+  const targetModule = moduleById.get(targetLesson.moduleId) || null;
+  const targetCourse = courseById.get(targetLesson.courseId) || sortedCourses[0] || null;
+  const prevLesson = matchIndex > 0 ? flatLessons[matchIndex - 1] : null;
+  const nextLesson =
+    matchIndex < flatLessons.length - 1 ? flatLessons[matchIndex + 1] : null;
+  const nextModule =
+    nextLesson && nextLesson.moduleId !== targetLesson.moduleId
+      ? moduleById.get(nextLesson.moduleId) || null
+      : null;
+
+  return {
+    course: targetCourse,
+    module: targetModule,
+    lesson: targetLesson,
+    prevLesson,
+    nextLesson,
+    nextModule,
+    isNextLessonDifferentModule: Boolean(
+      nextLesson && nextLesson.moduleId !== targetLesson.moduleId
+    ),
+    currentModuleProgression: getModuleProgressionState(
+      targetModule,
+      isAuthenticated,
+      guestProgressMap
+    ),
+    courseLessonsFlat: flatLessons.filter((l) => l.courseId === targetLesson.courseId),
+  };
 };
 
 export const getRecommendedNextLesson = (
@@ -241,10 +334,14 @@ export const getRecommendedNextLesson = (
   guestProgressMap = {}
 ) => {
   let firstUnfinished = null;
+  let firstUnpassedQuizLesson = null;
 
-  for (const course of courses) {
+  for (const course of sortCoursesByLevel(courses)) {
     for (const mod of course.modules || []) {
-      for (const lesson of mod.lessons || []) {
+      if (isAuthenticated && mod.isUnlocked === false) continue;
+
+      const lessons = mod.lessons || [];
+      for (const lesson of lessons) {
         const status = getEffectiveLessonStatus(
           lesson,
           isAuthenticated,
@@ -265,8 +362,28 @@ export const getRecommendedNextLesson = (
           firstUnfinished = enriched;
         }
       }
+
+      const prog = getModuleProgressionState(mod, isAuthenticated, guestProgressMap);
+      if (
+        !firstUnpassedQuizLesson &&
+        lessons.length > 0 &&
+        prog.lessonsCompleted &&
+        prog.quizCount > 0 &&
+        !prog.quizPassed
+      ) {
+        const firstLes = lessons[0];
+        firstUnpassedQuizLesson = {
+          ...firstLes,
+          title: getDisplayLessonTitle(firstLes, mod),
+          courseTitle: course.title,
+          moduleTitle: mod.title,
+          level: firstLes.difficultyLevel || mod.level || course.learningLevel,
+          progressStatus: "COMPLETED",
+          needsQuizPass: true,
+        };
+      }
     }
   }
 
-  return firstUnfinished;
+  return firstUnfinished || firstUnpassedQuizLesson;
 };
