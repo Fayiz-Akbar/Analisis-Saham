@@ -17,6 +17,7 @@ export default function UserLearningPage({
   initialLessonSlug = null,
   onLearningRouteChange = null,
   onLessonSlugChange = null,
+  onOpenFullAiChat = null,
 }) {
   const { user, isAuthenticated, isLoading: isAuthLoading, openAuthModal } =
     useAuth();
@@ -456,6 +457,7 @@ export default function UserLearningPage({
             isUpdatingProgress={isUpdatingProgress}
             progressFeedback={progressFeedback}
             onOpenQuiz={handleOpenQuiz}
+            onOpenTutor={() => setTutorOpen(true)}
             onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
           />
         </div>
@@ -466,6 +468,7 @@ export default function UserLearningPage({
           <AiTutorDrawer
             expanded={tutorOpen}
             onExpandedChange={setTutorOpen}
+            onOpenFullAiChat={onOpenFullAiChat}
             activeCourse={activeCourse}
             lessonDetail={lessonDetail}
           />

@@ -8,6 +8,7 @@ import {
   FileQuestion,
   Loader2,
   Menu,
+  MessageSquare,
   RefreshCw,
 } from "lucide-react";
 import {
@@ -30,6 +31,7 @@ export default function LearningLessonReader({
   isUpdatingProgress,
   progressFeedback,
   onOpenQuiz,
+  onOpenTutor = null,
   onOpenMobileSidebar,
 }) {
   if (isLoading) {
@@ -145,6 +147,16 @@ export default function LearningLessonReader({
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Selesai</span>
             </span>
+          )}
+          {onOpenTutor && (
+            <button
+              type="button"
+              onClick={onOpenTutor}
+              className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#141414] hover:bg-slate-50 dark:hover:bg-[#1c1c1c] font-sans text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-[#e3252f]" aria-hidden="true" />
+              <span>Tanya Tutor</span>
+            </button>
           )}
         </div>
       </div>
