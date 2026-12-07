@@ -103,7 +103,13 @@ export default function UserLearningPage({
       }
       if (!isAuthenticated) {
         pendingTargetRef.current = { view: "lesson", lessonSlug: slug };
-        openAuthModal("login");
+        openAuthModal("login", {
+          returnRoute: {
+            tab: "learning",
+            learningView: "lesson",
+            lessonSlug: slug,
+          },
+        });
         return;
       }
       navigateLearning({ view: "lesson", lessonSlug: slug });
@@ -114,7 +120,13 @@ export default function UserLearningPage({
   const handleOpenWorkspace = useCallback(() => {
     if (!isAuthenticated) {
       pendingTargetRef.current = { view: "auto", lessonSlug: null };
-      openAuthModal("login");
+      openAuthModal("login", {
+        returnRoute: {
+          tab: "learning",
+          learningView: "dashboard",
+          lessonSlug: null,
+        },
+      });
       return;
     }
     navigateLearning({ view: "auto", lessonSlug: null });

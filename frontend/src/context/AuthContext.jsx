@@ -18,7 +18,7 @@ const getInitialCachedUser = () => {
   }
 };
 
-export function AuthProvider({ children }) {
+export function AuthProvider({ children, onRequireAuth = null }) {
   const [token, setToken] = useState(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
@@ -130,9 +130,16 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
-  const openAuthModal = useCallback((mode = "login") => {
-    setAuthModalMode(mode);
-  }, []);
+  const openAuthModal = useCallback(
+    (mode = "login", options = null) => {
+      if (typeof onRequireAuth === "function") {
+        onRequireAuth(mode, options);
+        return;
+      }
+      setAuthModalMode(mode);
+    },
+    [onRequireAuth]
+  );
 
   const closeAuthModal = useCallback(() => {
     setAuthModalMode(null);
