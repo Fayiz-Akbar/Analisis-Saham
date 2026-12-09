@@ -151,6 +151,7 @@ export default function MarketSentimentPage({
 
             <SectorRotationAndAiSection
               sectors={data.sectors}
+              sectorRotationByPeriod={data.sectorRotationByPeriod}
               onOpenSectorScreener={onOpenSectorScreener}
               partial={sectionStatus?.domestic?.available === false}
             />

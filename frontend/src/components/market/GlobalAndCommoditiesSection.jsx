@@ -111,6 +111,9 @@ const CELL_CLASS = `min-w-0 border-r border-b p-4 flex flex-col justify-between 
 
 function GlobalIndexCell({ item }) {
   const tone = getDeltaTone(item.changePercent);
+  const chartRangeLabel =
+    item.sparklineWindowLabel ||
+    (Array.isArray(item.sparkline) && item.sparkline.length <= 2 ? "1H" : "5H");
   return (
     <div className={CELL_CLASS}>
       <div className="min-w-0">
@@ -126,14 +129,22 @@ function GlobalIndexCell({ item }) {
           <p className="text-[15px] font-bold text-slate-950 dark:text-white">
             {formatMarketNumber(item.value, item.decimals ?? 2)}
           </p>
-          <p className={`text-xs font-semibold ${tone.text}`}>
+          <p className={`text-xs font-semibold ${tone.text}`} title="Perubahan 1 hari terakhir">
             {formatSignedPct(item.changePercent)}
+            <span className="ml-1 font-sans text-[11px] font-normal text-slate-500 dark:text-slate-400">
+              1H
+            </span>
           </p>
         </div>
       </div>
 
-      <div className="text-slate-400 dark:text-slate-500">
-        <MiniTrendChart values={item.sparkline} strokeColor={tone.stroke} />
+      <div className="space-y-1">
+        <div className="text-slate-400 dark:text-slate-500">
+          <MiniTrendChart values={item.sparkline} strokeColor={tone.stroke} />
+        </div>
+        <p className="text-right text-[11px] text-slate-500 dark:text-slate-400">
+          Grafik {chartRangeLabel === "1B" ? "1 bulan" : chartRangeLabel === "1H" ? "1 hari" : "5 hari"}
+        </p>
       </div>
     </div>
   );
@@ -143,6 +154,9 @@ function CommodityCell({ item, onSelectStock, onOpenSectorScreener }) {
   const tone = getDeltaTone(item.changePercent, { invertPolarity: Boolean(item.invertPolarity) });
   const pricePrefix = item.code === "USDIDR" ? "Rp " : "US$";
   const tickers = Array.isArray(item.relatedTickers) ? item.relatedTickers : [];
+  const chartRangeLabel =
+    item.sparklineWindowLabel ||
+    (Array.isArray(item.sparkline) && item.sparkline.length <= 2 ? "1H" : "5H");
 
   return (
     <div className={CELL_CLASS}>
@@ -160,14 +174,22 @@ function CommodityCell({ item, onSelectStock, onOpenSectorScreener }) {
             {pricePrefix}
             {formatMarketNumber(item.price, item.decimals ?? 2)}
           </p>
-          <p className={`text-xs font-semibold ${tone.text}`}>
+          <p className={`text-xs font-semibold ${tone.text}`} title="Perubahan 1 hari terakhir">
             {formatSignedPct(item.changePercent)}
+            <span className="ml-1 font-sans text-[11px] font-normal text-slate-500 dark:text-slate-400">
+              1H
+            </span>
           </p>
         </div>
       </div>
 
-      <div className="text-slate-400 dark:text-slate-500">
-        <MiniTrendChart values={item.sparkline} strokeColor={tone.stroke} />
+      <div className="space-y-1">
+        <div className="text-slate-400 dark:text-slate-500">
+          <MiniTrendChart values={item.sparkline} strokeColor={tone.stroke} />
+        </div>
+        <p className="text-right text-[11px] text-slate-500 dark:text-slate-400">
+          Grafik {chartRangeLabel === "1B" ? "1 bulan" : chartRangeLabel === "1H" ? "1 hari" : "5 hari"}
+        </p>
       </div>
 
       {item.invertPolarity ? (
@@ -227,14 +249,14 @@ export default function GlobalAndCommoditiesSection({
           Bursa global dan komoditas
         </h2>
         <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-          Perubahan harian yang biasanya ikut menggerakkan IHSG
+          Perubahan 1 hari (vs penutupan sesi sebelumnya) dengan grafik pergerakan 5 hari terakhir
         </p>
       </div>
 
       <div className="mt-3">
         <BlockHeader
           title="Indeks bursa global"
-          note="Amerika Serikat dan Asia Pasifik"
+          note="Amerika Serikat & Asia Pasifik (perubahan 1H, grafik 5H)"
           partial={sectionStatus?.globalIndices?.available === false}
         />
         {globalIndices.length === 0 ? (
@@ -257,7 +279,7 @@ export default function GlobalAndCommoditiesSection({
       <div className={`border-t ${HAIRLINE}`}>
         <BlockHeader
           title="Komoditas dan nilai tukar"
-          note="Emiten IDX yang paling terpengaruh"
+          note="Perubahan 1H & emiten IDX yang paling terpengaruh"
           partial={sectionStatus?.commodities?.available === false}
         />
         {commodities.length === 0 ? (

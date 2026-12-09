@@ -22,10 +22,12 @@ const USER_AGENT =
 const GLOBAL_INDICES_CACHE_KEY = "market_global_indices_v2";
 const COMMODITIES_CACHE_KEY = "market_commodities_v2";
 const IDX80_HISTORY_CACHE_KEY = "idx80_historical_6mo_v1";
+const IDX80_SECTOR_ROTATION_CACHE_KEY = "idx80_sector_rotation_horizons_v1";
 export const MARKET_CONTEXT_BUCKET_KEY = "context_bucket_market_economic_summary";
 const GLOBAL_INDICES_TTL_MS = 4 * 60 * 1000; // 4 menit (BR-MKT-003)
 const COMMODITIES_TTL_MS = 15 * 60 * 1000; // 15 menit (BR-MKT-003)
 const IDX80_HISTORY_TTL_MS = 30 * 60 * 1000; // 30 menit histori 6 bulan IDX80 untuk Fear & Greed historis
+const IDX80_SECTOR_ROTATION_TTL_MS = 30 * 60 * 1000; // 30 menit rotasi sektor multi-rentang (1H-12B)
 const CONTEXT_BUCKET_TTL_MS = 15 * 60 * 1000; // 15 menit Context Data Bucket
 const DEFAULT_GEMINI_MODEL = "gemini-1.5-flash";
 
@@ -214,11 +216,13 @@ async function fetchYahooChartRaw(ticker, range, interval, { fetchImpl = fetch, 
 async function fetchYahooQuoteSnapshot(ticker, { fetchImpl = fetch, timeoutMs = 6500 } = {}) {
   // Utamakan data intraday 30m (5 hari) agar sparkline kaya & mencerminkan fluktuasi asli,
   // fallback ke 1d (1 bulan, ~22 titik) bila instrumen futures tidak menyediakan bar 30m.
+  let sparklineWindow = "5H";
   let data = await fetchYahooChartRaw(ticker, "5d", "30m", { fetchImpl, timeoutMs }).catch(() => null);
   if (!data || data.points.length < 8) {
     const daily = await fetchYahooChartRaw(ticker, "1mo", "1d", { fetchImpl, timeoutMs });
     if (daily && daily.points.length > (data?.points?.length || 0)) {
       data = daily;
+      sparklineWindow = "1B";
     }
   }
   if (!data) return null;
@@ -269,6 +273,7 @@ async function fetchYahooQuoteSnapshot(ticker, { fetchImpl = fetch, timeoutMs = 
 
   const sparkline =
     closes.length >= 2 ? downsampleSeries(closes, 48) : [prevDailyClose, latestPrice];
+  const sparklineWindowLabel = closes.length < 3 ? "1H" : sparklineWindow;
 
   return {
     value: latestPrice,
@@ -282,6 +287,7 @@ async function fetchYahooQuoteSnapshot(ticker, { fetchImpl = fetch, timeoutMs = 
       ? Number(meta.regularMarketDayLow)
       : Math.min(...sparkline),
     sparkline,
+    sparklineWindowLabel,
   };
 }
 
@@ -357,6 +363,7 @@ export async function getGlobalIndicesSnapshot({ forceRefresh = false, fetchImpl
             changePercent: snap.changePercent,
             previousClose: Number(snap.previousClose.toFixed(def.decimals)),
             sparkline: snap.sparkline.map((v) => Number(v.toFixed(def.decimals))),
+            sparklineWindowLabel: snap.sparklineWindowLabel,
           };
         })
       );
@@ -393,6 +400,7 @@ export async function getCommoditiesSnapshot({ forceRefresh = false, fetchImpl =
             relatedSectorLabel: def.relatedSectorLabel,
             relatedTickers: def.relatedTickers,
             sparkline: snap.sparkline.map((v) => Number(v.toFixed(def.decimals))),
+            sparklineWindowLabel: snap.sparklineWindowLabel,
           };
         })
       );
@@ -449,6 +457,174 @@ export async function fetchIdx80HistoricalSeries({ forceRefresh = false, fetchIm
       return [];
     },
   });
+}
+
+const SECTOR_HORIZON_OFFSETS = [
+  { id: "1d", offset: 1 },
+  { id: "1w", offset: 5 },
+  { id: "1m", offset: 21 },
+  { id: "3m", offset: 63 },
+  { id: "6m", offset: 126 },
+  { id: "1y", offset: null },
+];
+
+/**
+ * Ambil rata-rata perubahan tiap sektor IDX80 untuk 6 rentang waktu (1H, 1M, 1B, 3B, 6B, 12B)
+ * langsung dari data penutupan 1 tahun Yahoo Finance, di-cache 30 menit di api_cache.
+ */
+export async function getIdx80SectorRotationByPeriod(
+  stockRows = [],
+  { forceRefresh = false, fetchImpl = fetch } = {}
+) {
+  let staleData = null;
+  try {
+    const cached = await prisma.apiCache.findUnique({
+      where: { endpointKey: IDX80_SECTOR_ROTATION_CACHE_KEY },
+    });
+    if (cached?.responseData && typeof cached.responseData === "object") {
+      staleData = cached.responseData;
+      const isFresh = !forceRefresh && new Date(cached.expiresAt) > new Date();
+      if (isFresh && Array.isArray(staleData["1d"]) && staleData["1d"].length > 0) {
+        return staleData;
+      }
+    }
+  } catch {
+    // Lanjut fetch live jika gagal baca cache
+  }
+
+  const list = Array.isArray(stockRows) ? stockRows : [];
+  if (list.length === 0) return staleData || null;
+
+  const stockReturns = [];
+  const batchSize = 16;
+  for (let i = 0; i < list.length; i += batchSize) {
+    const chunk = list.slice(i, i + batchSize);
+    const settled = await Promise.allSettled(
+      chunk.map(async (row) => {
+        const ticker = `${row.symbol}.JK`;
+        const { meta, points } = await fetchYahooChartRaw(ticker, "1y", "1d", {
+          fetchImpl,
+          timeoutMs: 6500,
+        });
+        const closes = points.map((p) => p.close);
+        if (closes.length < 2) return null;
+        const latest = Number.isFinite(Number(meta?.regularMarketPrice))
+          ? Number(meta.regularMarketPrice)
+          : closes[closes.length - 1];
+        if (!Number.isFinite(latest) || latest <= 0) return null;
+
+        const prev1d =
+          Number.isFinite(Number(meta?.regularMarketPreviousClose)) &&
+          Number(meta.regularMarketPreviousClose) > 0
+            ? Number(meta.regularMarketPreviousClose)
+            : closes[closes.length - 2];
+
+        const returns = {};
+        for (const h of SECTOR_HORIZON_OFFSETS) {
+          let base = null;
+          if (h.id === "1d") {
+            base = prev1d;
+          } else if (h.offset === null) {
+            base = closes[0];
+          } else {
+            const idx = Math.max(0, closes.length - 1 - h.offset);
+            base = closes[idx];
+          }
+          if (Number.isFinite(base) && base > 0) {
+            returns[h.id] = Number((((latest - base) / base) * 100).toFixed(2));
+          }
+        }
+        return {
+          symbol: row.symbol,
+          sector: row.sector || "Lainnya",
+          sectorLabel: SECTOR_LABELS_ID[row.sector] || row.sector || "Lainnya",
+          returns,
+        };
+      })
+    );
+    for (const r of settled) {
+      if (r.status === "fulfilled" && r.value) {
+        stockReturns.push(r.value);
+      }
+    }
+  }
+
+  if (stockReturns.length === 0) {
+    return staleData || null;
+  }
+
+  const byPeriod = {};
+  for (const h of SECTOR_HORIZON_OFFSETS) {
+    const buckets = new Map();
+    for (const st of stockReturns) {
+      const pct = st.returns[h.id];
+      if (!Number.isFinite(pct)) continue;
+      if (!buckets.has(st.sector)) {
+        buckets.set(st.sector, {
+          sector: st.sector,
+          sectorLabel: st.sectorLabel,
+          stockCount: 0,
+          advancing: 0,
+          declining: 0,
+          unchanged: 0,
+          changeSum: 0,
+          bestStock: null,
+          worstStock: null,
+        });
+      }
+      const b = buckets.get(st.sector);
+      b.stockCount += 1;
+      if (pct > 0.005) b.advancing += 1;
+      else if (pct < -0.005) b.declining += 1;
+      else b.unchanged += 1;
+      b.changeSum += pct;
+      if (!b.bestStock || pct > b.bestStock.changePercent) {
+        b.bestStock = { symbol: st.symbol, changePercent: pct };
+      }
+      if (!b.worstStock || pct < b.worstStock.changePercent) {
+        b.worstStock = { symbol: st.symbol, changePercent: pct };
+      }
+    }
+
+    byPeriod[h.id] = Array.from(buckets.values())
+      .map((b) => {
+        const avgChange = b.stockCount > 0 ? Number((b.changeSum / b.stockCount).toFixed(2)) : 0;
+        const leader = avgChange >= 0 ? b.bestStock : b.worstStock;
+        return {
+          sector: b.sector,
+          sectorLabel: b.sectorLabel,
+          stockCount: b.stockCount,
+          advancing: b.advancing,
+          declining: b.declining,
+          unchanged: b.unchanged,
+          avgChangePercent: avgChange,
+          leaderSymbol: leader?.symbol || null,
+          leaderChangePercent: leader?.changePercent ?? 0,
+        };
+      })
+      .sort((a, b) => b.avgChangePercent - a.avgChangePercent);
+  }
+
+  try {
+    await prisma.apiCache.upsert({
+      where: { endpointKey: IDX80_SECTOR_ROTATION_CACHE_KEY },
+      update: {
+        responseData: byPeriod,
+        fetchedAt: new Date(),
+        expiresAt: new Date(Date.now() + IDX80_SECTOR_ROTATION_TTL_MS),
+      },
+      create: {
+        provider: "yahoo_finance",
+        endpointKey: IDX80_SECTOR_ROTATION_CACHE_KEY,
+        responseData: byPeriod,
+        expiresAt: new Date(Date.now() + IDX80_SECTOR_ROTATION_TTL_MS),
+      },
+    });
+  } catch {
+    // Abaikan jika gagal simpan cache
+  }
+
+  return byPeriod;
 }
 
 export function computeIdx80BreadthSectorsAndMovers(stockRows = []) {
@@ -1664,7 +1840,7 @@ export async function getMarketSentimentDashboard({
 } = {}) {
   const targetDomestic =
     index === "IHSG" || index === "^JKSE" ? "^JKSE" : "IDX80";
-  const dashboardCacheKey = `market_sentiment_dashboard_v4:${targetDomestic}:${period}`;
+  const dashboardCacheKey = `market_sentiment_dashboard_v5:${targetDomestic}:${period}`;
 
   // Langkah 2A: Cek cache dasbor terpadu (hanya kembalikan cache bila snapshot sebelumnya lengkap)
   if (!forceRefresh) {
@@ -1708,7 +1884,17 @@ export async function getMarketSentimentDashboard({
       }).catch(() => []),
     ]);
 
-  const { breadth, sectors, movers } = computeIdx80BreadthSectorsAndMovers(idx80Rows);
+  const { breadth, sectors: dbSectors, movers } = computeIdx80BreadthSectorsAndMovers(idx80Rows);
+
+  // Ambil performa rotasi sektor multi-rentang (1H, 1M, 1B, 3B, 6B, 12B) dari data live 1 tahun Yahoo Finance
+  const sectorRotationByPeriod =
+    (await getIdx80SectorRotationByPeriod(idx80Rows, { forceRefresh }).catch(() => null)) || {
+      "1d": dbSectors,
+    };
+  const sectors =
+    Array.isArray(sectorRotationByPeriod["1d"]) && sectorRotationByPeriod["1d"].length > 0
+      ? sectorRotationByPeriod["1d"]
+      : dbSectors;
 
   // Langkah 3: Preprocessing Berita 7 Hari Terakhir (target 35-70 unik, maks 3 per emiten, 4 kategori)
   const nowMs = Date.now();
@@ -1790,6 +1976,7 @@ export async function getMarketSentimentDashboard({
     globalIndices,
     commodities,
     sectors,
+    sectorRotationByPeriod,
     movers,
     macroNews: credibleMacroNews,
     newsSentiment,
