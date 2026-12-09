@@ -7,6 +7,8 @@ export function useMarketSentiment({ initialPeriod = "1m", initialIndex = "IHSG"
   const [data, setData] = useState(null);
   const [loadedKey, setLoadedKey] = useState("");
   const [error, setError] = useState(null);
+  const [errorCode, setErrorCode] = useState(null);
+  const [missingSources, setMissingSources] = useState([]);
   const [reloadNonce, setReloadNonce] = useState(0);
   const forceRefreshRef = useRef(false);
 
@@ -31,10 +33,22 @@ export function useMarketSentiment({ initialPeriod = "1m", initialIndex = "IHSG"
         if (controller.signal.aborted) return;
         setData(res?.data || null);
         setError(null);
+        setErrorCode(null);
+        setMissingSources([]);
       })
       .catch((err) => {
         if (err?.name === "AbortError") return;
-        setError(err?.message || "Gagal memuat data Market & Sentiment dari server.");
+        const code = err?.code || null;
+        setErrorCode(code);
+        if (code === "INCOMPLETE_MARKET_DATA") {
+          setData(null);
+          setError("Data pasar belum lengkap");
+          const sources = err?.payload?.error?.details?.missingSources || [];
+          setMissingSources(Array.isArray(sources) ? sources : []);
+        } else {
+          setError(err?.message || "Gagal memuat data Market & Sentiment dari server.");
+          setMissingSources([]);
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -80,6 +94,8 @@ export function useMarketSentiment({ initialPeriod = "1m", initialIndex = "IHSG"
     isLoading: isLoading && !data,
     isRefreshing: isLoading && Boolean(data),
     error,
+    errorCode,
+    missingSources,
     refreshMarket,
     isAnalyzingAi,
     aiError,

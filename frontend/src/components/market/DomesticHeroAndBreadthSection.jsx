@@ -66,6 +66,112 @@ function DomesticChartTooltip({ active, payload }) {
   );
 }
 
+function SentimentSemiGauge({ score = 50, sentimentLabel = "Netral", sentimentCode = "NEUTRAL", isDarkMode = true }) {
+  const clamped = Math.max(0, Math.min(100, Number.isFinite(Number(score)) ? Number(score) : 50));
+  const cx = 110;
+  const cy = 96;
+  const radius = 76;
+
+  const pointOnArc = (pct, r = radius) => {
+    const angleRad = Math.PI * (1 - pct / 100);
+    return {
+      x: cx + r * Math.cos(angleRad),
+      y: cy - r * Math.sin(angleRad),
+    };
+  };
+
+  const describeArc = (startPct, endPct) => {
+    const start = pointOnArc(startPct);
+    const end = pointOnArc(endPct);
+    return `M ${start.x.toFixed(1)} ${start.y.toFixed(1)} A ${radius} ${radius} 0 0 1 ${end.x.toFixed(1)} ${end.y.toFixed(1)}`;
+  };
+
+  const needleTip = pointOnArc(clamped, radius - 14);
+  const needleColor = isDarkMode ? "#f8fafc" : "#0f172a";
+
+  return (
+    <div className="flex flex-col items-center">
+      <svg
+        viewBox="0 0 220 118"
+        className="w-full max-w-[220px] h-auto select-none"
+        role="img"
+        aria-label={`Skor sentimen pasar ${clamped} dari 100 (${sentimentLabel})`}
+      >
+        {/* Zona Negatif (0 - 38) */}
+        <path
+          d={describeArc(0, 38)}
+          fill="none"
+          stroke={isDarkMode ? "#f87171" : "#e11d48"}
+          strokeWidth="10"
+          strokeOpacity={sentimentCode === "NEGATIVE" ? 0.95 : 0.3}
+        />
+        {/* Zona Netral (41 - 59) */}
+        <path
+          d={describeArc(41, 59)}
+          fill="none"
+          stroke={isDarkMode ? "#fbbf24" : "#d97706"}
+          strokeWidth="10"
+          strokeOpacity={sentimentCode === "NEUTRAL" ? 0.95 : 0.3}
+        />
+        {/* Zona Positif (62 - 100) */}
+        <path
+          d={describeArc(62, 100)}
+          fill="none"
+          stroke={isDarkMode ? "#34d399" : "#10b981"}
+          strokeWidth="10"
+          strokeOpacity={sentimentCode === "POSITIVE" ? 0.95 : 0.3}
+        />
+
+        {/* Jarum Indikator */}
+        <line
+          x1={cx}
+          y1={cy}
+          x2={needleTip.x}
+          y2={needleTip.y}
+          stroke={needleColor}
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+        <circle cx={cx} cy={cy} r="4" fill={needleColor} />
+
+        {/* Label Skala Ujung */}
+        <text
+          x="22"
+          y="112"
+          fontSize="10"
+          fill={isDarkMode ? "#94a3b8" : "#64748b"}
+          textAnchor="middle"
+        >
+          Negatif
+        </text>
+        <text
+          x="110"
+          y="11"
+          fontSize="10"
+          fill={isDarkMode ? "#94a3b8" : "#64748b"}
+          textAnchor="middle"
+        >
+          Netral
+        </text>
+        <text
+          x="198"
+          y="112"
+          fontSize="10"
+          fill={isDarkMode ? "#94a3b8" : "#64748b"}
+          textAnchor="middle"
+        >
+          Positif
+        </text>
+      </svg>
+
+      <div className="-mt-3 flex items-baseline gap-1.5 font-mono tabular-nums">
+        <span className="text-2xl font-extrabold text-slate-950 dark:text-white">{clamped}</span>
+        <span className="text-xs text-slate-400 dark:text-slate-500">/ 100</span>
+      </div>
+    </div>
+  );
+}
+
 export default function DomesticHeroAndBreadthSection({
   domesticIndexData,
   breadth,
@@ -364,15 +470,15 @@ export default function DomesticHeroAndBreadthSection({
           </div>
         </div>
 
-        {/* Bagian Bawah: Barometer Sentimen Makro & Berita Kredibel */}
+        {/* Bagian Bawah: Skor & Indikator Gauge Sentimen Pasar */}
         <div className="pt-4 border-t border-slate-200 dark:border-white/[0.08] space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-                Barometer Sentimen Pasar
+                Skor &amp; Indikator Sentimen Pasar
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Gabungan arah indeks, lebar pasar, dan {newsSentiment?.total || 0} berita kredibel
+                Agregasi IHSG, pasar global, dan {newsSentiment?.total || 0} berita makro kredibel
               </p>
             </div>
             <span
@@ -384,37 +490,41 @@ export default function DomesticHeroAndBreadthSection({
             </span>
           </div>
 
-          <div className="h-2 w-full rounded-sm overflow-hidden flex gap-0.5 bg-slate-100 dark:bg-white/[0.05]">
-            {posNewsPct > 0 && (
-              <div
-                className="h-full bg-emerald-500 dark:bg-[#34d399]"
-                style={{ width: `${posNewsPct}%` }}
-              />
-            )}
-            {neuNewsPct > 0 && (
-              <div
-                className="h-full bg-slate-400 dark:bg-slate-500"
-                style={{ width: `${neuNewsPct}%` }}
-              />
-            )}
-            {negNewsPct > 0 && (
-              <div
-                className="h-full bg-rose-500 dark:bg-[#f87171]"
-                style={{ width: `${negNewsPct}%` }}
-              />
-            )}
-          </div>
+          <SentimentSemiGauge
+            score={synthesis?.gaugeScore ?? 50}
+            sentimentLabel={synthesis?.sentiment || newsSentiment?.label || "Netral"}
+            sentimentCode={synthesis?.sentimentCode || "NEUTRAL"}
+            isDarkMode={isDarkMode}
+          />
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
-            <span className="text-emerald-600 dark:text-[#34d399] font-semibold">
-              {newsSentiment?.positive ?? 0} Positif ({posNewsPct.toFixed(0)}%)
-            </span>
-            <span className="text-slate-600 dark:text-slate-400">
-              {newsSentiment?.neutral ?? 0} Netral
-            </span>
-            <span className="text-rose-600 dark:text-[#f87171] font-semibold">
-              {newsSentiment?.negative ?? 0} Negatif ({negNewsPct.toFixed(0)}%)
-            </span>
+          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-white/[0.06] text-xs font-mono tabular-nums">
+            <div>
+              <p className="font-sans text-[10px] text-slate-500 dark:text-slate-400">Positif</p>
+              <p className="text-emerald-600 dark:text-[#34d399] font-bold">
+                {newsSentiment?.positive ?? 0}{" "}
+                <span className="text-[10px] font-normal opacity-80">
+                  ({posNewsPct.toFixed(0)}%)
+                </span>
+              </p>
+            </div>
+            <div className="text-center">
+              <p className="font-sans text-[10px] text-slate-500 dark:text-slate-400">Netral</p>
+              <p className="text-slate-700 dark:text-slate-300 font-bold">
+                {newsSentiment?.neutral ?? 0}{" "}
+                <span className="text-[10px] font-normal opacity-80">
+                  ({neuNewsPct.toFixed(0)}%)
+                </span>
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="font-sans text-[10px] text-slate-500 dark:text-slate-400">Negatif</p>
+              <p className="text-rose-600 dark:text-[#f87171] font-bold">
+                {newsSentiment?.negative ?? 0}{" "}
+                <span className="text-[10px] font-normal opacity-80">
+                  ({negNewsPct.toFixed(0)}%)
+                </span>
+              </p>
+            </div>
           </div>
         </div>
       </div>

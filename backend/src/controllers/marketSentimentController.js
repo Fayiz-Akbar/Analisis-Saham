@@ -33,7 +33,10 @@ export const getMarketSentiment = async (req, res) => {
     return sendSuccess(res, 200, "Data sentimen dan pasar berhasil diambil.", data);
   } catch (error) {
     if (error instanceof AppError) {
-      return sendError(res, error.statusCode, error.message, { code: error.code });
+      return sendError(res, error.statusCode, error.message, {
+        code: error.code,
+        ...(error.details ? { details: error.details } : {}),
+      });
     }
     console.error("[MarketSentimentController.getMarketSentiment]:", error);
     return sendError(res, 500, "Gagal memuat ringkasan pasar dan sentimen saat ini.");
@@ -61,7 +64,10 @@ export const postAiMarketAnalysis = async (req, res) => {
     return sendSuccess(res, 200, "Sintesis sentimen pasar berhasil disusun.", result);
   } catch (error) {
     if (error instanceof AppError) {
-      return sendError(res, error.statusCode, error.message, { code: error.code });
+      return sendError(res, error.statusCode, error.message, {
+        code: error.code,
+        ...(error.details ? { details: error.details } : {}),
+      });
     }
     console.error("[MarketSentimentController.postAiMarketAnalysis]:", error);
     return sendError(res, 500, "Gagal menyusun analisis sentimen pasar saat ini.");

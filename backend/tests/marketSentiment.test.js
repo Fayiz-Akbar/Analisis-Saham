@@ -6,8 +6,12 @@ import {
   analyzeMacroMarketSentiment,
   buildDeterministicMacroSynthesis,
   computeIdx80BreadthSectorsAndMovers,
+  getMarketContextBucket,
+  preprocessMacroNewsArticles,
   summarizeMacroNewsSentiment,
+  validateMarketDataCompleteness,
 } from "../src/services/marketSentimentService.js";
+import { classifySentiment } from "../src/services/newsService.js";
 
 let server;
 let apiBase;
@@ -99,9 +103,79 @@ describe("marketSentimentService unit tests", () => {
     );
 
     assert.equal(syn.sentiment, "Positif");
+    assert.ok(syn.gaugeScore >= 60 && syn.gaugeScore <= 100);
     assert.ok(syn.mainFactors.length >= 3);
     assert.ok(!syn.summary.includes("—"));
     assert.ok(syn.mainFactors.every((f) => !f.includes("—")));
+  });
+
+  it("melakukan preprocessing berita makro/geopolitik, validasi kelengkapan data, dan zero-shot Gemini sentiment", async () => {
+    const now = new Date().toISOString();
+    const preprocessed = preprocessMacroNewsArticles([
+      {
+        title: "<b>Home › Investasi ›</b> BI Rate Tetap di Level 6%, Inflasi Terkendali",
+        description: "Bank Indonesia menjaga suku bunga acuan di tengah dinamika ekonomi.",
+        source: "Kontan",
+        url: "https://nasional.kontan.co.id/1",
+        publishedAt: now,
+      },
+      {
+        title: "Konflik Geopolitik Timur Tengah Tekan Harga Minyak Dunia",
+        description: "Ketegangan geopolitik mendorong fluktuasi komoditas energi.",
+        source: "CNBC Indonesia",
+        url: "https://www.cnbcindonesia.com/2",
+        publishedAt: now,
+      },
+      {
+        title: "Resep Masakan Viral Akhir Pekan",
+        description: "Tips kuliner santai bersama keluarga.",
+        source: "Kompas",
+        url: "https://kompas.com/3",
+        publishedAt: now,
+      },
+      {
+        title: "IHSG Menguat Tajam",
+        description: "Artikel dari situs blog tidak terverifikasi.",
+        source: "Journalarta",
+        url: "https://journalarta.com/4",
+        publishedAt: now,
+      },
+    ]);
+
+    assert.equal(preprocessed.length, 2);
+    assert.equal(preprocessed[0].macroTopic, "Suku Bunga");
+    assert.ok(!preprocessed[0].title.includes("<b>"));
+    assert.equal(preprocessed[1].macroTopic, "Geopolitik");
+
+    // Uji Langkah 5: Validasi kelengkapan data saat salah satu API gagal merespons
+    const incomplete = validateMarketDataCompleteness({
+      domesticIndex: { price: 7200, chartData: [{ price: 7200 }] },
+      breadth: { totalConstituents: 80 },
+      globalIndices: [],
+      commodities: [{ code: "GOLD", price: 2700 }],
+      macroNews: preprocessed,
+    });
+    assert.equal(incomplete.isComplete, false);
+    assert.equal(incomplete.message, "Data pasar belum lengkap");
+    assert.ok(incomplete.missingSources.includes("Indeks Bursa Global"));
+
+    // Uji zero-shot prompting Gemini API (Muhammad & Rospocher, 2025) dengan systemInstruction terisolasi
+    let sentHeaderKey = null;
+    const zeroShot = await classifySentiment("BI Rate Ditahan dan Inflasi Terkendali", "", {
+      env: { GEMINI_API_KEY: "test-zero-shot-key" },
+      fetchImpl: async (_url, opts) => {
+        sentHeaderKey = opts.headers["x-goog-api-key"];
+        return {
+          ok: true,
+          json: async () => ({
+            candidates: [{ content: { parts: [{ text: "POSITIVE" }] } }],
+          }),
+        };
+      },
+    });
+    assert.equal(sentHeaderKey, "test-zero-shot-key");
+    assert.equal(zeroShot.label, "POSITIVE");
+    assert.equal(zeroShot.method, "gemini-zero-shot");
   });
 
   it("mengisolasi systemInstruction Gemini dan menahan output yang melanggar BR-MKT-001 (rekomendasi beli/jual)", async () => {
@@ -205,7 +279,29 @@ describe("GET /api/stocks/market-sentiment & POST /api/ai/market-analysis integr
     assert.ok(Array.isArray(json.data.sectors));
     assert.ok(Array.isArray(json.data.movers.topGainers));
     assert.ok(Array.isArray(json.data.macroNews));
+    assert.ok(json.data.macroNews.length > 0);
+    assert.ok(typeof json.data.macroNews[0].macroTopic === "string");
+    assert.ok(json.data.dataCompleteness?.isComplete === true);
     assert.ok(json.data.synthesis && Array.isArray(json.data.synthesis.mainFactors));
+    assert.ok(typeof json.data.synthesis.gaugeScore === "number");
+
+    // Verifikasi Langkah 6: Context Data Bucket tersimpan dan terbaca oleh AI Financial Assistant
+    const bucket = await getMarketContextBucket();
+    assert.ok(bucket);
+    assert.equal(bucket.pillar, "Market & Economic Summary");
+    assert.ok(bucket.synthesis && typeof bucket.synthesis.gaugeScore === "number");
+
+    const tutorRes = await fetch(`${apiBase}/api/ai/tutor`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: "Bagaimana kondisi IHSG dan sentimen pasar hari ini?" }),
+    });
+    assert.equal(tutorRes.status, 200);
+    const tutorJson = await tutorRes.json();
+    assert.equal(tutorJson.success, true);
+    assert.ok(tutorJson.data?.context?.marketEconomicSummary);
+    assert.ok(typeof tutorJson.data.context.marketEconomicSummary.gauge_score === "number");
+    assert.ok(typeof tutorJson.data?.answer === "string" && tutorJson.data.answer.length > 40);
   });
 
   it("menolak query period tidak valid dengan HTTP 400", async () => {

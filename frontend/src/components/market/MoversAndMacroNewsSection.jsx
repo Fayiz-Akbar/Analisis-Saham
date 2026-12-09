@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { ArrowUpRight, ExternalLink, GitCompareArrows } from "lucide-react";
 import StockAvatar from "../views/comparison/StockAvatar";
-import { PublisherLogo, SentimentLabel } from "../dashboard/LatestNewsSection";
+import { PublisherLogo } from "../dashboard/LatestNewsSection";
 import {
   formatCompactIdr,
   formatCompactShares,
@@ -9,6 +9,7 @@ import {
   formatRelativeTimeId,
   formatSignedPct,
   getDeltaTone,
+  getSentimentBadgeClass,
 } from "./marketFormatters";
 
 const MOVER_TABS = [
@@ -154,15 +155,15 @@ export default function MoversAndMacroNewsSection({
         )}
       </div>
 
-      {/* KANAN (6 KOLOM): KURASI BERITA EKONOMI MAKRO & PASAR MODAL KREDIBEL */}
+      {/* KANAN (6 KOLOM): DAFTAR BERITA MAKROEKONOMI & GEOPOLITIK KREDIBEL */}
       <div className="lg:col-span-6 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] overflow-hidden flex flex-col">
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-              Berita Pasar &amp; Makroekonomi
+              Berita Makroekonomi &amp; Geopolitik
             </h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Kurasi media finansial kredibel 30 hari terakhir
+              Isu suku bunga, inflasi, nilai tukar, dan geopolitik dari media kredibel
             </p>
           </div>
 
@@ -187,13 +188,17 @@ export default function MoversAndMacroNewsSection({
         {filteredNews.length === 0 ? (
           <div className="p-10 text-center text-xs text-slate-500 dark:text-slate-400 my-auto">
             Tidak ada artikel berita pada filter sentimen ini. Pilih tab Semua untuk melihat seluruh
-            berita terkini.
+            berita makroekonomi terkini.
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-white/[0.06] flex-1">
             {filteredNews.slice(0, 6).map((item, idx) => {
-              const hasStockTag =
-                item.symbol && item.symbol !== "IHSG" && /^[A-Z]{4}$/.test(item.symbol);
+              const rawSent = String(item.sentiment || "neutral").toLowerCase();
+              const sentLabel = rawSent.includes("pos")
+                ? "Positif"
+                : rawSent.includes("neg")
+                  ? "Negatif"
+                  : "Netral";
               return (
                 <article
                   key={item.id || `${item.title}-${idx}`}
@@ -210,17 +215,19 @@ export default function MoversAndMacroNewsSection({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      {hasStockTag && (
-                        <button
-                          type="button"
-                          onClick={() => onSelectStock?.(item.symbol)}
-                          className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] cursor-pointer"
-                        >
-                          {item.symbol}
-                        </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {item.macroTopic && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300">
+                          {item.macroTopic}
+                        </span>
                       )}
-                      <SentimentLabel sentiment={item.sentiment} />
+                      <span
+                        className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${getSentimentBadgeClass(
+                          rawSent
+                        )}`}
+                      >
+                        {sentLabel}
+                      </span>
                     </div>
                   </div>
 

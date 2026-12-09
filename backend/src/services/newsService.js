@@ -218,56 +218,129 @@ const COMPANY_ALIASES = {
   HRUM: ["Harum Energy", "HRUM"]
 };
 
+const MACRO_NEWS_CACHE_KEY = "macro_geopolitics_sync_ts_v1";
+const MACRO_NEWS_SYNC_TTL_MS = 20 * 60 * 1000;
+
+export const MACRO_TOPIC_RULES = [
+  { label: "Suku Bunga", re: /\b(suku bunga|bi[\s-]?rate|the fed|fomc|moneter|bank indonesia|bank sentral|powell)\b/i },
+  { label: "Inflasi", re: /\b(inflasi|deflasi|ihk|cpi|daya beli|harga pangan|pdb|gdp|pertumbuhan ekonomi|apbn|fiskal)\b/i },
+  { label: "Geopolitik", re: /\b(geopolitik|perang|konflik|timur tengah|tarif|sanksi|impor|ekspor|perdagangan global|trump|china|as[\s-]?china)\b/i },
+  { label: "Nilai Tukar", re: /\b(rupiah|kurs|dolar|usd|valas|cadangan devisa|neraca perdagangan)\b/i },
+  { label: "Komoditas", re: /\b(minyak|brent|wti|emas|batubara|batu bara|nikel|cpo|sawit|komoditas|tembaga)\b/i },
+];
+
+export const MACRO_RELEVANCE_RE =
+  /\b(ihsg|bursa|pasar modal|ekonomi|makro|suku bunga|bi[\s-]?rate|the fed|inflasi|rupiah|kurs|geopolitik|perang|tarif|minyak|emas|batubara|komoditas|asing|net buy|net sell|investasi|ojk|bei|obligasi|yield|wall street|resesi|apbn|neraca)\b/i;
+
 /**
- * Klasifikasi sentimen berita keuangan menggunakan Google Gemini API (Metode Muhammad & Rospocher, 2025)
- * Jika GEMINI_API_KEY tidak tersedia, fallback ke Lexicon Classifier Keuangan Indonesia.
+ * Membersihkan teks berita mentah (HTML tags, entitas, breadcrumb, spasi berlebih).
  */
-async function classifySentiment(title, description = "") {
-  const geminiKey = process.env.GEMINI_API_KEY;
+export function cleanRawNewsText(raw = "") {
+  return String(raw || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/^Home\s*[›>]\s*Investasi\s*[›>]\s*/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function detectMacroTopic(title = "", description = "") {
+  const combined = `${title} ${description}`;
+  for (const rule of MACRO_TOPIC_RULES) {
+    if (rule.re.test(combined)) return rule.label;
+  }
+  return "Pasar Modal";
+}
+
+/**
+ * Klasifikasi sentimen berita keuangan dengan zero-shot prompting Google Gemini API
+ * (acuan Muhammad & Rospocher, 2025) menggunakan systemInstruction terisolasi & x-goog-api-key.
+ * Jika GEMINI_API_KEY tidak tersedia atau timeout, fallback ke Lexicon Classifier Keuangan Indonesia.
+ */
+export async function classifySentiment(
+  title,
+  description = "",
+  { env = process.env, fetchImpl = fetch } = {}
+) {
+  const cleanTitle = cleanRawNewsText(title).slice(0, 300);
+  const cleanDesc = cleanRawNewsText(description).slice(0, 400);
+  const geminiKey = String(env?.GEMINI_API_KEY || "").trim();
 
   if (geminiKey) {
     try {
-      const prompt = `Klasifikasikan sentimen judul berita pasar modal/keuangan berikut terhadap prospek pasar/emiten: [Positif / Netral / Negatif].\nJawab HANYA satu kata: POSITIVE, NEUTRAL, atau NEGATIVE.\n\nJudul Berita: "${title}"`;
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`;
+      const model = String(env?.GEMINI_MODEL || "gemini-1.5-flash").trim();
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent`;
 
-      const res = await fetch(url, {
+      const res = await fetchImpl(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": geminiKey,
+        },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.1, maxOutputTokens: 10 },
+          systemInstruction: {
+            parts: [
+              {
+                text: "Anda adalah klasifikator sentimen berita ekonomi dan pasar modal Indonesia (zero-shot). Evaluasi dampak judul berita terhadap prospek pasar/emiten dan balas HANYA satu kata: POSITIVE, NEUTRAL, atau NEGATIVE.",
+              },
+            ],
+          },
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text: `<news_item>\nJudul: ${cleanTitle}${
+                    cleanDesc ? `\nRingkasan: ${cleanDesc}` : ""
+                  }\n</news_item>`,
+                },
+              ],
+            },
+          ],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 12 },
         }),
+        signal: AbortSignal.timeout(5000),
       });
 
       if (res.ok) {
         const json = await res.json();
         const output = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim().toUpperCase();
         if (output?.includes("POSITIVE") || output?.includes("POSITIF")) {
-          return { label: "POSITIVE", score: 0.85 };
+          return { label: "POSITIVE", score: 0.85, method: "gemini-zero-shot" };
         }
         if (output?.includes("NEGATIVE") || output?.includes("NEGATIF")) {
-          return { label: "NEGATIVE", score: -0.85 };
+          return { label: "NEGATIVE", score: -0.85, method: "gemini-zero-shot" };
         }
-        return { label: "NEUTRAL", score: 0.0 };
+        return { label: "NEUTRAL", score: 0.0, method: "gemini-zero-shot" };
       }
     } catch (err) {
       console.warn("Gemini Sentiment API error, using lexicon fallback:", err.message);
     }
   }
 
-  // Fallback: Lexicon Classifier Berita Keuangan Indonesia
-  const text = `${title} ${description}`.toLowerCase();
+  // Fallback: Lexicon Classifier Berita Keuangan, Makro & Geopolitik Indonesia
+  const text = `${cleanTitle} ${cleanDesc}`.toLowerCase();
   const positiveWords = [
     "rebound", "menguat", "naik", "melesat", "terbang", "laba", "pertumbuhan",
     "surplus", "dividen", "perkasa", "akuisisi", "borong", "optimis", "hijau",
     "bullish", "ekspansi", "untung", "cuan", "rekor", "investasi", "dongkrak",
     "kinerja positif", "terdorong", "meroket", "tertinggi", "positif", "melonjak",
-    "berkilau", "reli", "terangkat", "melambung"
+    "berkilau", "reli", "terangkat", "melambung", "inflasi terkendali", "pangkas suku bunga",
+    "net buy", "stabilitas", "pemulihan"
   ];
   const negativeWords = [
     "anjlok", "melemah", "turun", "merosot", "rugi", "koreksi", "amblas", "ambles",
     "jatuh", "tekanan", "merah", "bearish", "defisit", "gagal", "kebakaran", "waspada",
-    "beban", "dilepas", "penurunan", "tergerus", "negatif", "anjlok", "longsor", "ambruk"
+    "beban", "dilepas", "penurunan", "tergerus", "negatif", "longsor", "ambruk",
+    "resesi", "perang", "konflik", "sanksi", "tarif tinggi", "net sell", "stagflasi",
+    "gejolak", "khawatir", "panic"
   ];
 
   let posScore = 0;
@@ -281,11 +354,20 @@ async function classifySentiment(title, description = "") {
   }
 
   if (posScore > negScore) {
-    return { label: "POSITIVE", score: Number(Math.min(0.5 + posScore * 0.15, 0.95).toFixed(2)) };
-  } else if (negScore > posScore) {
-    return { label: "NEGATIVE", score: Number(Math.max(-0.5 - negScore * 0.15, -0.95).toFixed(2)) };
+    return {
+      label: "POSITIVE",
+      score: Number(Math.min(0.5 + posScore * 0.15, 0.95).toFixed(2)),
+      method: "lexicon",
+    };
   }
-  return { label: "NEUTRAL", score: 0.0 };
+  if (negScore > posScore) {
+    return {
+      label: "NEGATIVE",
+      score: Number(Math.max(-0.5 - negScore * 0.15, -0.95).toFixed(2)),
+      method: "lexicon",
+    };
+  }
+  return { label: "NEUTRAL", score: 0.0, method: "lexicon" };
 }
 
 /**
@@ -684,6 +766,199 @@ export class NewsService {
     });
     const credibleRows = filterCredibleRecentNews(rawRows, { maxDays, maxItems: limit });
     return credibleRows.map(this.formatNewsItem);
+  }
+
+  /**
+   * Ambil & preprocess khusus berita Makroekonomi & Geopolitik (suku bunga, inflasi, kurs, geopolitik, IHSG)
+   * dari media finansial kredibel Indonesia dalam rentang 30 hari terakhir.
+   */
+  static async getMacroGeopoliticalNews({
+    maxDays = NEWS_CREDIBILITY_WINDOW_DAYS,
+    limit = 16,
+    forceRefresh = false,
+  } = {}) {
+    const now = new Date();
+    const cutoffDate = new Date(now.getTime() - maxDays * 24 * 60 * 60 * 1000);
+
+    // 1. Cek apakah sinkronisasi RSS makro/geopolitik masih segar di api_cache
+    let needsRssSync = forceRefresh;
+    if (!needsRssSync) {
+      try {
+        const syncMarker = await prisma.apiCache.findUnique({
+          where: { endpointKey: MACRO_NEWS_CACHE_KEY },
+        });
+        if (!syncMarker || new Date(syncMarker.expiresAt) <= now) {
+          needsRssSync = true;
+        }
+      } catch {
+        needsRssSync = true;
+      }
+    }
+
+    if (needsRssSync) {
+      const macroQueries = [
+        "IHSG suku bunga BI Rate inflasi",
+        "ekonomi makro geopolitik rupiah The Fed",
+        "harga minyak emas komoditas pasar modal",
+      ];
+      const fetchedItems = [];
+      const seenKeys = new Set();
+
+      await Promise.allSettled(
+        macroQueries.map(async (q) => {
+          const url = `https://www.bing.com/news/search?q=${encodeURIComponent(
+            q
+          )}&format=rss&cc=id&setlang=id`;
+          const res = await fetch(url, {
+            headers: { "User-Agent": USER_AGENT },
+            signal: AbortSignal.timeout(5500),
+          });
+          if (!res.ok) return;
+          const xml = await res.text();
+          const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
+          let match;
+
+          while ((match = itemRegex.exec(xml)) !== null && fetchedItems.length < 24) {
+            const block = match[1];
+            const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
+            const descMatch = block.match(/<description>([\s\S]*?)<\/description>/i);
+            const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
+            const pubDateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
+            const sourceMatch = block.match(/<News:Source>([\s\S]*?)<\/News:Source>/i);
+            const imgMatch = block.match(/<News:Image>([\s\S]*?)<\/News:Image>/i);
+
+            const cleanTitle = cleanRawNewsText(titleMatch?.[1] || "");
+            const cleanDesc = cleanRawNewsText(descMatch?.[1] || "");
+            const rawLink = cleanRawNewsText(linkMatch?.[1] || "");
+            const source = cleanRawNewsText(sourceMatch?.[1] || "") || "Media Finansial";
+            if (!cleanTitle || !rawLink) continue;
+
+            const urlMatch = rawLink.match(/[?&]url=([^&]+)/);
+            const realUrl = urlMatch ? decodeURIComponent(urlMatch[1]) : rawLink;
+            if (!isCredibleNewsSource(source, realUrl)) continue;
+            if (!MACRO_RELEVANCE_RE.test(`${cleanTitle} ${cleanDesc}`)) continue;
+
+            const publishedAt = pubDateMatch ? new Date(pubDateMatch[1]) : now;
+            if (!Number.isFinite(publishedAt.getTime()) || publishedAt < cutoffDate) continue;
+
+            const key = normalizeNewsTitleKey(cleanTitle);
+            if (!key || seenKeys.has(key)) continue;
+            seenKeys.add(key);
+
+            const imgRaw = imgMatch?.[1]?.replace(/&amp;/g, "&") || null;
+            const { label, score } = await classifySentiment(cleanTitle, cleanDesc);
+
+            fetchedItems.push({
+              title: cleanTitle,
+              description:
+                cleanDesc && cleanDesc.length >= 25
+                  ? cleanDesc
+                  : generateContextualDescription(cleanTitle, "IHSG", label),
+              source,
+              url: realUrl,
+              imageUrl: imgRaw,
+              publishedAt,
+              sentiment: label,
+              sentimentScore: score,
+              symbol: "MACRO",
+            });
+          }
+        })
+      );
+
+      for (const item of fetchedItems) {
+        try {
+          const existing = await prisma.newsSentiment.findFirst({
+            where: { title: item.title },
+          });
+          if (!existing) {
+            await prisma.newsSentiment.create({
+              data: {
+                id: crypto.randomUUID(),
+                symbol: item.symbol,
+                title: item.title,
+                description: item.description,
+                imageUrl: item.imageUrl,
+                source: item.source,
+                url: item.url,
+                sentiment: item.sentiment,
+                sentimentScore: item.sentimentScore,
+                publishedAt: item.publishedAt,
+                cachedAt: now,
+              },
+            });
+          }
+        } catch {
+          // Abaikan duplikat
+        }
+      }
+
+      try {
+        await prisma.apiCache.upsert({
+          where: { endpointKey: MACRO_NEWS_CACHE_KEY },
+          update: {
+            responseData: { syncedAt: now.toISOString(), count: fetchedItems.length },
+            fetchedAt: now,
+            expiresAt: new Date(now.getTime() + MACRO_NEWS_SYNC_TTL_MS),
+          },
+          create: {
+            provider: "bing_news_rss",
+            endpointKey: MACRO_NEWS_CACHE_KEY,
+            responseData: { syncedAt: now.toISOString(), count: fetchedItems.length },
+            expiresAt: new Date(now.getTime() + MACRO_NEWS_SYNC_TTL_MS),
+          },
+        });
+      } catch {
+        // Abaikan jika gagal update penanda cache
+      }
+    }
+
+    // 2. Query berita makroekonomi & geopolitik dari DB lokal dalam jendela 30 hari
+    const macroKeywords = [
+      "IHSG",
+      "BI Rate",
+      "suku bunga",
+      "inflasi",
+      "rupiah",
+      "The Fed",
+      "geopolitik",
+      "ekonomi",
+      "minyak",
+      "emas",
+      "komoditas",
+      "tarif",
+      "perang",
+      "APBN",
+    ];
+    const dbMacroRows = await prisma.newsSentiment.findMany({
+      where: {
+        publishedAt: { gte: cutoffDate },
+        OR: [
+          { symbol: { in: ["MACRO", "IHSG"] } },
+          { symbol: null },
+          ...macroKeywords.map((kw) => ({ title: { contains: kw, mode: "insensitive" } })),
+        ],
+      },
+      orderBy: { publishedAt: "desc" },
+      take: Math.max(limit * 4, 60),
+    });
+
+    const preprocessed = filterCredibleRecentNews(dbMacroRows, {
+      maxDays,
+      maxItems: limit,
+    });
+
+    return preprocessed.map((row) => {
+      const formatted = this.formatNewsItem(row);
+      const cleanTitle = cleanRawNewsText(formatted.title);
+      const cleanDesc = cleanRawNewsText(formatted.description);
+      return {
+        ...formatted,
+        title: cleanTitle,
+        description: cleanDesc,
+        macroTopic: detectMacroTopic(cleanTitle, cleanDesc),
+      };
+    });
   }
 
   /**

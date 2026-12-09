@@ -24,11 +24,15 @@ export default function MarketSentimentPage({
     isLoading,
     isRefreshing,
     error,
+    errorCode,
+    missingSources,
     refreshMarket,
     isAnalyzingAi,
     aiError,
     requestAiSynthesis,
   } = useMarketSentiment({ initialPeriod: "1m", initialIndex: "IHSG" });
+
+  const isIncompleteData = errorCode === "INCOMPLETE_MARKET_DATA";
 
   return (
     <div className="space-y-5">
@@ -74,22 +78,40 @@ export default function MarketSentimentPage({
         </div>
       </div>
 
-      {/* State Error */}
+      {/* State Validasi Kelengkapan Data (Langkah 5) atau Error Koneksi */}
       {error && (
-        <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-[#0c0e14] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
+        <div
+          role="alert"
+          className={`rounded-xl border bg-white dark:bg-[#0c0e14] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            isIncompleteData
+              ? "border-amber-300 dark:border-amber-500/40"
+              : "border-rose-200 dark:border-rose-900/60"
+          }`}
+        >
+          <div className="space-y-1">
             <p className="text-sm font-semibold text-slate-950 dark:text-white">
-              Gagal Memuat Ringkasan Pasar &amp; Sentimen
+              {isIncompleteData
+                ? "Data pasar belum lengkap"
+                : "Gagal Memuat Ringkasan Pasar & Sentimen"}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{error}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              {isIncompleteData
+                ? "Sebagian sumber data pasar atau berita makro gagal merespons sehingga penyusunan sintesis dihentikan sementara."
+                : error}
+            </p>
+            {isIncompleteData && missingSources.length > 0 && (
+              <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300 pt-0.5">
+                Sumber belum tersedia: {missingSources.join(", ")}.
+              </p>
+            )}
           </div>
           <button
             type="button"
             onClick={refreshMarket}
-            className="h-9 px-3.5 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            className="h-9 px-3.5 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-auto"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>Muat Ulang</span>
+            <span>Muat Ulang Data</span>
           </button>
         </div>
       )}

@@ -1,14 +1,23 @@
 import prisma from "../lib/prisma.js";
 import MarketDataService from "./marketDataService.js";
-import { NewsService, filterCredibleRecentNews } from "./newsService.js";
+import {
+  MACRO_RELEVANCE_RE,
+  NewsService,
+  cleanRawNewsText,
+  detectMacroTopic,
+  filterCredibleRecentNews,
+} from "./newsService.js";
+import { AppError } from "../utils/appError.js";
 
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
 const GLOBAL_INDICES_CACHE_KEY = "market_global_indices_v1";
 const COMMODITIES_CACHE_KEY = "market_commodities_v1";
+export const MARKET_CONTEXT_BUCKET_KEY = "context_bucket_market_economic_summary";
 const GLOBAL_INDICES_TTL_MS = 4 * 60 * 1000; // 4 menit (BR-MKT-003)
 const COMMODITIES_TTL_MS = 15 * 60 * 1000; // 15 menit (BR-MKT-003)
+const CONTEXT_BUCKET_TTL_MS = 15 * 60 * 1000; // 15 menit Context Data Bucket
 const DEFAULT_GEMINI_MODEL = "gemini-1.5-flash";
 
 export const GLOBAL_INDEX_DEFINITIONS = [
@@ -538,8 +547,165 @@ export function summarizeMacroNewsSentiment(articles = []) {
 }
 
 /**
+ * Langkah 3 — Preprocessing Data Berita Makroekonomi & Geopolitik:
+ * Membersihkan teks mentah (HTML/breadcrumb/spasi), menyaring artikel tidak relevan atau non-kredibel,
+ * deduplikasi sindikasi, serta menandai topik makro (Suku Bunga, Inflasi, Geopolitik, Nilai Tukar, Komoditas).
+ */
+export function preprocessMacroNewsArticles(rawArticles = [], { maxDays = 30, maxItems = 16 } = {}) {
+  const cleaned = (Array.isArray(rawArticles) ? rawArticles : [])
+    .map((item) => {
+      const title = cleanRawNewsText(item?.title || "");
+      const description = cleanRawNewsText(item?.description || "");
+      return {
+        ...item,
+        title,
+        description,
+        macroTopic: item?.macroTopic || detectMacroTopic(title, description),
+      };
+    })
+    .filter((item) => item.title.length >= 12 && MACRO_RELEVANCE_RE.test(`${item.title} ${item.description}`));
+
+  return filterCredibleRecentNews(cleaned, { maxDays, maxItems });
+}
+
+/**
+ * Langkah 5 — Validasi Kelengkapan Data Pasar & Berita:
+ * Jika salah satu sumber utama gagal dihimpun, pipeline dihentikan dan menampilkan "Data pasar belum lengkap".
+ */
+export function validateMarketDataCompleteness({
+  domesticIndex,
+  breadth,
+  globalIndices,
+  commodities,
+  macroNews,
+} = {}) {
+  const missingSources = [];
+
+  const hasDomestic =
+    domesticIndex &&
+    Number(domesticIndex.price) > 0 &&
+    Array.isArray(domesticIndex.chartData) &&
+    domesticIndex.chartData.length > 0 &&
+    Number(breadth?.totalConstituents || 0) > 0;
+  if (!hasDomestic) {
+    missingSources.push("Ringkasan Pasar Domestik (IHSG & Sektor IDX80)");
+  }
+
+  if (!Array.isArray(globalIndices) || globalIndices.length === 0) {
+    missingSources.push("Indeks Bursa Global");
+  }
+
+  if (!Array.isArray(commodities) || commodities.length === 0) {
+    missingSources.push("Komoditas Acuan & Nilai Tukar");
+  }
+
+  if (!Array.isArray(macroNews) || macroNews.length === 0) {
+    missingSources.push("Berita Makroekonomi & Geopolitik");
+  }
+
+  return {
+    isComplete: missingSources.length === 0,
+    missingSources,
+    message:
+      missingSources.length === 0 ? "Data pasar lengkap." : "Data pasar belum lengkap",
+  };
+}
+
+/**
+ * Langkah 6 — Simpan & Ambil Context Data Bucket ("Market & Economic Summary")
+ * Digunakan bersama oleh halaman Market & Sentiment dan pilar konteks AI Financial Assistant.
+ */
+export async function saveMarketContextBucket(snapshot, synthesis) {
+  const bucketPayload = {
+    pillar: "Market & Economic Summary",
+    updatedAt: new Date().toISOString(),
+    domesticIndex: {
+      code: snapshot?.domesticIndex?.indexCode || "IHSG",
+      price: snapshot?.domesticIndex?.price ?? null,
+      changeAmount: snapshot?.domesticIndex?.changeAmount ?? null,
+      changePercent: snapshot?.domesticIndex?.changePercent ?? null,
+      marketStatusText: snapshot?.domesticIndex?.marketStatusText || "Market Closed",
+    },
+    breadth: {
+      totalConstituents: snapshot?.breadth?.totalConstituents ?? 0,
+      advancing: snapshot?.breadth?.advancing ?? 0,
+      declining: snapshot?.breadth?.declining ?? 0,
+      unchanged: snapshot?.breadth?.unchanged ?? 0,
+      totalTurnoverIdr: snapshot?.breadth?.totalTurnoverIdr ?? 0,
+      totalVolume: snapshot?.breadth?.totalVolume ?? 0,
+      breadthStatus: snapshot?.breadth?.breadthStatus || "Seimbang",
+    },
+    topSectors: (snapshot?.sectors || []).slice(0, 3).map((s) => ({
+      sector: s.sectorLabel,
+      avgChangePercent: s.avgChangePercent,
+    })),
+    laggingSectors: (snapshot?.sectors || []).slice(-2).map((s) => ({
+      sector: s.sectorLabel,
+      avgChangePercent: s.avgChangePercent,
+    })),
+    globalIndices: (snapshot?.globalIndices || []).map((g) => ({
+      name: g.name,
+      value: g.value,
+      changePercent: g.changePercent,
+    })),
+    commodities: (snapshot?.commodities || []).map((c) => ({
+      name: c.name,
+      price: c.price,
+      unit: c.unit,
+      changePercent: c.changePercent,
+    })),
+    newsSentiment: snapshot?.newsSentiment || null,
+    topHeadlines: (snapshot?.macroNews || []).slice(0, 5).map((n) => ({
+      title: n.title,
+      source: n.source,
+      sentiment: n.sentiment,
+      macroTopic: n.macroTopic || "Pasar Modal",
+    })),
+    synthesis: synthesis || null,
+  };
+
+  try {
+    await prisma.apiCache.upsert({
+      where: { endpointKey: MARKET_CONTEXT_BUCKET_KEY },
+      update: {
+        responseData: bucketPayload,
+        fetchedAt: new Date(),
+        expiresAt: new Date(Date.now() + CONTEXT_BUCKET_TTL_MS),
+      },
+      create: {
+        provider: "investpedia_context_bucket",
+        endpointKey: MARKET_CONTEXT_BUCKET_KEY,
+        responseData: bucketPayload,
+        expiresAt: new Date(Date.now() + CONTEXT_BUCKET_TTL_MS),
+      },
+    });
+  } catch {
+    // Jangan gagalkan respons utama jika penulisan cache bucket bermasalah
+  }
+
+  return bucketPayload;
+}
+
+export async function getMarketContextBucket() {
+  try {
+    const cached = await prisma.apiCache.findUnique({
+      where: { endpointKey: MARKET_CONTEXT_BUCKET_KEY },
+    });
+    if (cached?.responseData) {
+      return {
+        ...cached.responseData,
+        isFresh: new Date(cached.expiresAt) > new Date(),
+      };
+    }
+  } catch {
+    // Abaikan jika gagal membaca Context Data Bucket
+  }
+  return null;
+}
+
+/**
  * Menyusun sintesis sentimen makroekonomi deterministik berbasis 100% angka aktual hari ini.
- * Digunakan sebagai ringkasan instan sekaligus fallback aman saat GEMINI_API_KEY tidak tersedia.
+ * Menghasilkan skor gauge 0-100, polaritas (Positif/Netral/Negatif), ringkasan, dan faktor utama.
  */
 export function buildDeterministicMacroSynthesis(snapshot, userFocus = "") {
   const domestic = snapshot?.domesticIndex || {};
@@ -571,13 +737,14 @@ export function buildDeterministicMacroSynthesis(snapshot, userFocus = "") {
   const composite = Math.round(
     domesticScore * 0.35 + breadthScore * 0.25 + globalScore * 0.2 + newsNet * 0.2
   );
+  const gaugeScore = Math.max(0, Math.min(100, Math.round((composite + 100) / 2)));
 
   let sentimentCode = "NEUTRAL";
   let sentiment = "Netral";
-  if (composite >= 16) {
+  if (gaugeScore >= 60) {
     sentimentCode = "POSITIVE";
     sentiment = "Positif";
-  } else if (composite <= -16) {
+  } else if (gaugeScore <= 40) {
     sentimentCode = "NEGATIVE";
     sentiment = "Negatif";
   }
@@ -668,6 +835,7 @@ export function buildDeterministicMacroSynthesis(snapshot, userFocus = "") {
     sentiment,
     sentimentCode,
     compositeScore: composite,
+    gaugeScore,
     headline: scrubEmDash(headline),
     summary,
     mainFactors: mainFactors.map(scrubEmDash),
@@ -678,8 +846,10 @@ export function buildDeterministicMacroSynthesis(snapshot, userFocus = "") {
 }
 
 /**
- * Mengambil seluruh data halaman Market & Sentiment secara paralel:
- * Indeks Domestik (IHSG/IDX80), Bursa Global, Komoditas & Kurs, Market Breadth, Rotasi Sektor, Top Movers, Berita Makro & Sintesis Awal.
+ * Pipeline 7 Langkah Market & Sentiment:
+ * 1) Inisiasi -> 2) Cek Cache & Ambil 3 Kelompok API -> 3) Preprocessing Data
+ * -> 4) Klasifikasi & Agregasi Sentimen -> 5) Validasi Kelengkapan ("Data pasar belum lengkap")
+ * -> 6) Sintesis Naratif & Simpan ke Context Data Bucket -> 7) Kembalikan JSON terstruktur.
  */
 export async function getMarketSentimentDashboard({
   period = "1m",
@@ -688,45 +858,98 @@ export async function getMarketSentimentDashboard({
 } = {}) {
   const targetDomestic =
     index === "IDX80" || index === "IDX80.JK" ? "IDX80" : "^JKSE";
+  const dashboardCacheKey = `market_sentiment_dashboard_v1:${targetDomestic}:${period}`;
 
-  const [domesticOverview, globalIndices, commodities, idx80Rows, rawNews] = await Promise.all([
-    MarketDataService.getMarketOverview(period, targetDomestic),
-    getGlobalIndicesSnapshot({ forceRefresh }),
-    getCommoditiesSnapshot({ forceRefresh }),
+  // Langkah 2A: Cek cache dasbor terpadu sebelum memanggil API eksternal berulang kali
+  if (!forceRefresh) {
+    try {
+      const cachedDashboard = await prisma.apiCache.findUnique({
+        where: { endpointKey: dashboardCacheKey },
+      });
+      if (
+        cachedDashboard?.responseData &&
+        new Date(cachedDashboard.expiresAt) > new Date() &&
+        cachedDashboard.responseData.dataCompleteness?.isComplete
+      ) {
+        return {
+          ...cachedDashboard.responseData,
+          fromCache: true,
+        };
+      }
+    } catch {
+      // Lanjut ambil data live jika gagal baca cache
+    }
+  }
+
+  // Langkah 2B: Ambil 3 kelompok data secara terpisah & paralel
+  const [domesticOverview, globalIndices, commodities, idx80Rows, rawMacroNews] = await Promise.all([
+    MarketDataService.getMarketOverview(period, targetDomestic).catch(() => null),
+    getGlobalIndicesSnapshot({ forceRefresh }).catch(() => []),
+    getCommoditiesSnapshot({ forceRefresh }).catch(() => []),
     prisma.stock.findMany({
       where: { isIdx80: true },
       include: { dailyPrice: true, fundamentals: true },
       orderBy: { symbol: "asc" },
     }),
-    NewsService.getLatestFinancialNews(28, null, null),
+    NewsService.getMacroGeopoliticalNews({ maxDays: 30, limit: 16, forceRefresh }).catch(() => []),
   ]);
 
   const { breadth, sectors, movers } = computeIdx80BreadthSectorsAndMovers(idx80Rows);
 
-  // Saring hanya berita media kredibel & deduplikasi sindikasi (konsisten dengan Stock Comparison)
-  const credibleMacroNews = filterCredibleRecentNews(rawNews, {
+  // Langkah 3: Preprocessing Data Berita Makroekonomi & Geopolitik (cleaning, filtering, topik, deduplikasi)
+  let credibleMacroNews = preprocessMacroNewsArticles(rawMacroNews, {
     maxDays: 30,
     maxItems: 15,
   });
+
+  // Fallback sekunder ke berita pasar kredibel umum bila query makro sempit kosong
+  if (credibleMacroNews.length === 0) {
+    const generalNews = await NewsService.getLatestFinancialNews(24, null, null).catch(() => []);
+    credibleMacroNews = preprocessMacroNewsArticles(generalNews, {
+      maxDays: 30,
+      maxItems: 15,
+    });
+  }
+
+  // Langkah 4: Agregasi Polaritas Sentimen Berita
   const newsSentiment = summarizeMacroNewsSentiment(credibleMacroNews);
 
+  const domesticIndex = domesticOverview
+    ? {
+        indexSymbol: domesticOverview.indexSymbol,
+        indexCode: domesticOverview.indexCode,
+        indexFullName: domesticOverview.indexFullName,
+        price: domesticOverview.price,
+        changeAmount: domesticOverview.changeAmount,
+        changePercent: domesticOverview.changePercent,
+        period: domesticOverview.period,
+        comparisonText: scrubEmDash(domesticOverview.comparisonText),
+        marketOpen: domesticOverview.marketOpen,
+        marketStatusText: domesticOverview.marketStatusText,
+        lastUpdatedTime: domesticOverview.lastUpdatedTime,
+        lastUpdated: domesticOverview.lastUpdated,
+        statistics: domesticOverview.statistics,
+        chartData: domesticOverview.chartData,
+      }
+    : null;
+
+  // Langkah 5: Validasi Kelengkapan Data — hentikan proses jika ada sumber utama yang gagal
+  const dataCompleteness = validateMarketDataCompleteness({
+    domesticIndex,
+    breadth,
+    globalIndices,
+    commodities,
+    macroNews: credibleMacroNews,
+  });
+
+  if (!dataCompleteness.isComplete) {
+    throw new AppError("Data pasar belum lengkap", 503, "INCOMPLETE_MARKET_DATA", {
+      missingSources: dataCompleteness.missingSources,
+    });
+  }
+
   const snapshot = {
-    domesticIndex: {
-      indexSymbol: domesticOverview.indexSymbol,
-      indexCode: domesticOverview.indexCode,
-      indexFullName: domesticOverview.indexFullName,
-      price: domesticOverview.price,
-      changeAmount: domesticOverview.changeAmount,
-      changePercent: domesticOverview.changePercent,
-      period: domesticOverview.period,
-      comparisonText: scrubEmDash(domesticOverview.comparisonText),
-      marketOpen: domesticOverview.marketOpen,
-      marketStatusText: domesticOverview.marketStatusText,
-      lastUpdatedTime: domesticOverview.lastUpdatedTime,
-      lastUpdated: domesticOverview.lastUpdated,
-      statistics: domesticOverview.statistics,
-      chartData: domesticOverview.chartData,
-    },
+    domesticIndex,
     breadth,
     globalIndices,
     commodities,
@@ -734,15 +957,41 @@ export async function getMarketSentimentDashboard({
     movers,
     macroNews: credibleMacroNews,
     newsSentiment,
+    dataCompleteness,
   };
 
+  // Langkah 6: Sintesis Naratif & Penyimpanan ke Context Data Bucket (+ cache dasbor)
   const synthesis = buildDeterministicMacroSynthesis(snapshot);
+  await saveMarketContextBucket(snapshot, synthesis);
 
-  return {
+  const responsePayload = {
     ...snapshot,
     synthesis,
+    contextBucketKey: MARKET_CONTEXT_BUCKET_KEY,
+    fromCache: false,
     lastUpdated: new Date().toISOString(),
   };
+
+  try {
+    await prisma.apiCache.upsert({
+      where: { endpointKey: dashboardCacheKey },
+      update: {
+        responseData: responsePayload,
+        fetchedAt: new Date(),
+        expiresAt: new Date(Date.now() + GLOBAL_INDICES_TTL_MS),
+      },
+      create: {
+        provider: "investpedia_market_sentiment",
+        endpointKey: dashboardCacheKey,
+        responseData: responsePayload,
+        expiresAt: new Date(Date.now() + GLOBAL_INDICES_TTL_MS),
+      },
+    });
+  } catch {
+    // Abaikan error cache
+  }
+
+  return responsePayload;
 }
 
 // Pola penjaga BR-MKT-001: tolak kalimat saran beli/jual atau prediksi harga mutlak
@@ -904,10 +1153,11 @@ export async function analyzeMacroMarketSentiment({
       return fallback;
     }
 
-    return {
+    const aiResult = {
       sentiment,
       sentimentCode,
       compositeScore: fallback.compositeScore,
+      gaugeScore: fallback.gaugeScore,
       headline,
       summary,
       mainFactors: factors,
@@ -915,6 +1165,12 @@ export async function analyzeMacroMarketSentiment({
       source: "gemini",
       generatedAt: new Date().toISOString(),
     };
+
+    if (!snapshotOverride) {
+      await saveMarketContextBucket(snapshot, aiResult);
+    }
+
+    return aiResult;
   } catch {
     return fallback;
   }
