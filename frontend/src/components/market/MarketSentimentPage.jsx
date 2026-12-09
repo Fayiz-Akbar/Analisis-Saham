@@ -14,19 +14,25 @@ function LoadingFrame() {
   const bar = "rounded bg-slate-200 dark:bg-white/[0.08]";
   return (
     <div className="space-y-4 motion-safe:animate-pulse" aria-busy="true" aria-live="polite">
-      <span className="sr-only">Memuat data pasar</span>
+      <span className="sr-only">Memuat data pasar IDX80</span>
       <div className={`${PANEL_CLASS} grid grid-cols-1 lg:grid-cols-12`}>
-        <div className="lg:col-span-5 p-6 space-y-5">
-          <div className={`${bar} h-4 w-40`} />
-          <div className={`${bar} h-10 w-32`} />
-          <div className={`${bar} h-2 w-full`} />
-          <div className={`${bar} h-12 w-full`} />
-          <div className={`${bar} h-12 w-full`} />
+        <div className="lg:col-span-6 p-6 space-y-5">
+          <div className={`${bar} h-5 w-44`} />
+          <div className={`${bar} h-44 w-64 mx-auto`} />
+          <div className="grid grid-cols-4 gap-2.5">
+            <div className={`${bar} h-20`} />
+            <div className={`${bar} h-20`} />
+            <div className={`${bar} h-20`} />
+            <div className={`${bar} h-20`} />
+          </div>
         </div>
-        <div className="lg:col-span-7 p-6 space-y-4">
-          <div className={`${bar} h-7 w-56`} />
-          <div className={`${bar} h-9 w-48`} />
-          <div className={`${bar} h-[210px] w-full`} />
+        <div className="lg:col-span-6 p-6 space-y-4">
+          <div className={`${bar} h-5 w-48`} />
+          <div className={`${bar} h-10 w-full`} />
+          <div className={`${bar} h-10 w-full`} />
+          <div className={`${bar} h-10 w-full`} />
+          <div className={`${bar} h-10 w-full`} />
+          <div className={`${bar} h-10 w-full`} />
         </div>
       </div>
       <div className={`${PANEL_CLASS} p-6 space-y-4`}>
@@ -56,10 +62,6 @@ export default function MarketSentimentPage({
   isDarkMode = true,
 }) {
   const {
-    period,
-    setPeriod,
-    domesticIndex,
-    setDomesticIndex,
     data,
     activeSynthesis,
     isLoading,
@@ -71,7 +73,7 @@ export default function MarketSentimentPage({
     isAnalyzingAi,
     aiError,
     requestAiSynthesis,
-  } = useMarketSentiment({ initialPeriod: "1m", initialIndex: "IHSG" });
+  } = useMarketSentiment({ initialPeriod: "1m", initialIndex: "IDX80" });
 
   const isUnavailable = errorCode === "INCOMPLETE_MARKET_DATA";
   const completeness = data?.dataCompleteness || null;
@@ -83,7 +85,7 @@ export default function MarketSentimentPage({
 
   return (
     <div className="space-y-4">
-      <h1 className="sr-only">Market dan Sentimen</h1>
+      <h1 className="sr-only">Arah Pasar IDX80 dan Sentimen</h1>
 
       {!error && isPartialData && partialMissingSources.length > 0 && (
         <div
@@ -141,18 +143,12 @@ export default function MarketSentimentPage({
         data && (
           <>
             <MarketOverviewSection
-              domesticIndexData={data.domesticIndex}
               breadth={data.breadth}
               newsSentiment={data.newsSentiment}
-              marketMomentum={data.marketMomentum}
+              fearGreed={data.fearGreed}
               synthesis={activeSynthesis}
               sectionStatus={sectionStatus}
-              selectedIndex={domesticIndex}
-              onSelectIndex={setDomesticIndex}
-              period={period}
-              onSelectPeriod={setPeriod}
               isDarkMode={isDarkMode}
-              isRefreshing={isRefreshing}
             />
 
             <GlobalAndCommoditiesSection
@@ -176,6 +172,7 @@ export default function MarketSentimentPage({
             <MoversAndMacroNewsSection
               movers={data.movers}
               macroNews={data.macroNews}
+              newsSentiment={data.newsSentiment}
               sectionStatus={sectionStatus}
               onSelectStock={onSelectStock}
               onCompareStocks={onCompareStocks}

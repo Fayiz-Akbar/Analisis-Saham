@@ -2,7 +2,15 @@ import prisma from "../lib/prisma.js";
 import crypto from "crypto";
 
 const CACHE_TTL_MS = 20 * 60 * 1000; // 20 Menit TTL Caching
-export const NEWS_CREDIBILITY_WINDOW_DAYS = 30; // Batas kesegaran berita pasar (30 hari terakhir)
+export const NEWS_CREDIBILITY_WINDOW_DAYS = 30; // Arsip dan analisis historis berita (30 hari)
+export const DAILY_SENTIMENT_WINDOW_DAYS = 7; // Periode utama pengumpulan skor sentimen harian (7 hari)
+export const MAX_NEWS_PER_ISSUER = 3; // Maksimal 1-3 berita relevan per emiten IDX80
+export const IDX80_NEWS_CATEGORY_CAPS = {
+  ekonomi_indonesia: { label: "Ekonomi Indonesia", min: 5, max: 10 },
+  pasar_modal: { label: "Pasar Modal & OJK", min: 5, max: 10 },
+  emiten_idx80: { label: "Perusahaan IDX80", min: 20, max: 40 },
+  global_komoditas: { label: "Global, Komoditas & Kurs", min: 5, max: 10 },
+};
 const USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
 // Whitelist media finansial, pasar modal, dan media nasional arus utama terverifikasi
@@ -112,6 +120,173 @@ const normalizeNewsTitleKey = (title = "") =>
     .replace(/\s+/g, " ")
     .trim();
 
+const STOP_WORDS_ID = new Set([
+  "yang", "dari", "pada", "untuk", "dengan", "akan", "oleh", "dalam", "saat",
+  "hari", "ini", "terkini", "terbaru", "saham", "berita", "indonesia", "pasar",
+]);
+
+function extractTitleTokens(title = "") {
+  return normalizeNewsTitleKey(title)
+    .split(" ")
+    .filter((w) => w.length >= 4 && !STOP_WORDS_ID.has(w));
+}
+
+/**
+ * Deteksi apakah dua judul dari portal berbeda merupakan peristiwa duplikat (Jaccard >= 0.72).
+ */
+export function areTitlesNearDuplicate(titleA = "", titleB = "") {
+  const keyA = normalizeNewsTitleKey(titleA);
+  const keyB = normalizeNewsTitleKey(titleB);
+  if (!keyA || !keyB) return false;
+  if (keyA === keyB) return true;
+  const tokA = extractTitleTokens(keyA);
+  const tokB = extractTitleTokens(keyB);
+  if (tokA.length < 3 || tokB.length < 3) return false;
+  const setA = new Set(tokA);
+  let intersect = 0;
+  for (const t of tokB) {
+    if (setA.has(t)) intersect += 1;
+  }
+  const union = new Set([...tokA, ...tokB]).size;
+  return union > 0 && intersect / union >= 0.72;
+}
+
+/**
+ * Klasifikasikan berita ke salah satu dari 4 kategori resmi sentimen IDX80:
+ * ekonomi_indonesia | pasar_modal | emiten_idx80 | global_komoditas
+ */
+export function detectIdx80NewsCategory({ title = "", description = "", symbol = null } = {}) {
+  const sym = String(symbol || "").toUpperCase();
+  const detectedSym =
+    sym && sym !== "MACRO" && sym !== "IHSG" ? sym : detectStockSymbol(title);
+  if (detectedSym && detectedSym !== "IHSG") {
+    return { category: "emiten_idx80", issuerSymbol: detectedSym };
+  }
+
+  const text = `${title} ${description}`.toLowerCase();
+  if (
+    /\b(the fed|fomc|powell|wall street|dow jones|nasdaq|s&p|nikkei|hang seng|geopolitik|perang|konflik|timur tengah|tarif|sanksi|minyak|brent|wti|emas|batubara|batu bara|nikel|cpo|sawit|komoditas|tembaga|rupiah|kurs|dolar|usd)\b/i.test(
+      text
+    )
+  ) {
+    return { category: "global_komoditas", issuerSymbol: null };
+  }
+  if (
+    /\b(bi[\s-]?rate|bank indonesia|inflasi|deflasi|ihk|pdb|gdp|pertumbuhan ekonomi|apbn|fiskal|kemenkeu|daya beli|neraca perdagangan|ekonomi indonesia|ekonomi domestik)\b/i.test(
+      text
+    )
+  ) {
+    return { category: "ekonomi_indonesia", issuerSymbol: null };
+  }
+  return { category: "pasar_modal", issuerSymbol: null };
+}
+
+/**
+ * Saring berita untuk pool sentimen harian IDX80:
+ * - Hanya media kredibel & jendela utama 7 hari terakhir (berita > 7 hari disimpan arsip, tidak masuk skor)
+ * - Deduplikasi lintas portal (exact + near-duplicate Jaccard >= 0.72)
+ * - Maksimal 3 berita per emiten IDX80
+ * - Seimbangkan 4 kategori hingga batas total 70 berita unik (tanpa memaksakan jumlah bila tidak tersedia)
+ */
+export function selectIdx80DailySentimentNews(
+  rows = [],
+  {
+    maxDays = DAILY_SENTIMENT_WINDOW_DAYS,
+    maxPerIssuer = MAX_NEWS_PER_ISSUER,
+    maxTotal = 70,
+    nowMs = Date.now(),
+  } = {}
+) {
+  const cutoffMs = nowMs - maxDays * 24 * 60 * 60 * 1000;
+  const sorted = [...(Array.isArray(rows) ? rows : [])].sort((a, b) => {
+    const ta = new Date(a?.publishedAt || a?.published_at || 0).getTime();
+    const tb = new Date(b?.publishedAt || b?.published_at || 0).getTime();
+    return tb - ta;
+  });
+
+  const acceptedTitles = [];
+  const issuerCounts = new Map();
+  const categoryCounts = {
+    ekonomi_indonesia: 0,
+    pasar_modal: 0,
+    emiten_idx80: 0,
+    global_komoditas: 0,
+  };
+  const selected = [];
+  let duplicateDropped = 0;
+  let issuerCapDropped = 0;
+  let outsideWindowDropped = 0;
+
+  for (const item of sorted) {
+    if (selected.length >= maxTotal) break;
+    if (item?.relevan === false) continue;
+    if (!isCredibleNewsSource(item?.source, item?.url)) continue;
+
+    const rawDate = item?.publishedAt || item?.published_at;
+    if (rawDate) {
+      const ts = new Date(rawDate).getTime();
+      if (!Number.isFinite(ts) || ts < cutoffMs) {
+        outsideWindowDropped += 1;
+        continue;
+      }
+    }
+
+    const title = cleanRawNewsText(item?.title || "");
+    const description = cleanRawNewsText(item?.description || "");
+    if (title.length < 12) continue;
+
+    const isDup = acceptedTitles.some((prev) => areTitlesNearDuplicate(prev, title));
+    if (isDup) {
+      duplicateDropped += 1;
+      continue;
+    }
+
+    const { category, issuerSymbol } = detectIdx80NewsCategory({
+      title,
+      description,
+      symbol: item?.symbol,
+    });
+    const cap = IDX80_NEWS_CATEGORY_CAPS[category]?.max ?? 10;
+    if (categoryCounts[category] >= cap) continue;
+
+    if (category === "emiten_idx80" && issuerSymbol) {
+      const count = issuerCounts.get(issuerSymbol) || 0;
+      if (count >= maxPerIssuer) {
+        issuerCapDropped += 1;
+        continue;
+      }
+      issuerCounts.set(issuerSymbol, count + 1);
+    }
+
+    acceptedTitles.push(title);
+    categoryCounts[category] += 1;
+    selected.push({
+      ...item,
+      title,
+      description,
+      newsCategory: category,
+      newsCategoryLabel: IDX80_NEWS_CATEGORY_CAPS[category]?.label || "Pasar Modal & OJK",
+      issuerSymbol: issuerSymbol || null,
+      macroTopic: item?.macroTopic || detectMacroTopic(title, description),
+    });
+  }
+
+  return {
+    items: selected,
+    meta: {
+      windowDays: maxDays,
+      targetRange: { min: 35, max: 70 },
+      maxPerIssuer,
+      totalUnique: selected.length,
+      categoryCounts,
+      uniqueIssuersCovered: issuerCounts.size,
+      duplicateDropped,
+      issuerCapDropped,
+      outsideWindowDropped,
+    },
+  };
+}
+
 /**
  * Saring berita berdasarkan kredibilitas media, rentang waktu (default 30 hari terakhir),
  * serta deduplikasi artikel sindikasi dengan judul identik.
@@ -218,8 +393,8 @@ const COMPANY_ALIASES = {
   HRUM: ["Harum Energy", "HRUM"]
 };
 
-const MACRO_NEWS_CACHE_KEY = "macro_geopolitics_sync_ts_v1";
-const MACRO_NEWS_SYNC_TTL_MS = 20 * 60 * 1000;
+const MACRO_NEWS_CACHE_KEY = "idx80_sentiment_news_sync_v2";
+const MACRO_NEWS_SYNC_TTL_MS = 6 * 60 * 60 * 1000; // Sinkronisasi berkala 6 jam (hemat kuota, dapat dipaksa refresh)
 export const ARTICLE_SENTIMENT_CACHE_PREFIX = "news_sent_v2:";
 const ARTICLE_SENTIMENT_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 hari per artikel (key: hash URL)
 
@@ -1070,18 +1245,19 @@ export class NewsService {
   }
 
   /**
-   * Ambil & preprocess khusus berita Makroekonomi & Geopolitik (suku bunga, inflasi, kurs, geopolitik, IHSG)
-   * dari media finansial kredibel Indonesia dalam rentang 30 hari terakhir.
+   * Ambil & preprocess pool berita sentimen harian IDX80 (4 kategori, jendela utama 7 hari,
+   * target 35-70 berita unik, maksimal 3 berita per emiten, deduplikasi lintas portal).
+   * Berita 8-30 hari tetap disimpan di DB sebagai arsip historis dan tidak masuk skor harian.
    */
   static async getMacroGeopoliticalNews({
-    maxDays = NEWS_CREDIBILITY_WINDOW_DAYS,
-    limit = 16,
+    maxDays = DAILY_SENTIMENT_WINDOW_DAYS,
+    limit = 70,
     forceRefresh = false,
   } = {}) {
     const now = new Date();
     const cutoffDate = new Date(now.getTime() - maxDays * 24 * 60 * 60 * 1000);
 
-    // 1. Cek apakah sinkronisasi RSS makro/geopolitik masih segar di api_cache
+    // 1. Cek apakah sinkronisasi RSS multi-kategori masih segar di api_cache
     let needsRssSync = forceRefresh;
     if (!needsRssSync) {
       try {
@@ -1097,16 +1273,19 @@ export class NewsService {
     }
 
     if (needsRssSync) {
-      const macroQueries = [
-        "IHSG suku bunga BI Rate inflasi",
-        "ekonomi makro geopolitik rupiah The Fed",
-        "harga minyak emas komoditas pasar modal",
+      const categoryQueries = [
+        { q: "ekonomi Indonesia inflasi BI Rate APBN", defaultSymbol: "MACRO" },
+        { q: "IHSG IDX80 BEI OJK arus modal asing saham", defaultSymbol: "IHSG" },
+        { q: "The Fed Wall Street geopolitik rupiah minyak emas batubara", defaultSymbol: "MACRO" },
+        { q: "saham BBCA BBRI BMRI BBNI TLKM ASII", defaultSymbol: null },
+        { q: "saham ADRO PTBA ANTM MDKA AMMN BREN UNTR", defaultSymbol: null },
+        { q: "saham ICBP INDF KLBF CPIN GOTO EXCL ISAT", defaultSymbol: null },
       ];
       const fetchedItems = [];
-      const seenKeys = new Set();
+      const seenTitles = [];
 
       await Promise.allSettled(
-        macroQueries.map(async (q) => {
+        categoryQueries.map(async ({ q, defaultSymbol }) => {
           const url = `https://www.bing.com/news/search?q=${encodeURIComponent(
             q
           )}&format=rss&cc=id&setlang=id`;
@@ -1118,8 +1297,9 @@ export class NewsService {
           const xml = await res.text();
           const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
           let match;
+          let perQueryCount = 0;
 
-          while ((match = itemRegex.exec(xml)) !== null && fetchedItems.length < 24) {
+          while ((match = itemRegex.exec(xml)) !== null && perQueryCount < 14) {
             const block = match[1];
             const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
             const descMatch = block.match(/<description>([\s\S]*?)<\/description>/i);
@@ -1137,14 +1317,15 @@ export class NewsService {
             const urlMatch = rawLink.match(/[?&]url=([^&]+)/);
             const realUrl = urlMatch ? decodeURIComponent(urlMatch[1]) : rawLink;
             if (!isCredibleNewsSource(source, realUrl)) continue;
-            if (!MACRO_RELEVANCE_RE.test(`${cleanTitle} ${cleanDesc}`)) continue;
+
+            const detectedSym = detectStockSymbol(cleanTitle);
+            if (!detectedSym && !MACRO_RELEVANCE_RE.test(`${cleanTitle} ${cleanDesc}`)) continue;
 
             const publishedAt = pubDateMatch ? new Date(pubDateMatch[1]) : now;
             if (!Number.isFinite(publishedAt.getTime()) || publishedAt < cutoffDate) continue;
 
-            const key = normalizeNewsTitleKey(cleanTitle);
-            if (!key || seenKeys.has(key)) continue;
-            seenKeys.add(key);
+            if (seenTitles.some((prev) => areTitlesNearDuplicate(prev, cleanTitle))) continue;
+            seenTitles.push(cleanTitle);
 
             const imgRaw = imgMatch?.[1]?.replace(/&amp;/g, "&") || null;
 
@@ -1155,11 +1336,21 @@ export class NewsService {
               url: realUrl,
               imageUrl: imgRaw,
               publishedAt,
-              symbol: "MACRO",
+              symbol: detectedSym || defaultSymbol || "MACRO",
             });
+            perQueryCount += 1;
           }
         })
       );
+
+      // Validasi simbol terhadap tabel stocks (FK-safe) sebelum insert ke news_sentiment
+      const validStockSet = new Set();
+      try {
+        const stockList = await prisma.stock.findMany({ select: { symbol: true } });
+        for (const s of stockList) validStockSet.add(s.symbol);
+      } catch {
+        // Abaikan jika gagal query daftar simbol
+      }
 
       // Klasifikasi batch (10 berita/call) dengan cache per-artikel berbasis hash URL
       const batchClassifications = await classifySentimentBatch(fetchedItems, {
@@ -1175,7 +1366,12 @@ export class NewsService {
         const descFinal =
           item.description && item.description.length >= 25
             ? item.description
-            : generateContextualDescription(item.title, "IHSG", cls.label);
+            : generateContextualDescription(item.title, item.symbol || "IHSG", cls.label);
+
+        const safeSymbol =
+          item.symbol === "MACRO" || item.symbol === "IHSG" || validStockSet.has(item.symbol)
+            ? item.symbol
+            : null;
 
         try {
           const existing = await prisma.newsSentiment.findFirst({
@@ -1185,7 +1381,7 @@ export class NewsService {
             await prisma.newsSentiment.create({
               data: {
                 id: crypto.randomUUID(),
-                symbol: item.symbol,
+                symbol: safeSymbol,
                 title: item.title,
                 description: descFinal,
                 imageUrl: item.imageUrl,
@@ -1199,7 +1395,7 @@ export class NewsService {
             });
           }
         } catch {
-          // Abaikan duplikat
+          // Abaikan duplikat atau pelanggaran constraint
         }
       }
 
@@ -1223,63 +1419,41 @@ export class NewsService {
       }
     }
 
-    // 2. Query berita makroekonomi & geopolitik dari DB lokal dalam jendela 30 hari
-    const macroKeywords = [
-      "IHSG",
-      "BI Rate",
-      "suku bunga",
-      "inflasi",
-      "rupiah",
-      "The Fed",
-      "geopolitik",
-      "ekonomi",
-      "minyak",
-      "emas",
-      "komoditas",
-      "tarif",
-      "perang",
-      "APBN",
-    ];
-    const dbMacroRows = await prisma.newsSentiment.findMany({
+    // 2. Query seluruh berita 7 hari terakhir (makro + pasar modal + emiten IDX80 + global/komoditas)
+    const dbRows = await prisma.newsSentiment.findMany({
       where: {
         publishedAt: { gte: cutoffDate },
-        OR: [
-          { symbol: { in: ["MACRO", "IHSG"] } },
-          { symbol: null },
-          ...macroKeywords.map((kw) => ({ title: { contains: kw, mode: "insensitive" } })),
-        ],
       },
       orderBy: { publishedAt: "desc" },
-      take: Math.max(limit * 4, 60),
+      take: 240,
     });
 
-    const preprocessed = filterCredibleRecentNews(dbMacroRows, {
-      maxDays,
-      maxItems: Math.max(limit + 6, 20),
-    });
-
-    const formattedItems = preprocessed.map((row) => {
+    const formattedPool = dbRows.map((row) => {
       const formatted = this.formatNewsItem(row);
-      const cleanTitle = cleanRawNewsText(formatted.title);
-      const cleanDesc = cleanRawNewsText(formatted.description);
-      const macroTopic = detectMacroTopic(cleanTitle, cleanDesc);
       return {
         ...formatted,
-        title: cleanTitle,
-        description: cleanDesc,
-        macroTopic,
+        title: cleanRawNewsText(formatted.title),
+        description: cleanRawNewsText(formatted.description),
       };
     });
 
-    // Lengkapi skor, confidence, alasan_singkat, dan flag relevan dari cache per-artikel (hash URL)
-    const enrichedSentiments = await classifySentimentBatch(formattedItems, {
+    // Terapkan aturan 7 hari, deduplikasi lintas portal, batas 3 berita/emiten, dan kuota 4 kategori (maks 70 unik)
+    const { items: selectedItems } = selectIdx80DailySentimentNews(formattedPool, {
+      maxDays,
+      maxPerIssuer: MAX_NEWS_PER_ISSUER,
+      maxTotal: Math.min(Math.max(Number(limit) || 70, 10), 70),
+      nowMs: now.getTime(),
+    });
+
+    // Lengkapi klasifikasi (Positif +1 / Netral 0 / Negatif -1, confidence, alasan_singkat, relevan) dari cache hash URL
+    const enrichedSentiments = await classifySentimentBatch(selectedItems, {
       batchSize: 10,
       useCache: true,
     });
 
     const enriched = [];
-    for (let i = 0; i < formattedItems.length; i++) {
-      const item = formattedItems[i];
+    for (let i = 0; i < selectedItems.length; i++) {
+      const item = selectedItems[i];
       const cls = enrichedSentiments[i];
       if (cls && cls.relevan === false) continue;
 
@@ -1296,7 +1470,6 @@ export class NewsService {
         credibility_weight: getSourceCredibilityWeight(item.source, item.url),
         topic_weight: getTopicRelevanceWeight(item.macroTopic),
       });
-      if (enriched.length >= limit) break;
     }
 
     return enriched;

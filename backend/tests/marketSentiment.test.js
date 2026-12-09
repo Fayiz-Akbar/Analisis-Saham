@@ -6,7 +6,9 @@ import {
   analyzeMacroMarketSentiment,
   buildDeterministicMacroSynthesis,
   computeIdx80BreadthSectorsAndMovers,
+  computeIdx80FearGreedIndex,
   computeMarketMomentumIndicator,
+  computeRecencyDecayWeight,
   getMarketContextBucket,
   preprocessMacroNewsArticles,
   summarizeMacroNewsSentiment,
@@ -17,6 +19,7 @@ import {
   classifySentiment,
   classifySentimentBatch,
   computeArticleUrlHash,
+  selectIdx80DailySentimentNews,
 } from "../src/services/newsService.js";
 
 let server;
@@ -109,8 +112,8 @@ describe("marketSentimentService unit tests", () => {
     );
 
     assert.equal(syn.sentiment, "Positif");
-    assert.equal(syn.regime, "Bullish");
-    assert.ok(syn.gaugeScore > 65 && syn.gaugeScore <= 100);
+    assert.ok(["Greed", "Extreme Greed"].includes(syn.regime));
+    assert.ok(syn.gaugeScore >= 56 && syn.gaugeScore <= 100);
     assert.ok(typeof syn.scoreBreakdown?.newsSentimentScore === "number");
     assert.ok(typeof syn.scoreBreakdown?.marketMomentumScore === "number");
     assert.ok(syn.mainFactors.length >= 3);
@@ -248,13 +251,36 @@ describe("marketSentimentService unit tests", () => {
     }
   });
 
-  it("menghitung agregasi berbobot, memisahkan Sentimen Berita vs Momentum Pasar, dan mendukung graceful degradation", async () => {
+  it("menghitung time decay 7 hari, batas 3 berita/emiten, deduplikasi lintas portal, Fear & Greed 5 indikator, dan graceful degradation", async () => {
     const nowMs = Date.now();
     const twoHoursAgo = new Date(nowMs - 2 * 60 * 60 * 1000).toISOString();
+    const sixDaysAgo = new Date(nowMs - 6 * 24 * 60 * 60 * 1000).toISOString();
     const tenDaysAgo = new Date(nowMs - 10 * 24 * 60 * 60 * 1000).toISOString();
 
-    // Berita baru 2 jam lalu dari Kontan (Tier 1, Suku Bunga, confidence 0.95, positif +0.9)
-    // harus jauh lebih berbobot daripada berita lama 10 hari lalu (Tier 3, negatif -0.6, confidence 0.5)
+    // Verifikasi kurva time decay 7 hari: 0-1 hari = 1.0, hari ke-7 = 0.2, > 7 hari = 0
+    assert.equal(computeRecencyDecayWeight(twoHoursAgo, nowMs), 1);
+    const day6Weight = computeRecencyDecayWeight(sixDaysAgo, nowMs);
+    assert.ok(day6Weight >= 0.2 && day6Weight <= 0.35);
+    assert.equal(computeRecencyDecayWeight(tenDaysAgo, nowMs), 0);
+
+    // Verifikasi deduplikasi lintas portal & batas maksimal 3 berita per emiten IDX80
+    const poolSelection = selectIdx80DailySentimentNews(
+      [
+        { title: "Laba Bersih BBCA Naik Kuat Sepanjang Kuartal Ini", source: "Kontan", url: "https://kontan.co.id/1", symbol: "BBCA", publishedAt: twoHoursAgo },
+        { title: "Laba Bersih BBCA Naik Kuat Sepanjang Kuartal Ini di BEI", source: "CNBC Indonesia", url: "https://cnbcindonesia.com/2", symbol: "BBCA", publishedAt: twoHoursAgo }, // duplikat lintas portal
+        { title: "BBCA Perluas Layanan Digital Mobile Banking Nasional", source: "Bisnis.com", url: "https://bisnis.com/3", symbol: "BBCA", publishedAt: twoHoursAgo },
+        { title: "RUPS BBCA Setujui Pembagian Dividen Tunai Tahunan", source: "Katadata", url: "https://katadata.co.id/4", symbol: "BBCA", publishedAt: twoHoursAgo },
+        { title: "BBCA Luncurkan Program Kredit UMKM Baru Tahun Ini", source: "Kompas", url: "https://kompas.com/5", symbol: "BBCA", publishedAt: twoHoursAgo }, // ke-4 untuk BBCA -> harus terpotong!
+        { title: "Inflasi Indonesia Melandai ke Level 2,1 Persen", source: "Kontan", url: "https://kontan.co.id/6", publishedAt: twoHoursAgo },
+      ],
+      { nowMs }
+    );
+    assert.equal(poolSelection.meta.duplicateDropped, 1);
+    assert.equal(poolSelection.meta.issuerCapDropped, 1);
+    assert.equal(poolSelection.meta.categoryCounts.emiten_idx80, 3);
+    assert.equal(poolSelection.meta.categoryCounts.ekonomi_indonesia, 1);
+
+    // Verifikasi rumus (S+1)*50 & 5 zona interpretasi berita (berita > 7 hari masuk arsip, tidak masuk skor harian)
     const weightedSummary = summarizeMacroNewsSentiment(
       [
         {
@@ -263,19 +289,26 @@ describe("marketSentimentService unit tests", () => {
           url: "https://kontan.co.id/1",
           macroTopic: "Suku Bunga",
           sentiment: "positive",
-          sentiment_score: 0.9,
           confidence: 0.95,
           relevan: true,
           published_at: twoHoursAgo,
         },
         {
-          title: "Gejolak Saham Kecil Pekan Lalu",
+          title: "Gejolak Saham Kecil Enam Hari Lalu",
           source: "Merdeka",
           url: "https://merdeka.com/2",
           macroTopic: "Pasar Modal",
           sentiment: "negative",
-          sentiment_score: -0.6,
           confidence: 0.5,
+          relevan: true,
+          published_at: sixDaysAgo,
+        },
+        {
+          title: "Berita Arsip 10 Hari Lalu Harus Dikeluarkan dari Skor Harian",
+          source: "Kontan",
+          url: "https://kontan.co.id/old",
+          sentiment: "negative",
+          confidence: 0.9,
           relevan: true,
           published_at: tenDaysAgo,
         },
@@ -283,7 +316,6 @@ describe("marketSentimentService unit tests", () => {
           title: "Berita Non-Relevan Harus Tersaring",
           source: "Kompas",
           sentiment: "negative",
-          sentiment_score: -1.0,
           confidence: 0.9,
           relevan: false,
           published_at: twoHoursAgo,
@@ -294,23 +326,44 @@ describe("marketSentimentService unit tests", () => {
 
     assert.equal(weightedSummary.total, 2);
     assert.equal(weightedSummary.filteredOutIrrelevant, 1);
-    // Simple gauge = 50 (1 pos, 1 neg), tapi weighted gauge harus > 65 (Bullish) karena recency + kredibilitas + relevansi + confidence!
+    assert.equal(weightedSummary.filteredOutArchived, 1);
     assert.equal(weightedSummary.simpleGaugeScore, 50);
-    assert.ok(weightedSummary.gaugeScore > 65);
-    assert.equal(weightedSummary.regime, "Bullish");
+    assert.ok(weightedSummary.gaugeScore >= 75);
+    assert.equal(weightedSummary.zone, "Sangat positif");
 
-    // Pisahkan Momentum Pasar (sedang Bearish) vs Sentimen Berita (Bullish) -> deteksi divergensi!
+    // Uji 5 Indikator Fear & Greed IDX80 + Perbandingan Historis nyata (1w, 1m, 3m)
+    const mockSeries = Array.from({ length: 85 }, (_, i) => ({
+      date: `2026-09-${String((i % 28) + 1).padStart(2, "0")}`,
+      close: Number((100 - i * 0.15 + (i % 3 === 0 ? -0.4 : 0.2)).toFixed(2)),
+      sourceSymbol: "IDX80.JK",
+    }));
+    const fg = computeIdx80FearGreedIndex({
+      domesticIndex: { indexCode: "IDX80", price: 87.5, changePercent: -1.4 },
+      breadth: { totalConstituents: 80, advancing: 18, declining: 56, unchanged: 6, avgDayRangePct: 3.1 },
+      globalIndices: [{ code: "SPX", name: "S&P 500", changePercent: -0.9 }],
+      commodities: [{ code: "USDIDR", name: "USD/IDR", changePercent: 0.7, invertPolarity: true }],
+      newsSentiment: weightedSummary,
+      historicalSeries: mockSeries,
+    });
+    assert.equal(fg.indicators.length, 5);
+    assert.deepEqual(
+      fg.indicators.map((i) => i.label),
+      ["Momentum IDX80", "Breadth IDX80", "Sentimen berita", "Volatilitas", "Global & komoditas"]
+    );
+    assert.equal(fg.historicalComparison.length, 4);
+    assert.ok(fg.historicalComparison.every((h) => typeof h.score === "number"));
+
+    // Pisahkan Momentum Pasar (Bearish) vs Sentimen Berita (Sangat positif) -> deteksi divergensi!
     const bearishMomentum = computeMarketMomentumIndicator({
-      domesticIndex: { indexCode: "IHSG", price: 6900, changePercent: -2.1 },
+      domesticIndex: { indexCode: "IDX80", price: 87.5, changePercent: -2.1 },
       breadth: { totalConstituents: 80, advancing: 10, declining: 65, unchanged: 5 },
       globalIndices: [{ code: "SPX", name: "S&P 500", changePercent: -1.6 }],
       commodities: [{ code: "USDIDR", name: "USD/IDR", changePercent: 1.2, invertPolarity: true }],
     });
-    assert.ok(bearishMomentum.score < 35);
-    assert.equal(bearishMomentum.regime, "Bearish");
+    assert.ok(bearishMomentum.score <= 34);
 
     const divergentSyn = buildDeterministicMacroSynthesis({
-      domesticIndex: { indexCode: "IHSG", price: 6900, changePercent: -2.1 },
+      domesticIndex: { indexCode: "IDX80", price: 87.5, changePercent: -2.1 },
       breadth: { totalConstituents: 80, advancing: 10, declining: 65, unchanged: 5 },
       globalIndices: [{ code: "SPX", name: "S&P 500", region: "Amerika", value: 5600, changePercent: -1.6 }],
       commodities: [{ code: "USDIDR", name: "USD/IDR", price: 16500, changePercent: 1.2, invertPolarity: true }],
@@ -318,10 +371,10 @@ describe("marketSentimentService unit tests", () => {
       macroNews: [{ title: "Bank Indonesia Pangkas BI Rate 25 Bps", source: "Kontan" }],
       newsSentiment: weightedSummary,
       marketMomentum: bearishMomentum,
+      fearGreed: fg,
     });
     assert.ok(divergentSyn.scoreBreakdown.divergenceNote);
-    assert.equal(divergentSyn.scoreBreakdown.newsSentimentScore, weightedSummary.gaugeScore);
-    assert.equal(divergentSyn.scoreBreakdown.marketMomentumScore, bearishMomentum.score);
+    assert.equal(divergentSyn.gaugeScore, fg.score);
 
     // Uji Langkah 5 (Graceful Degradation): News API mati -> status "partial", BUKAN unavailable!
     const partialCheck = validateMarketDataCompleteness({
@@ -464,7 +517,12 @@ describe("GET /api/stocks/market-sentiment & POST /api/ai/market-analysis integr
     assert.ok(typeof json.data.macroNews[0].macroTopic === "string");
     assert.ok(json.data.dataCompleteness?.status === "complete");
     assert.ok(typeof json.data.newsSentiment?.gaugeScore === "number");
+    assert.equal(json.data.newsSentiment?.windowDays, 7);
     assert.ok(typeof json.data.marketMomentum?.score === "number");
+    assert.ok(json.data.fearGreed && typeof json.data.fearGreed.score === "number");
+    assert.equal(json.data.fearGreed.indicators.length, 5);
+    assert.equal(json.data.fearGreed.historicalComparison.length, 4);
+    assert.equal(json.data.synthesis.gaugeScore, json.data.fearGreed.score);
     assert.ok(json.data.synthesis && Array.isArray(json.data.synthesis.mainFactors));
     assert.ok(typeof json.data.synthesis.gaugeScore === "number");
     assert.ok(typeof json.data.synthesis.scoreBreakdown?.newsSentimentScore === "number");

@@ -1,13 +1,18 @@
 import prisma from "../lib/prisma.js";
 import MarketDataService from "./marketDataService.js";
 import {
+  DAILY_SENTIMENT_WINDOW_DAYS,
+  IDX80_NEWS_CATEGORY_CAPS,
   MACRO_RELEVANCE_RE,
+  MAX_NEWS_PER_ISSUER,
   NewsService,
   cleanRawNewsText,
+  detectIdx80NewsCategory,
   detectMacroTopic,
   filterCredibleRecentNews,
   getSourceCredibilityWeight,
   getTopicRelevanceWeight,
+  selectIdx80DailySentimentNews,
 } from "./newsService.js";
 import { AppError } from "../utils/appError.js";
 
@@ -16,9 +21,11 @@ const USER_AGENT =
 
 const GLOBAL_INDICES_CACHE_KEY = "market_global_indices_v1";
 const COMMODITIES_CACHE_KEY = "market_commodities_v1";
+const IDX80_HISTORY_CACHE_KEY = "idx80_historical_6mo_v1";
 export const MARKET_CONTEXT_BUCKET_KEY = "context_bucket_market_economic_summary";
 const GLOBAL_INDICES_TTL_MS = 4 * 60 * 1000; // 4 menit (BR-MKT-003)
 const COMMODITIES_TTL_MS = 15 * 60 * 1000; // 15 menit (BR-MKT-003)
+const IDX80_HISTORY_TTL_MS = 30 * 60 * 1000; // 30 menit histori 6 bulan IDX80 untuk Fear & Greed historis
 const CONTEXT_BUCKET_TTL_MS = 15 * 60 * 1000; // 15 menit Context Data Bucket
 const DEFAULT_GEMINI_MODEL = "gemini-1.5-flash";
 
@@ -349,6 +356,53 @@ export async function getCommoditiesSnapshot({ forceRefresh = false, fetchImpl =
   });
 }
 
+/**
+ * Ambil deret penutupan harian 6 bulan untuk IDX80.JK (fallback ^JKSE)
+ * guna menghitung Momentum IDX80, Volatilitas 20H, dan perbandingan historis 1W/1M/3M nyata.
+ */
+export async function fetchIdx80HistoricalSeries({ forceRefresh = false, fetchImpl = fetch } = {}) {
+  return readOrFetchCachedGroup({
+    cacheKey: IDX80_HISTORY_CACHE_KEY,
+    ttlMs: IDX80_HISTORY_TTL_MS,
+    forceRefresh,
+    fetcher: async () => {
+      const candidates = ["IDX80.JK", "^JKSE"];
+      for (const ticker of candidates) {
+        try {
+          const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
+            ticker
+          )}?interval=1d&range=6mo`;
+          const res = await fetchImpl(url, {
+            headers: { "User-Agent": USER_AGENT },
+            signal: AbortSignal.timeout(7000),
+          });
+          if (!res.ok) continue;
+          const json = await res.json();
+          const result = json?.chart?.result?.[0];
+          const timestamps = result?.timestamp || [];
+          const closes = result?.indicators?.quote?.[0]?.close || [];
+          const series = [];
+          for (let i = 0; i < Math.min(timestamps.length, closes.length); i++) {
+            const c = Number(closes[i]);
+            const ts = Number(timestamps[i]);
+            if (Number.isFinite(c) && c > 0 && Number.isFinite(ts)) {
+              series.push({
+                date: new Date(ts * 1000).toISOString().slice(0, 10),
+                close: Number(c.toFixed(2)),
+                sourceSymbol: ticker,
+              });
+            }
+          }
+          if (series.length >= 25) return series;
+        } catch {
+          // Lanjut ke kandidat fallback berikutnya
+        }
+      }
+      return [];
+    },
+  });
+}
+
 export function computeIdx80BreadthSectorsAndMovers(stockRows = []) {
   const normalized = [];
   let advancing = 0;
@@ -477,6 +531,16 @@ export function computeIdx80BreadthSectorsAndMovers(stockRows = []) {
     .sort((a, b) => (b.turnoverIdr || b.volume) - (a.turnoverIdr || a.volume))
     .slice(0, 8);
 
+  const avgDayRangePct =
+    normalized.length > 0
+      ? Number(
+          (
+            normalized.reduce((sum, s) => sum + Number(s.dayRangePct || 0), 0) /
+            normalized.length
+          ).toFixed(2)
+        )
+      : null;
+
   return {
     breadth: {
       totalConstituents,
@@ -489,6 +553,7 @@ export function computeIdx80BreadthSectorsAndMovers(stockRows = []) {
       breadthStatus,
       totalVolume,
       totalTurnoverIdr,
+      avgDayRangePct,
     },
     sectors,
     movers: {
@@ -500,53 +565,135 @@ export function computeIdx80BreadthSectorsAndMovers(stockRows = []) {
 }
 
 export const GAUGE_THRESHOLDS = {
-  bearishMax: 35,
-  bullishMin: 65,
+  extremeFearMax: 24,
+  bearishMax: 34,
+  fearMax: 44,
+  neutralMax: 55,
+  greedMax: 74,
 };
 
-export function classifyGaugeRegime(score) {
+/**
+ * Klasifikasi 5 zona interpretasi Sentimen Berita (skala 0-100):
+ * 0-24 Sangat negatif | 25-44 Negatif | 45-55 Netral | 56-74 Positif | 75-100 Sangat positif
+ */
+export function classifyNewsSentimentZone(score) {
   if (score === null || score === undefined || !Number.isFinite(Number(score))) {
-    return { regime: "Netral", label: "Netral", sentimentCode: "NEUTRAL" };
+    return { zone: "Netral", regime: "Netral", label: "Netral", sentimentCode: "NEUTRAL" };
   }
   const s = Number(score);
-  if (s < GAUGE_THRESHOLDS.bearishMax) {
-    return { regime: "Bearish", label: "Negatif", sentimentCode: "NEGATIVE" };
+  if (s <= 24) {
+    return { zone: "Sangat negatif", regime: "Bearish", label: "Negatif", sentimentCode: "NEGATIVE" };
   }
-  if (s > GAUGE_THRESHOLDS.bullishMin) {
-    return { regime: "Bullish", label: "Positif", sentimentCode: "POSITIVE" };
+  if (s <= 44) {
+    return { zone: "Negatif", regime: "Bearish", label: "Negatif", sentimentCode: "NEGATIVE" };
   }
-  return { regime: "Netral", label: "Netral", sentimentCode: "NEUTRAL" };
+  if (s <= 55) {
+    return { zone: "Netral", regime: "Netral", label: "Netral", sentimentCode: "NEUTRAL" };
+  }
+  if (s <= 74) {
+    return { zone: "Positif", regime: "Bullish", label: "Positif", sentimentCode: "POSITIVE" };
+  }
+  return { zone: "Sangat positif", regime: "Bullish", label: "Positif", sentimentCode: "POSITIVE" };
 }
 
 /**
- * Recency decay eksponensial (half-life 48 jam, floor 0.15):
- * Berita 2 jam lalu (~0.97) jauh lebih berbobot daripada berita kemarin (~0.71) atau pekan lalu (~0.15).
+ * Klasifikasi zona Skor Fear & Greed Arah Pasar IDX80 (skala 0-100):
+ * 0-24 Extreme Fear | 25-34 Bearish | 35-44 Fear | 45-55 Netral | 56-74 Greed | 75-100 Extreme Greed
  */
-export function computeRecencyDecayWeight(publishedAt, nowMs = Date.now()) {
-  if (!publishedAt) return 0.5;
+export function classifyFearGreedZone(score) {
+  if (score === null || score === undefined || !Number.isFinite(Number(score))) {
+    return { zone: "Netral", regime: "Netral", label: "Netral", sentimentCode: "NEUTRAL" };
+  }
+  const s = Number(score);
+  if (s <= 24) {
+    return { zone: "Extreme Fear", regime: "Extreme Fear", label: "Negatif", sentimentCode: "NEGATIVE" };
+  }
+  if (s <= 34) {
+    return { zone: "Bearish", regime: "Bearish", label: "Negatif", sentimentCode: "NEGATIVE" };
+  }
+  if (s <= 44) {
+    return { zone: "Fear", regime: "Fear", label: "Negatif", sentimentCode: "NEGATIVE" };
+  }
+  if (s <= 55) {
+    return { zone: "Netral", regime: "Netral", label: "Netral", sentimentCode: "NEUTRAL" };
+  }
+  if (s <= 74) {
+    return { zone: "Greed", regime: "Greed", label: "Positif", sentimentCode: "POSITIVE" };
+  }
+  return { zone: "Extreme Greed", regime: "Extreme Greed", label: "Positif", sentimentCode: "POSITIVE" };
+}
+
+export function classifyGaugeRegime(score) {
+  const { regime, label, sentimentCode } = classifyFearGreedZone(score);
+  return { regime, label, sentimentCode };
+}
+
+/**
+ * Time decay eksponensial 7 hari:
+ * 0-1 hari = 100% (1.00), hari ke-2 ~77%, hari ke-3 ~59%, hari ke-4-5 ~40%, hari ke-7 = 20% (0.20).
+ * Berita di atas 7 hari mengembalikan bobot 0 (masuk arsip historis, tidak masuk skor harian).
+ */
+export function computeRecencyDecayWeight(
+  publishedAt,
+  nowMs = Date.now(),
+  maxDays = DAILY_SENTIMENT_WINDOW_DAYS
+) {
+  if (!publishedAt) return 0.6;
   const ts = new Date(publishedAt).getTime();
-  if (!Number.isFinite(ts)) return 0.5;
-  const ageHours = Math.max(0, (nowMs - ts) / (1000 * 60 * 60));
-  const decay = Math.exp(-Math.LN2 * (ageHours / 48));
-  return Number(Math.max(0.15, Math.min(1, decay)).toFixed(3));
+  if (!Number.isFinite(ts)) return 0.6;
+  const ageDays = Math.max(0, (nowMs - ts) / (1000 * 60 * 60 * 24));
+  if (ageDays > maxDays) return 0;
+  if (ageDays <= 1) return 1.0;
+  const decay = Math.exp(-0.26824 * (ageDays - 1));
+  return Number(Math.max(0.2, Math.min(1, decay)).toFixed(3));
 }
 
 /**
- * Agregasi Skor Sentimen Berita (NLP) berbobot:
- * bobot_i = recency_decay × kredibilitas_sumber × relevansi_topik × confidence
- * weightedNet = Σ (skor_i × bobot_i) / Σ bobot_i    (range -1 s.d. +1)
- * gaugeScore  = 50 + 50 × weightedNet                (range 0 s.d. 100)
+ * Agregasi Skor Sentimen Berita Harian (jendela utama 7 hari terakhir):
+ * - Polaritas diskret per berita: Positif = +1, Netral = 0, Negatif = -1
+ * - Bobot = time_decay_7d x kredibilitas_sumber x confidence
+ * - S = Σ(Sentimen_i x Bobot_i) / Σ Bobot_i     (rentang -1 sampai +1)
+ * - Score = (S + 1) x 50                         (skala 0 sampai 100)
  */
-export function summarizeMacroNewsSentiment(articles = [], { nowMs = Date.now() } = {}) {
+export function summarizeMacroNewsSentiment(
+  articles = [],
+  { nowMs = Date.now(), maxDays = DAILY_SENTIMENT_WINDOW_DAYS } = {}
+) {
   const rawList = Array.isArray(articles) ? articles : [];
-  const relevantList = rawList.filter((item) => item?.relevan !== false);
-  const filteredOutIrrelevant = rawList.length - relevantList.length;
+  const relevantList = [];
+  let filteredOutIrrelevant = 0;
+  let filteredOutArchived = 0;
+
+  for (const item of rawList) {
+    if (item?.relevan === false) {
+      filteredOutIrrelevant += 1;
+      continue;
+    }
+    const w = computeRecencyDecayWeight(item?.published_at || item?.publishedAt, nowMs, maxDays);
+    if (w <= 0) {
+      filteredOutArchived += 1;
+      continue;
+    }
+    relevantList.push({ item, decayWeight: w });
+  }
+
   const total = relevantList.length;
+  const categoryCounts = {
+    ekonomi_indonesia: 0,
+    pasar_modal: 0,
+    emiten_idx80: 0,
+    global_komoditas: 0,
+  };
 
   if (total === 0) {
     return {
       total: 0,
+      windowDays: maxDays,
+      targetRange: { min: 35, max: 70 },
+      maxPerIssuer: MAX_NEWS_PER_ISSUER,
+      categoryCounts,
       filteredOutIrrelevant,
+      filteredOutArchived,
       positive: 0,
       neutral: 0,
       negative: 0,
@@ -559,11 +706,12 @@ export function summarizeMacroNewsSentiment(articles = [], { nowMs = Date.now() 
       weightedNetSentiment: 0,
       gaugeScore: null,
       avgConfidence: 0,
+      zone: "Netral",
       regime: "Netral",
       label: "Netral",
       sentimentCode: "NEUTRAL",
       thresholds: GAUGE_THRESHOLDS,
-      formula: "bobot_i = recency_decay x kredibilitas_sumber x relevansi_topik x confidence",
+      formula: "S = sum(Sentimen_i x Bobot_i) / sum(Bobot_i); Score = (S + 1) x 50",
     };
   }
 
@@ -574,32 +722,39 @@ export function summarizeMacroNewsSentiment(articles = [], { nowMs = Date.now() 
   let totalWeight = 0;
   let confidenceSum = 0;
 
-  for (const item of relevantList) {
+  for (const { item, decayWeight } of relevantList) {
     const s = String(item?.sentiment || "neutral").toLowerCase();
-    let baseSkor = Number(item?.sentiment_score ?? item?.skor);
-    if (!Number.isFinite(baseSkor)) {
-      baseSkor = s.includes("pos") ? 0.65 : s.includes("neg") ? -0.65 : 0;
+    let polarity = 0;
+    if (s.includes("pos")) {
+      positive += 1;
+      polarity = 1;
+    } else if (s.includes("neg")) {
+      negative += 1;
+      polarity = -1;
+    } else {
+      neutral += 1;
+      polarity = 0;
     }
-    baseSkor = Math.max(-1, Math.min(1, baseSkor));
 
-    if (s.includes("pos")) positive += 1;
-    else if (s.includes("neg")) negative += 1;
-    else neutral += 1;
+    const cat =
+      item?.newsCategory && categoryCounts[item.newsCategory] !== undefined
+        ? item.newsCategory
+        : detectIdx80NewsCategory({
+            title: item?.title,
+            description: item?.description,
+            symbol: item?.symbol,
+          }).category;
+    categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
 
-    const recencyWeight = computeRecencyDecayWeight(item?.published_at || item?.publishedAt, nowMs);
     const credibilityWeight = Number.isFinite(Number(item?.credibility_weight))
       ? Number(item.credibility_weight)
       : getSourceCredibilityWeight(item?.source, item?.url);
-    const topicLabel = item?.macroTopic || detectMacroTopic(item?.title, item?.description);
-    const topicWeight = Number.isFinite(Number(item?.topic_weight))
-      ? Number(item.topic_weight)
-      : getTopicRelevanceWeight(topicLabel);
     const confidence = Number.isFinite(Number(item?.confidence))
       ? Math.max(0.1, Math.min(1, Number(item.confidence)))
-      : 0.7;
+      : 0.75;
 
-    const itemWeight = recencyWeight * credibilityWeight * topicWeight * confidence;
-    weightedSum += baseSkor * itemWeight;
+    const itemWeight = decayWeight * credibilityWeight * confidence;
+    weightedSum += polarity * itemWeight;
     totalWeight += itemWeight;
     confidenceSum += confidence;
   }
@@ -609,19 +764,24 @@ export function summarizeMacroNewsSentiment(articles = [], { nowMs = Date.now() 
   const neutralPct = Number(Math.max(0, 100 - positivePct - negativePct).toFixed(1));
 
   const simpleNetSentiment = Number(((positive - negative) / total).toFixed(3));
-  const simpleGaugeScore = Math.max(0, Math.min(100, Math.round(50 + 50 * simpleNetSentiment)));
+  const simpleGaugeScore = Math.max(0, Math.min(100, Math.round((simpleNetSentiment + 1) * 50)));
 
   const weightedNetSentiment =
     totalWeight > 0 ? Number((weightedSum / totalWeight).toFixed(3)) : simpleNetSentiment;
-  const gaugeScore = Math.max(0, Math.min(100, Math.round(50 + 50 * weightedNetSentiment)));
+  const gaugeScore = Math.max(0, Math.min(100, Math.round((weightedNetSentiment + 1) * 50)));
   const netScore = Number((weightedNetSentiment * 100).toFixed(1));
   const avgConfidence = Number((confidenceSum / total).toFixed(2));
 
-  const { regime, label, sentimentCode } = classifyGaugeRegime(gaugeScore);
+  const { zone, regime, label, sentimentCode } = classifyNewsSentimentZone(gaugeScore);
 
   return {
     total,
+    windowDays: maxDays,
+    targetRange: { min: 35, max: 70 },
+    maxPerIssuer: MAX_NEWS_PER_ISSUER,
+    categoryCounts,
     filteredOutIrrelevant,
+    filteredOutArchived,
     positive,
     neutral,
     negative,
@@ -634,18 +794,274 @@ export function summarizeMacroNewsSentiment(articles = [], { nowMs = Date.now() 
     weightedNetSentiment,
     gaugeScore,
     avgConfidence,
+    zone,
     regime,
     label,
     sentimentCode,
     thresholds: GAUGE_THRESHOLDS,
-    formula: "bobot_i = recency_decay x kredibilitas_sumber x relevansi_topik x confidence",
+    formula: "S = sum(Sentimen_i x Bobot_i) / sum(Bobot_i); Score = (S + 1) x 50",
+  };
+}
+
+/**
+ * Hitung skor Momentum & Volatilitas pada suatu titik indeks historis dari deret close harian.
+ */
+function computeHistoricalPointMetrics(series = [], endIdx = 0) {
+  if (!Array.isArray(series) || endIdx < 5 || endIdx >= series.length) {
+    return { momentumScore: null, volatilityScore: null, annualizedVolPct: null };
+  }
+  const latest = series[endIdx].close;
+  const prev5 = series[Math.max(0, endIdx - 5)].close;
+  const maWindowStart = Math.max(0, endIdx - 19);
+  const maSlice = series.slice(maWindowStart, endIdx + 1);
+  const ma20 = maSlice.reduce((sum, p) => sum + p.close, 0) / maSlice.length;
+
+  const pctVsMa20 = ma20 > 0 ? ((latest - ma20) / ma20) * 100 : 0;
+  const pct5d = prev5 > 0 ? ((latest - prev5) / prev5) * 100 : 0;
+  const momentumScore = Math.max(
+    0,
+    Math.min(100, Math.round(50 + pctVsMa20 * 7.5 + pct5d * 5.0))
+  );
+
+  // Realized volatility 20 hari perdagangan (annualized, %)
+  const returns = [];
+  for (let i = Math.max(1, endIdx - 19); i <= endIdx; i++) {
+    const prev = series[i - 1].close;
+    const curr = series[i].close;
+    if (prev > 0 && curr > 0) {
+      returns.push((curr - prev) / prev);
+    }
+  }
+  let annualizedVolPct = null;
+  let volatilityScore = null;
+  if (returns.length >= 5) {
+    const mean = returns.reduce((a, b) => a + b, 0) / returns.length;
+    const variance =
+      returns.reduce((acc, r) => acc + (r - mean) ** 2, 0) / Math.max(1, returns.length - 1);
+    annualizedVolPct = Number((Math.sqrt(variance) * Math.sqrt(252) * 100).toFixed(1));
+    // Volatilitas ~16% = netral (50); volatilitas tinggi (~36%+) = Fear (~10); tenang (~8%) = Greed (~75)
+    volatilityScore = Math.max(
+      0,
+      Math.min(100, Math.round(50 + (16 - annualizedVolPct) * 2.2))
+    );
+  }
+
+  return { momentumScore, volatilityScore, annualizedVolPct };
+}
+
+/**
+ * Mesin Skor Fear & Greed Arah Pasar IDX80 (5 Indikator + Perbandingan Historis Nyata):
+ * 1. Momentum IDX80 (25%)
+ * 2. Breadth IDX80 (20%)
+ * 3. Sentimen berita 7 hari (25%)
+ * 4. Volatilitas (15%)
+ * 5. Global & komoditas (15%)
+ */
+export function computeIdx80FearGreedIndex({
+  domesticIndex,
+  breadth,
+  globalIndices = [],
+  commodities = [],
+  newsSentiment,
+  historicalSeries = [],
+} = {}) {
+  const indicators = [];
+  const hasHistory = Array.isArray(historicalSeries) && historicalSeries.length >= 10;
+  const latestHistMetrics = hasHistory
+    ? computeHistoricalPointMetrics(historicalSeries, historicalSeries.length - 1)
+    : { momentumScore: null, volatilityScore: null, annualizedVolPct: null };
+
+  // 1. Momentum IDX80 (25%)
+  let momentumIdx80Score = latestHistMetrics.momentumScore;
+  let momentumNote = "Posisi indeks terhadap rata-rata 20 hari";
+  if (domesticIndex && Number(domesticIndex.price) > 0) {
+    const dailyPct = Number(domesticIndex.changePercent || 0);
+    const dailyMomentum = Math.max(0, Math.min(100, Math.round(50 + dailyPct * 16)));
+    momentumIdx80Score =
+      momentumIdx80Score !== null
+        ? Math.round(momentumIdx80Score * 0.65 + dailyMomentum * 0.35)
+        : dailyMomentum;
+    momentumNote = `Perubahan harian ${dailyPct >= 0 ? "+" : ""}${dailyPct.toFixed(2).replace(".", ",")}%`;
+  }
+  if (momentumIdx80Score !== null) {
+    indicators.push({
+      key: "momentumIdx80",
+      label: "Momentum IDX80",
+      score: momentumIdx80Score,
+      weight: 0.25,
+      note: momentumNote,
+    });
+  }
+
+  // 2. Breadth IDX80 (20%)
+  const totalStocks = Number(breadth?.totalConstituents || 0);
+  let breadthScore = null;
+  if (totalStocks > 0) {
+    const adv = Number(breadth?.advancing || 0);
+    const dec = Number(breadth?.declining || 0);
+    breadthScore = Math.max(0, Math.min(100, Math.round(50 + ((adv - dec) / totalStocks) * 50)));
+    indicators.push({
+      key: "breadthIdx80",
+      label: "Breadth IDX80",
+      score: breadthScore,
+      weight: 0.2,
+      note: `${adv} naik, ${dec} turun dari ${totalStocks} saham`,
+    });
+  }
+
+  // 3. Sentimen berita 7 hari (25%)
+  const newsScore =
+    newsSentiment?.gaugeScore !== null && newsSentiment?.gaugeScore !== undefined
+      ? Number(newsSentiment.gaugeScore)
+      : null;
+  if (newsScore !== null && Number.isFinite(newsScore)) {
+    indicators.push({
+      key: "newsSentiment",
+      label: "Sentimen berita",
+      score: newsScore,
+      weight: 0.25,
+      note: `${newsSentiment.total || 0} berita unik 7 hari (${newsSentiment.zone || newsSentiment.label || "Netral"})`,
+    });
+  }
+
+  // 4. Volatilitas (15%)
+  let volatilityScore = latestHistMetrics.volatilityScore;
+  let volNote =
+    latestHistMetrics.annualizedVolPct !== null
+      ? `Volatilitas 20H ${latestHistMetrics.annualizedVolPct.toFixed(1).replace(".", ",")}%`
+      : "Rentang fluktuasi harian IDX80";
+  if (volatilityScore === null && Number.isFinite(Number(breadth?.avgDayRangePct))) {
+    const avgRange = Number(breadth.avgDayRangePct);
+    // Rata-rata rentang intraday ~2.5% = netral (50); lebih tinggi = lebih takut (skor lebih rendah)
+    volatilityScore = Math.max(0, Math.min(100, Math.round(50 + (2.5 - avgRange) * 16)));
+    volNote = `Rentang intraday rata-rata ${avgRange.toFixed(2).replace(".", ",")}%`;
+  }
+  if (volatilityScore !== null) {
+    indicators.push({
+      key: "volatility",
+      label: "Volatilitas",
+      score: volatilityScore,
+      weight: 0.15,
+      note: volNote,
+    });
+  }
+
+  // 5. Global & komoditas (15%)
+  let globalCommoditiesScore = null;
+  const hasGlobal = Array.isArray(globalIndices) && globalIndices.length > 0;
+  const hasComm = Array.isArray(commodities) && commodities.length > 0;
+  if (hasGlobal || hasComm) {
+    const parts = [];
+    if (hasGlobal) {
+      const gAvg =
+        globalIndices.reduce((sum, g) => sum + Number(g.changePercent || 0), 0) /
+        globalIndices.length;
+      parts.push({ score: Math.max(0, Math.min(100, Math.round(50 + gAvg * 15))), w: 0.55 });
+    }
+    if (hasComm) {
+      const cAvg =
+        commodities.reduce(
+          (sum, c) => sum + (c.invertPolarity ? -Number(c.changePercent || 0) : Number(c.changePercent || 0)),
+          0
+        ) / commodities.length;
+      parts.push({ score: Math.max(0, Math.min(100, Math.round(50 + cAvg * 14))), w: 0.45 });
+    }
+    const pw = parts.reduce((a, b) => a + b.w, 0);
+    globalCommoditiesScore = Math.max(
+      0,
+      Math.min(100, Math.round(parts.reduce((acc, p) => acc + p.score * (p.w / pw), 0)))
+    );
+    indicators.push({
+      key: "globalCommodities",
+      label: "Global & komoditas",
+      score: globalCommoditiesScore,
+      weight: 0.15,
+      note: `${hasGlobal ? `${globalIndices.length} bursa global` : ""}${hasGlobal && hasComm ? ", " : ""}${hasComm ? `${commodities.length} komoditas & kurs` : ""}`,
+    });
+  }
+
+  const totalWeight = indicators.reduce((sum, ind) => sum + ind.weight, 0);
+  const compositeScore =
+    totalWeight > 0
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            Math.round(indicators.reduce((sum, ind) => sum + ind.score * (ind.weight / totalWeight), 0))
+          )
+        )
+      : null;
+
+  const { zone, regime, label, sentimentCode } = classifyFearGreedZone(compositeScore);
+
+  const normalizedIndicators = indicators.map((ind) => {
+    const z = ind.key === "newsSentiment" ? classifyNewsSentimentZone(ind.score) : classifyFearGreedZone(ind.score);
+    return {
+      key: ind.key,
+      label: ind.label,
+      score: ind.score,
+      zone: z.zone,
+      sentimentCode: z.sentimentCode,
+      weightPct: totalWeight > 0 ? Math.round((ind.weight / totalWeight) * 100) : 0,
+      note: ind.note,
+    };
+  });
+
+  // Perbandingan Historis NYATA dari candle harian IDX80.JK (fallback ^JKSE): Hari ini, 1 minggu, 1 bulan, 3 bulan
+  const buildHistoricalAnchor = (key, anchorLabel, offsetDays) => {
+    if (!hasHistory) {
+      return { key, label: anchorLabel, score: null, zone: "Belum tersedia", sentimentCode: "NEUTRAL", date: null };
+    }
+    const targetIdx = historicalSeries.length - 1 - offsetDays;
+    if (targetIdx < 5) {
+      return { key, label: anchorLabel, score: null, zone: "Belum tersedia", sentimentCode: "NEUTRAL", date: null };
+    }
+    const m = computeHistoricalPointMetrics(historicalSeries, targetIdx);
+    const score =
+      m.momentumScore !== null && m.volatilityScore !== null
+        ? Math.round(m.momentumScore * 0.65 + m.volatilityScore * 0.35)
+        : m.momentumScore ?? m.volatilityScore;
+    const z = classifyFearGreedZone(score);
+    return {
+      key,
+      label: anchorLabel,
+      score,
+      zone: z.zone,
+      sentimentCode: z.sentimentCode,
+      date: historicalSeries[targetIdx].date,
+    };
+  };
+
+  const historicalComparison = [
+    {
+      key: "today",
+      label: "Hari ini",
+      score: compositeScore,
+      zone,
+      sentimentCode,
+      date: new Date().toISOString().slice(0, 10),
+    },
+    buildHistoricalAnchor("1w", "1 minggu", 5),
+    buildHistoricalAnchor("1m", "1 bulan", 21),
+    buildHistoricalAnchor("3m", "3 bulan", 63),
+  ];
+
+  return {
+    score: compositeScore,
+    zone,
+    regime,
+    label,
+    sentimentCode,
+    indicators: normalizedIndicators,
+    historicalComparison,
+    indexSource: hasHistory ? historicalSeries[0].sourceSymbol : domesticIndex?.indexSymbol || "IDX80.JK",
+    thresholds: GAUGE_THRESHOLDS,
   };
 }
 
 /**
  * Langkah 4B — Indikator Momentum Pasar (TERPISAH dari Skor Sentimen Berita NLP):
- * Dihitung murni dari parameter pasar aktual (IHSG, Breadth IDX80, Indeks Global, Komoditas & Rupiah).
- * Mendukung degradasi anggun: hanya komponen yang tersedia yang dihitung dengan normalisasi bobot.
+ * Dihitung murni dari parameter pasar aktual (IHSG/IDX80, Breadth IDX80, Indeks Global, Komoditas & Rupiah).
  */
 export function computeMarketMomentumIndicator({
   domesticIndex,
@@ -668,7 +1084,7 @@ export function computeMarketMomentumIndicator({
   if (totalStocks > 0) {
     const adv = Number(breadth?.advancing || 0);
     const dec = Number(breadth?.declining || 0);
-    const breadthRatio = (adv - dec) / totalStocks; // -1 .. +1
+    const breadthRatio = (adv - dec) / totalStocks;
     breadthSubScore = Math.max(0, Math.min(100, Math.round(50 + breadthRatio * 50)));
     components.push({ key: "breadth", label: "Breadth IDX80", weight: 0.3, score: breadthSubScore });
   }
@@ -688,7 +1104,6 @@ export function computeMarketMomentumIndicator({
 
   let commoditiesSubScore = null;
   if (Array.isArray(commodities) && commodities.length > 0) {
-    // Komoditas energi/logam naik = positif untuk emiten komoditas BEI; USD/IDR naik (invertPolarity) = negatif untuk IHSG
     const avgEffective =
       commodities.reduce((sum, c) => {
         const chg = Number(c.changePercent || 0);
@@ -729,7 +1144,7 @@ export function computeMarketMomentumIndicator({
       Math.round(components.reduce((acc, c) => acc + c.score * (c.weight / weightSum), 0))
     )
   );
-  const { regime, label, sentimentCode } = classifyGaugeRegime(score);
+  const { regime, label, sentimentCode } = classifyFearGreedZone(score);
 
   return {
     score,
@@ -754,30 +1169,37 @@ export function computeMarketMomentumIndicator({
 }
 
 /**
- * Langkah 3 — Preprocessing Data Berita Makroekonomi & Geopolitik:
- * Membersihkan teks mentah (HTML/breadcrumb/spasi), menyaring artikel tidak relevan (termasuk relevan=false),
- * deduplikasi sindikasi, serta menandai topik makro.
+ * Langkah 3 — Preprocessing Data Berita Sentimen IDX80 (jendela utama 7 hari, maks 3 per emiten,
+ * deduplikasi lintas portal, 4 kategori: Ekonomi Indonesia, Pasar Modal/OJK, Emiten IDX80, Global/Komoditas).
  */
-export function preprocessMacroNewsArticles(rawArticles = [], { maxDays = 30, maxItems = 16 } = {}) {
-  const cleaned = (Array.isArray(rawArticles) ? rawArticles : [])
-    .filter((item) => item?.relevan !== false)
+export function preprocessMacroNewsArticles(
+  rawArticles = [],
+  { maxDays = DAILY_SENTIMENT_WINDOW_DAYS, maxItems = 70, nowMs = Date.now() } = {}
+) {
+  const { items } = selectIdx80DailySentimentNews(rawArticles, {
+    maxDays,
+    maxPerIssuer: MAX_NEWS_PER_ISSUER,
+    maxTotal: maxItems,
+    nowMs,
+  });
+
+  return items
+    .filter(
+      (item) =>
+        item.newsCategory === "emiten_idx80" ||
+        MACRO_RELEVANCE_RE.test(`${item.title} ${item.description}`)
+    )
     .map((item) => {
-      const title = cleanRawNewsText(item?.title || "");
-      const description = cleanRawNewsText(item?.description || "");
-      const macroTopic = item?.macroTopic || detectMacroTopic(title, description);
+      const decay = computeRecencyDecayWeight(item.published_at || item.publishedAt, nowMs, maxDays);
       return {
         ...item,
-        title,
-        description,
-        macroTopic,
         credibility_weight:
           item?.credibility_weight ?? getSourceCredibilityWeight(item?.source, item?.url),
-        topic_weight: item?.topic_weight ?? getTopicRelevanceWeight(macroTopic),
+        topic_weight: item?.topic_weight ?? getTopicRelevanceWeight(item.macroTopic),
+        ageWeight: decay,
+        ageWeightPct: Math.round(decay * 100),
       };
-    })
-    .filter((item) => item.title.length >= 12 && MACRO_RELEVANCE_RE.test(`${item.title} ${item.description}`));
-
-  return filterCredibleRecentNews(cleaned, { maxDays, maxItems });
+    });
 }
 
 /**
@@ -983,26 +1405,38 @@ export function buildDeterministicMacroSynthesis(snapshot, userFocus = "") {
   const marketMomentum =
     snapshot?.marketMomentum ||
     computeMarketMomentumIndicator({ domesticIndex: domestic, breadth, globalIndices, commodities });
+  const fearGreed =
+    snapshot?.fearGreed ||
+    computeIdx80FearGreedIndex({
+      domesticIndex: domestic,
+      breadth,
+      globalIndices,
+      commodities,
+      newsSentiment: newsSummary,
+      historicalSeries: snapshot?.historicalSeries || [],
+    });
   const macroNews = Array.isArray(snapshot?.macroNews) ? snapshot.macroNews : [];
   const dataCompleteness = snapshot?.dataCompleteness || null;
 
   const newsScore = newsSummary?.gaugeScore ?? null;
   const momentumScore = marketMomentum?.score ?? null;
 
-  let compositeGauge = 50;
-  let weightsUsed = { marketMomentumPct: 60, newsSentimentPct: 40 };
-  if (momentumScore !== null && newsScore !== null) {
-    compositeGauge = Math.round(momentumScore * 0.6 + newsScore * 0.4);
-  } else if (momentumScore !== null) {
-    compositeGauge = momentumScore;
-    weightsUsed = { marketMomentumPct: 100, newsSentimentPct: 0 };
-  } else if (newsScore !== null) {
-    compositeGauge = newsScore;
-    weightsUsed = { marketMomentumPct: 0, newsSentimentPct: 100 };
-  }
+  const compositeGauge =
+    fearGreed?.score !== null && fearGreed?.score !== undefined
+      ? fearGreed.score
+      : momentumScore ?? newsScore ?? 50;
+  const weightsUsed = {
+    marketMomentumPct: 60,
+    newsSentimentPct: 40,
+    fearGreedIndicators: (fearGreed?.indicators || []).map((i) => ({
+      key: i.key,
+      label: i.label,
+      weightPct: i.weightPct,
+    })),
+  };
 
   const compositeSigned = Math.round((compositeGauge - 50) * 2); // -100 .. +100
-  const { regime, label: sentiment, sentimentCode } = classifyGaugeRegime(compositeGauge);
+  const { zone, regime, label: sentiment, sentimentCode } = classifyFearGreedZone(compositeGauge);
 
   // Deteksi divergensi antara Sentimen Berita dan Momentum Pasar
   let divergenceNote = null;
@@ -1146,12 +1580,14 @@ export function buildDeterministicMacroSynthesis(snapshot, userFocus = "") {
 
   return {
     sentiment,
+    zone,
     regime,
     sentimentCode,
     compositeScore: compositeSigned,
     gaugeScore: compositeGauge,
     scoreBreakdown: {
       newsSentimentScore: newsScore,
+      newsSentimentZone: newsSummary?.zone || "Netral",
       newsSentimentRegime: newsSummary?.regime || "Netral",
       marketMomentumScore: momentumScore,
       marketMomentumRegime: marketMomentum?.regime || "Netral",
@@ -1171,20 +1607,16 @@ export function buildDeterministicMacroSynthesis(snapshot, userFocus = "") {
 }
 
 /**
- * Pipeline 7 Langkah Market & Sentiment (dengan Graceful Degradation & Pemisahan Skor):
- * 1) Inisiasi -> 2) Cek Cache & Ambil 3 Kelompok API -> 3) Preprocessing Data
- * -> 4) Klasifikasi Batch Zero-Shot (Cache Hash URL) & Agregasi Terpisah (Sentimen Berita vs Momentum Pasar)
- * -> 5) Validasi Kelengkapan (Graceful Degradation jika parsial, HTTP 503 hanya jika seluruh sumber mati)
- * -> 6) Sintesis Naratif Grounded & Simpan ke Context Data Bucket -> 7) Kembalikan JSON terstruktur.
+ * Pipeline 7 Langkah Market & Sentiment IDX80 (Fear & Greed 5 Indikator + Berita 7 Hari 4 Kategori):
  */
 export async function getMarketSentimentDashboard({
   period = "1m",
-  index = "IHSG",
+  index = "IDX80",
   forceRefresh = false,
 } = {}) {
   const targetDomestic =
-    index === "IDX80" || index === "IDX80.JK" ? "IDX80" : "^JKSE";
-  const dashboardCacheKey = `market_sentiment_dashboard_v2:${targetDomestic}:${period}`;
+    index === "IHSG" || index === "^JKSE" ? "^JKSE" : "IDX80";
+  const dashboardCacheKey = `market_sentiment_dashboard_v3:${targetDomestic}:${period}`;
 
   // Langkah 2A: Cek cache dasbor terpadu (hanya kembalikan cache bila snapshot sebelumnya lengkap)
   if (!forceRefresh) {
@@ -1207,34 +1639,45 @@ export async function getMarketSentimentDashboard({
     }
   }
 
-  // Langkah 2B: Ambil 3 kelompok data secara terpisah & paralel
-  const [domesticOverview, globalIndices, commodities, idx80Rows, rawMacroNews] = await Promise.all([
-    MarketDataService.getMarketOverview(period, targetDomestic).catch(() => null),
-    getGlobalIndicesSnapshot({ forceRefresh }).catch(() => []),
-    getCommoditiesSnapshot({ forceRefresh }).catch(() => []),
-    prisma.stock
-      .findMany({
-        where: { isIdx80: true },
-        include: { dailyPrice: true, fundamentals: true },
-        orderBy: { symbol: "asc" },
-      })
-      .catch(() => []),
-    NewsService.getMacroGeopoliticalNews({ maxDays: 30, limit: 16, forceRefresh }).catch(() => []),
-  ]);
+  // Langkah 2B: Ambil seluruh kelompok data secara terpisah & paralel
+  const [domesticOverview, historicalSeries, globalIndices, commodities, idx80Rows, rawMacroNews] =
+    await Promise.all([
+      MarketDataService.getMarketOverview(period, targetDomestic).catch(() => null),
+      fetchIdx80HistoricalSeries({ forceRefresh }).catch(() => []),
+      getGlobalIndicesSnapshot({ forceRefresh }).catch(() => []),
+      getCommoditiesSnapshot({ forceRefresh }).catch(() => []),
+      prisma.stock
+        .findMany({
+          where: { isIdx80: true },
+          include: { dailyPrice: true, fundamentals: true },
+          orderBy: { symbol: "asc" },
+        })
+        .catch(() => []),
+      NewsService.getMacroGeopoliticalNews({
+        maxDays: DAILY_SENTIMENT_WINDOW_DAYS,
+        limit: 70,
+        forceRefresh,
+      }).catch(() => []),
+    ]);
 
   const { breadth, sectors, movers } = computeIdx80BreadthSectorsAndMovers(idx80Rows);
 
-  // Langkah 3: Preprocessing Data Berita Makroekonomi & Geopolitik (cleaning, filtering, relevan=true, deduplikasi)
+  // Langkah 3: Preprocessing Berita 7 Hari Terakhir (target 35-70 unik, maks 3 per emiten, 4 kategori)
+  const nowMs = Date.now();
   let credibleMacroNews = preprocessMacroNewsArticles(rawMacroNews, {
-    maxDays: 30,
-    maxItems: 15,
+    maxDays: DAILY_SENTIMENT_WINDOW_DAYS,
+    maxItems: 70,
+    nowMs,
   });
 
   if (credibleMacroNews.length === 0) {
-    const generalNews = await NewsService.getLatestFinancialNews(24, null, null).catch(() => []);
+    const generalNews = await NewsService.getLatestFinancialNews(40, null, null, {
+      maxDays: DAILY_SENTIMENT_WINDOW_DAYS,
+    }).catch(() => []);
     credibleMacroNews = preprocessMacroNewsArticles(generalNews, {
-      maxDays: 30,
-      maxItems: 15,
+      maxDays: DAILY_SENTIMENT_WINDOW_DAYS,
+      maxItems: 70,
+      nowMs,
     });
   }
 
@@ -1257,13 +1700,24 @@ export async function getMarketSentimentDashboard({
       }
     : null;
 
-  // Langkah 4: Agregasi TERPISAH — Skor Sentimen Berita (NLP berbobot) vs Indikator Momentum Pasar
-  const newsSentiment = summarizeMacroNewsSentiment(credibleMacroNews);
+  // Langkah 4: Agregasi Sentimen Berita 7 Hari, Momentum Pasar, dan Skor Fear & Greed 5 Indikator + Historis
+  const newsSentiment = summarizeMacroNewsSentiment(credibleMacroNews, {
+    nowMs,
+    maxDays: DAILY_SENTIMENT_WINDOW_DAYS,
+  });
   const marketMomentum = computeMarketMomentumIndicator({
     domesticIndex,
     breadth,
     globalIndices,
     commodities,
+  });
+  const fearGreed = computeIdx80FearGreedIndex({
+    domesticIndex,
+    breadth,
+    globalIndices,
+    commodities,
+    newsSentiment,
+    historicalSeries,
   });
 
   // Langkah 5: Validasi Kelengkapan Data (Graceful Degradation)
@@ -1275,7 +1729,6 @@ export async function getMarketSentimentDashboard({
     macroNews: credibleMacroNews,
   });
 
-  // Hentikan hanya jika SELURUH 4 sumber gagal merespons
   if (dataCompleteness.isUnavailable) {
     throw new AppError("Data pasar belum tersedia", 503, "INCOMPLETE_MARKET_DATA", {
       missingSources: dataCompleteness.missingSources,
@@ -1293,6 +1746,7 @@ export async function getMarketSentimentDashboard({
     macroNews: credibleMacroNews,
     newsSentiment,
     marketMomentum,
+    fearGreed,
     dataCompleteness,
   };
 

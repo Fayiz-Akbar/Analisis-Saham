@@ -1,325 +1,202 @@
-import React, { useId, useMemo } from "react";
+import React, { useId } from "react";
 import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
-  DOMESTIC_INDEX_OPTIONS,
-  MARKET_PERIOD_OPTIONS,
   formatCompactIdr,
   formatCompactShares,
-  formatMarketNumber,
-  formatSignedPct,
-  formatSignedPoints,
-  getDeltaTone,
   getRegimeTone,
 } from "./marketFormatters";
-import {
-  EmptyFrame,
-  HAIRLINE,
-  PANEL_CLASS,
-  PartialNote,
-  ScaleRow,
-  ScaleTrack,
-  Segmented,
-} from "./marketUi";
-
-function DomesticChartTooltip({ active, payload }) {
-  if (!active || !Array.isArray(payload) || payload.length === 0) return null;
-  const pt = payload[0]?.payload;
-  if (!pt) return null;
-  return (
-    <div className="rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#11141c] px-3 py-2 shadow-md text-xs space-y-0.5">
-      <p className="font-mono text-slate-600 dark:text-slate-400">
-        {pt.dateLabel || pt.fullDate || pt.timeLabel || "-"}
-      </p>
-      <p className="font-mono tabular-nums text-sm font-bold text-slate-950 dark:text-white">
-        {formatMarketNumber(pt.price, 2)}
-      </p>
-    </div>
-  );
-}
-
-const joinComponentScores = (components = []) =>
-  components.length > 0
-    ? components.map((c) => `${c.label} ${c.score}`).join(", ")
-    : "Data pasar belum cukup untuk dihitung.";
+import { EmptyFrame, HAIRLINE, PANEL_CLASS, PartialNote } from "./marketUi";
 
 /**
- * Kolom kiri: jawaban atas pertanyaan layar ("ke mana arah pasar hari ini?").
- * Angka komposit adalah angka terbesar di layar; dua indikator penyusunnya
- * ditumpuk pada skala 0-100 yang sama agar selisihnya terlihat tanpa dibaca.
+ * Dial Gauge Fear & Greed (busur 220 derajat dari merah-oranye ke kuning ke hijau)
+ * dengan jarum penunjuk ke skor aktual 0-100 dan label zona di tengah.
  */
-function MarketVerdict({ newsSentiment, marketMomentum, synthesis }) {
-  const breakdown = synthesis?.scoreBreakdown || {};
-  const composite = synthesis?.gaugeScore;
-  const hasComposite = Number.isFinite(Number(composite));
-  const regime = synthesis?.regime || "Netral";
-  const regimeTone = getRegimeTone(regime);
-  const weights = breakdown.weightsUsed || { marketMomentumPct: 60, newsSentimentPct: 40 };
-
-  const newsDetail =
-    newsSentiment?.total > 0
-      ? `${newsSentiment.positive} positif, ${newsSentiment.neutral} netral, ${newsSentiment.negative} negatif dari ${newsSentiment.total} berita`
-      : "Belum ada berita makro yang lolos penyaringan.";
-
-  return (
-    <div className="lg:col-span-5 p-5 sm:p-6 flex flex-col gap-5">
-      <div>
-        <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-          Arah pasar hari ini
-        </h2>
-        <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-          Gabungan momentum harga dan sentimen berita
-        </p>
-      </div>
-
-      <div className="space-y-3">
-        <div className="flex items-baseline gap-3 flex-wrap">
-          <span className="font-mono tabular-nums text-4xl font-bold leading-none text-slate-950 dark:text-white">
-            {hasComposite ? composite : "-"}
-          </span>
-          <span className="font-mono text-sm text-slate-500 dark:text-slate-400">/ 100</span>
-          {hasComposite && (
-            <span className={`text-lg font-semibold ${regimeTone.text}`}>{regime}</span>
-          )}
-        </div>
-        <ScaleTrack score={hasComposite ? composite : null} label="Skor komposit" />
-        <div className="flex text-[11px] text-slate-600 dark:text-slate-400" aria-hidden="true">
-          <span style={{ flex: "35 1 0%" }}>Bearish, di bawah 35</span>
-          <span className="text-center" style={{ flex: "30 1 0%" }}>
-            Netral
-          </span>
-          <span className="text-right" style={{ flex: "35 1 0%" }}>
-            Bullish, di atas 65
-          </span>
-        </div>
-      </div>
-
-      {synthesis?.headline && (
-        <p className="text-sm font-medium leading-snug text-slate-900 dark:text-slate-100">
-          {synthesis.headline}
-        </p>
-      )}
-
-      <div className="space-y-4 pt-1">
-        <ScaleRow
-          label="Momentum pasar"
-          score={marketMomentum?.score}
-          regime={marketMomentum?.regime}
-          detail={joinComponentScores(marketMomentum?.availableComponents)}
-        />
-        <ScaleRow
-          label="Sentimen berita"
-          score={newsSentiment?.gaugeScore}
-          regime={newsSentiment?.regime}
-          detail={newsDetail}
-        />
-      </div>
-
-      {breakdown.divergenceNote && (
-        <p className="text-[13px] leading-relaxed text-slate-800 dark:text-slate-200">
-          <span className="font-semibold">Arah berbeda. </span>
-          {breakdown.divergenceNote}
-        </p>
-      )}
-
-      <div className="mt-auto space-y-2">
-        <details className="group text-xs text-slate-700 dark:text-slate-300">
-          <summary className="cursor-pointer select-none font-semibold text-slate-900 dark:text-slate-100 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 rounded-sm">
-            Cara skor dihitung
-          </summary>
-          <div className="mt-2 space-y-1.5 leading-relaxed text-slate-600 dark:text-slate-400">
-            <p>
-              Komposit: {weights.marketMomentumPct}% momentum pasar dan {weights.newsSentimentPct}%
-              sentimen berita.
-            </p>
-            <p>
-              Momentum pasar: IHSG 40%, sebaran IDX80 30%, bursa global 20%, komoditas dan kurs 10%.
-              Bobot dinormalkan bila ada data yang belum tersedia.
-            </p>
-            <p>
-              Sentimen berita: skor tiap berita dari -1 sampai +1 menurut dampaknya ke IHSG,
-              dibobot kesegaran, kredibilitas media, relevansi topik, dan keyakinan model.
-            </p>
-          </div>
-        </details>
-        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-          Indikator bantu dari data aktual, bukan rekomendasi beli atau jual.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Kolom kanan: level indeks, perubahan, dan grafiknya (satu seri, satu warna).
- */
-function IndexChart({
-  domesticIndexData,
-  selectedIndex,
-  onSelectIndex,
-  period,
-  onSelectPeriod,
-  isDarkMode,
-  isRefreshing,
-  partial,
-}) {
+function FearGreedDialGauge({ score, zone = "Netral", isDarkMode = true }) {
   const gradId = useId();
-  const chartData = useMemo(
-    () => (Array.isArray(domesticIndexData?.chartData) ? domesticIndexData.chartData : []),
-    [domesticIndexData]
-  );
-  const changePct = Number(domesticIndexData?.changePercent || 0);
-  const tone = getDeltaTone(changePct);
-  const stats = domesticIndexData?.statistics || {};
-  const isMarketOpen = Boolean(domesticIndexData?.marketOpen);
+  const hasScore = Number.isFinite(Number(score));
+  const clamped = hasScore ? Math.max(0, Math.min(100, Number(score))) : 50;
 
-  const priceDomain = useMemo(() => {
-    const vals = chartData
-      .map((d) => Number(d?.price))
-      .filter((v) => Number.isFinite(v) && v > 0);
-    if (vals.length === 0) return ["auto", "auto"];
-    const min = Math.min(...vals);
-    const max = Math.max(...vals);
-    const pad = Math.max((max - min) * 0.12, min * 0.002);
-    return [Number((min - pad).toFixed(2)), Number((max + pad).toFixed(2))];
-  }, [chartData]);
+  // Geometri busur 220 derajat: kiri bawah (200 deg) melewati atas (90 deg) ke kanan bawah (-20 deg)
+  const cx = 160;
+  const cy = 148;
+  const radius = 112;
+  const startDeg = 200;
+  const sweepDeg = 220;
 
-  const axisColor = isDarkMode ? "#94a3b8" : "#64748b";
+  const degToRad = (deg) => (deg * Math.PI) / 180;
+  const polar = (deg, r = radius) => ({
+    x: cx + r * Math.cos(degToRad(deg)),
+    y: cy - r * Math.sin(degToRad(deg)),
+  });
 
-  const statCells = [
-    { label: "Pembukaan", value: formatMarketNumber(stats.openPrice, 2) },
-    { label: "Penutupan lalu", value: formatMarketNumber(stats.previousClose, 2) },
-    {
-      label: "Rentang hari ini",
-      value: `${formatMarketNumber(stats.dayLow, 0)} - ${formatMarketNumber(stats.dayHigh, 0)}`,
-    },
-    {
-      label: "Rentang 52 minggu",
-      value: `${formatMarketNumber(stats.fiftyTwoWeekLow, 0)} - ${formatMarketNumber(
-        stats.fiftyTwoWeekHigh,
-        0
-      )}`,
-    },
+  const arcStart = polar(startDeg);
+  const arcEnd = polar(startDeg - sweepDeg);
+  const arcPath = `M ${arcStart.x.toFixed(1)} ${arcStart.y.toFixed(1)} A ${radius} ${radius} 0 1 1 ${arcEnd.x.toFixed(1)} ${arcEnd.y.toFixed(1)}`;
+
+  // Sudut jarum sesuai skor 0..100
+  const needleDeg = startDeg - (clamped / 100) * sweepDeg;
+  const needleTip = polar(needleDeg, radius - 14);
+  const needleTail = polar(needleDeg + 180, 14);
+  const perpLeft = polar(needleDeg + 90, 5.5);
+  const perpRight = polar(needleDeg - 90, 5.5);
+  const needlePolygon = [
+    `${needleTip.x.toFixed(1)},${needleTip.y.toFixed(1)}`,
+    `${perpLeft.x.toFixed(1)},${perpLeft.y.toFixed(1)}`,
+    `${needleTail.x.toFixed(1)},${needleTail.y.toFixed(1)}`,
+    `${perpRight.x.toFixed(1)},${perpRight.y.toFixed(1)}`,
+  ].join(" ");
+
+  const ticks = [
+    { val: 0, label: "0" },
+    { val: 25, label: "25" },
+    { val: 50, label: "50" },
+    { val: 75, label: "75" },
+    { val: 100, label: "100" },
   ];
 
+  const needleFill = isDarkMode ? "#e2e8f0" : "#1e293b";
+  const hubFill = isDarkMode ? "#1e293b" : "#f8fafc";
+  const hubStroke = isDarkMode ? "#64748b" : "#94a3b8";
+  const tickColor = isDarkMode ? "#94a3b8" : "#64748b";
+  const trackBg = isDarkMode ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)";
+
   return (
-    <div
-      className={`lg:col-span-7 p-5 sm:p-6 flex flex-col gap-4 border-t lg:border-t-0 lg:border-l ${HAIRLINE}`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 flex-wrap">
-          <Segmented
-            ariaLabel="Pilih indeks domestik"
-            options={DOMESTIC_INDEX_OPTIONS}
-            value={selectedIndex}
-            onChange={onSelectIndex}
-          />
-          <span className="text-xs text-slate-600 dark:text-slate-400">
-            {isMarketOpen ? "Bursa buka" : "Bursa tutup"}
-          </span>
-          <PartialNote show={partial} />
-        </div>
-        <Segmented
-          ariaLabel="Pilih rentang grafik"
-          options={MARKET_PERIOD_OPTIONS}
-          value={period}
-          onChange={onSelectPeriod}
+    <div className="flex flex-col items-center">
+      <svg
+        viewBox="0 0 320 202"
+        className="w-full max-w-[330px] h-auto select-none"
+        role="img"
+        aria-label={
+          hasScore
+            ? `Skor Fear & Greed Arah Pasar IDX80: ${clamped} dari 100 (${zone})`
+            : "Skor Fear & Greed Arah Pasar IDX80 belum tersedia"
+        }
+      >
+        <defs>
+          <linearGradient id={gradId} x1="0%" y1="70%" x2="100%" y2="70%">
+            <stop offset="0%" stopColor="#cf4a34" />
+            <stop offset="28%" stopColor="#e58c38" />
+            <stop offset="52%" stopColor="#e6c84f" />
+            <stop offset="78%" stopColor="#93ce48" />
+            <stop offset="100%" stopColor="#2fae60" />
+          </linearGradient>
+        </defs>
+
+        {/* Jalur dasar tipis agar tepi busur tegas di light maupun dark mode */}
+        <path
+          d={arcPath}
+          fill="none"
+          stroke={trackBg}
+          strokeWidth="24"
+          strokeLinecap="butt"
         />
-      </div>
 
-      <div>
-        <p className="text-xs text-slate-600 dark:text-slate-400">
-          {domesticIndexData?.indexFullName || "Indeks Harga Saham Gabungan"}
-        </p>
-        <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono tabular-nums">
-          <span className="text-3xl font-bold leading-none text-slate-950 dark:text-white">
-            {formatMarketNumber(domesticIndexData?.price, 2)}
-          </span>
-          <span className={`text-sm font-semibold ${tone.text}`}>
-            {formatSignedPoints(domesticIndexData?.changeAmount, 2)}
-          </span>
-          <span className={`text-sm font-semibold ${tone.text}`}>{formatSignedPct(changePct)}</span>
-        </div>
-        {domesticIndexData?.comparisonText && (
-          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-            {domesticIndexData.comparisonText}
-          </p>
-        )}
-      </div>
+        {/* Busur spektrum utama Fear -> Greed */}
+        <path
+          d={arcPath}
+          fill="none"
+          stroke={`url(#${gradId})`}
+          strokeWidth="20"
+          strokeLinecap="butt"
+        />
 
-      <div className={`w-full h-[210px] ${isRefreshing ? "opacity-60 transition-opacity" : ""}`}>
-        {chartData.length > 1 ? (
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
-              <defs>
-                <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={tone.stroke} stopOpacity={0.14} />
-                  <stop offset="100%" stopColor={tone.stroke} stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                vertical={false}
-                stroke={isDarkMode ? "rgba(255,255,255,0.07)" : "rgba(15,23,42,0.08)"}
-              />
-              <XAxis
-                dataKey="dateLabel"
-                minTickGap={44}
-                tick={{ fontSize: 11, fill: axisColor }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                orientation="right"
-                domain={priceDomain}
-                width={62}
-                tickFormatter={(v) => formatMarketNumber(v, 0)}
-                tick={{ fontSize: 11, fill: axisColor }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip content={<DomesticChartTooltip />} />
-              <Area
-                type="monotone"
-                dataKey="price"
-                stroke={tone.stroke}
-                strokeWidth={1.85}
-                fill={`url(#${gradId})`}
-                dot={false}
-                isAnimationActive={false}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        ) : (
-          <EmptyFrame className="h-full">
-            Grafik indeks belum tersedia untuk rentang ini. Pilih rentang lain atau muat ulang.
-          </EmptyFrame>
-        )}
-      </div>
+        {/* Tanda skala angka 0, 25, 50, 75, 100 */}
+        {ticks.map((t) => {
+          const deg = startDeg - (t.val / 100) * sweepDeg;
+          const pos = polar(deg, radius + 21);
+          return (
+            <text
+              key={t.val}
+              x={pos.x.toFixed(1)}
+              y={pos.y.toFixed(1)}
+              fontSize="10.5"
+              fontWeight="600"
+              fill={tickColor}
+              textAnchor="middle"
+              dominantBaseline="middle"
+            >
+              {t.label}
+            </text>
+          );
+        })}
 
-      <dl className={`mt-auto pt-4 border-t ${HAIRLINE} grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3`}>
-        {statCells.map((cell) => (
-          <div key={cell.label}>
-            <dt className="text-xs text-slate-600 dark:text-slate-400">{cell.label}</dt>
-            <dd className="mt-0.5 font-mono tabular-nums text-[13px] font-semibold text-slate-950 dark:text-white">
-              {cell.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+        {/* Jarum penunjuk skor */}
+        {hasScore && <polygon points={needlePolygon} fill={needleFill} />}
+
+        {/* Poros jarum beridentitas IDX80 */}
+        <circle
+          cx={cx}
+          cy={cy}
+          r="17"
+          fill={hubFill}
+          stroke={hubStroke}
+          strokeWidth="2"
+        />
+        <text
+          x={cx}
+          y={cy + 0.5}
+          fontSize="8.5"
+          fontWeight="700"
+          fill={isDarkMode ? "#f8fafc" : "#0f172a"}
+          textAnchor="middle"
+          dominantBaseline="middle"
+        >
+          IDX80
+        </text>
+      </svg>
     </div>
   );
 }
 
 /**
- * Sebaran saham IDX80 sebagai satu batang 100% dan lima angka di bawahnya.
+ * Strip 5 indikator penyusun Fear & Greed IDX80 hari ini.
+ */
+function IndicatorRow({ indicator }) {
+  const tone = getRegimeTone(indicator.zone, indicator.score);
+  const clamped = Number.isFinite(Number(indicator.score))
+    ? Math.max(0, Math.min(100, Number(indicator.score)))
+    : 0;
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="min-w-0">
+          <span className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+            {indicator.label}
+          </span>
+          {indicator.weightPct > 0 && (
+            <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">
+              bobot {indicator.weightPct}%
+            </span>
+          )}
+        </div>
+        <span className="shrink-0 font-mono tabular-nums text-[13px] font-bold text-slate-950 dark:text-white">
+          {indicator.score}
+          <span className="font-normal text-slate-500 dark:text-slate-400">/100</span>
+        </span>
+      </div>
+
+      <div
+        role="img"
+        aria-label={`${indicator.label}: ${indicator.score} dari 100`}
+        className="h-2 w-full rounded-sm bg-slate-100 dark:bg-white/[0.08] overflow-hidden"
+      >
+        <div
+          className={`h-full rounded-sm transition-all duration-300 ${tone.bar}`}
+          style={{ width: `${clamped}%` }}
+        />
+      </div>
+
+      {indicator.note && (
+        <p className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
+          {indicator.note}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Sebaran saham IDX80 (Market Breadth) ringkas di bawah panel utama Fear & Greed.
  */
 function BreadthStrip({ breadth }) {
   const total = Number(breadth?.totalConstituents || 0);
@@ -421,38 +298,157 @@ function BreadthStrip({ breadth }) {
 }
 
 export default function MarketOverviewSection({
-  domesticIndexData,
   breadth,
   newsSentiment,
-  marketMomentum,
+  fearGreed,
   synthesis,
   sectionStatus,
-  selectedIndex,
-  onSelectIndex,
-  period,
-  onSelectPeriod,
-  isDarkMode,
-  isRefreshing,
+  isDarkMode = true,
 }) {
+  const score = fearGreed?.score ?? synthesis?.gaugeScore ?? null;
+  const hasScore = Number.isFinite(Number(score));
+  const zone = fearGreed?.zone || synthesis?.zone || synthesis?.regime || "Netral";
+  const zoneTone = getRegimeTone(zone, score);
+
+  const historical = Array.isArray(fearGreed?.historicalComparison)
+    ? fearGreed.historicalComparison
+    : [];
+  const indicators = Array.isArray(fearGreed?.indicators) ? fearGreed.indicators : [];
+
   return (
-    <section aria-label="Arah pasar dan indeks domestik" className={PANEL_CLASS}>
+    <section aria-label="Arah Pasar IDX80 dan Skor Fear & Greed" className={PANEL_CLASS}>
       <div className="grid grid-cols-1 lg:grid-cols-12">
-        <MarketVerdict
-          newsSentiment={newsSentiment}
-          marketMomentum={marketMomentum}
-          synthesis={synthesis}
-        />
-        <IndexChart
-          domesticIndexData={domesticIndexData}
-          selectedIndex={selectedIndex}
-          onSelectIndex={onSelectIndex}
-          period={period}
-          onSelectPeriod={onSelectPeriod}
-          isDarkMode={isDarkMode}
-          isRefreshing={isRefreshing}
-          partial={sectionStatus?.domestic?.available === false}
-        />
+        {/* KIRI (6 KOLOM): DIAL GAUGE FEAR & GREED + PERBANDINGAN HISTORIS */}
+        <div className="lg:col-span-6 p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold tracking-tight text-slate-950 dark:text-white">
+                Arah Pasar IDX80
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                Skor Fear &amp; Greed dari data pasar aktual
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <PartialNote show={sectionStatus?.domestic?.available === false} />
+              <span
+                className={`rounded-md px-2.5 py-1 text-xs font-semibold ${zoneTone.badge}`}
+              >
+                {zone}
+              </span>
+            </div>
+          </div>
+
+          {/* Dial Gauge Utama + Angka Besar Skor */}
+          <div className="flex flex-col items-center py-1">
+            <FearGreedDialGauge score={score} zone={zone} isDarkMode={isDarkMode} />
+            <div className="-mt-4 flex items-baseline gap-1.5 font-mono tabular-nums">
+              <span className="text-4xl font-extrabold tracking-tight text-slate-950 dark:text-white">
+                {hasScore ? score : "-"}
+              </span>
+              <span className="text-sm font-medium text-slate-500 dark:text-slate-400">/ 100</span>
+            </div>
+            <p className={`mt-1 text-sm font-semibold ${zoneTone.text}`}>{zone}</p>
+          </div>
+
+          {/* Perbandingan Historis: Hari ini, 1 minggu, 1 bulan, 3 bulan */}
+          <div className={`pt-4 border-t ${HAIRLINE} space-y-2.5`}>
+            <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Perbandingan historis
+            </h3>
+            {historical.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {historical.map((item) => {
+                  const hTone = getRegimeTone(item.zone, item.score);
+                  const isToday = item.key === "today";
+                  return (
+                    <div
+                      key={item.key}
+                      className={`rounded-lg border px-3 py-2.5 ${
+                        isToday
+                          ? "border-slate-300 dark:border-white/20 bg-slate-50 dark:bg-white/[0.04]"
+                          : "border-slate-200 dark:border-white/[0.08] bg-white dark:bg-transparent"
+                      }`}
+                    >
+                      <p className="text-xs text-slate-600 dark:text-slate-400">{item.label}</p>
+                      <p className="mt-1 font-mono tabular-nums text-xl font-bold leading-none text-slate-950 dark:text-white">
+                        {item.score !== null && item.score !== undefined ? item.score : "-"}
+                      </p>
+                      <p className={`mt-1 text-xs font-semibold ${hTone.text}`}>{item.zone}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <EmptyFrame>Data perbandingan historis sedang dimuat.</EmptyFrame>
+            )}
+          </div>
+        </div>
+
+        {/* KANAN (6 KOLOM): RINCIAN 5 INDIKATOR HARI INI + KONFIGURASI SENTIMEN 7 HARI */}
+        <div
+          className={`lg:col-span-6 p-5 sm:p-6 flex flex-col justify-between gap-5 border-t lg:border-t-0 lg:border-l ${HAIRLINE}`}
+        >
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-base font-bold tracking-tight text-slate-950 dark:text-white">
+                Rincian indikator hari ini
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                Lima komponen utama yang menyusun skor Arah Pasar IDX80
+              </p>
+            </div>
+
+            {indicators.length > 0 ? (
+              <div className="space-y-4">
+                {indicators.map((ind) => (
+                  <IndicatorRow key={ind.key} indicator={ind} />
+                ))}
+              </div>
+            ) : (
+              <EmptyFrame>Rincian indikator belum tersedia saat ini.</EmptyFrame>
+            )}
+          </div>
+
+          <div className={`pt-4 border-t ${HAIRLINE} space-y-2.5`}>
+            <details className="text-xs text-slate-700 dark:text-slate-300">
+              <summary className="cursor-pointer select-none font-semibold text-slate-900 dark:text-slate-100 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 rounded-sm">
+                Konfigurasi sentimen berita IDX80 &amp; rumus skor
+              </summary>
+              <div className="mt-2.5 space-y-2 leading-relaxed text-slate-600 dark:text-slate-400">
+                <p>
+                  Periode utama berita:{" "}
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {newsSentiment?.windowDays || 7} hari terakhir
+                  </strong>{" "}
+                  (berita lebih dari 7 hari disimpan sebagai arsip 30 hari dan tidak masuk skor
+                  harian). Target desain: 35 sampai 70 berita unik (aktual saat ini:{" "}
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {newsSentiment?.total ?? 0} berita unik
+                  </strong>
+                  ), batas maksimal {newsSentiment?.maxPerIssuer || 3} berita per emiten.
+                </p>
+                <p>
+                  Bobot usia berita (time decay eksponensial): 0 sampai 1 hari = 100%, 2 hari =
+                  ~77%, 3 hari = ~59%, 4 sampai 5 hari = ~40%, 6 sampai 7 hari = 20%.
+                </p>
+                <p>
+                  Rumus sentimen berita: Positif (+1), Netral (0), Negatif (-1), dihitung dengan
+                  rata-rata berbobot S = sum(Sentimen x Bobot) / sum(Bobot), lalu dikonversi ke
+                  skala 0 sampai 100 lewat Score = (S + 1) x 50. Zona berita: 0-24 Sangat negatif,
+                  25-44 Negatif, 45-55 Netral, 56-74 Positif, 75-100 Sangat positif.
+                </p>
+              </div>
+            </details>
+
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              Skor dihitung dari data pasar aktual sebagai indikator bantu analisis, bukan
+              rekomendasi beli atau jual saham.
+            </p>
+          </div>
+        </div>
       </div>
+
       <BreadthStrip breadth={breadth} />
     </section>
   );

@@ -172,20 +172,41 @@ export function getSentimentLabelId(sentiment = "neutral") {
 }
 
 /**
- * Warna teks untuk zona skor 0-100: Bearish (< 35), Netral (35-65), Bullish (> 65).
+ * Warna teks & bar untuk zona Fear & Greed / Sentimen Berita (skala 0-100):
+ * 0-24 Extreme Fear / Sangat negatif | 25-44 Bearish / Fear / Negatif
+ * 45-55 Netral | 56-74 Greed / Positif | 75-100 Extreme Greed / Sangat positif
  */
-export function getRegimeTone(regime = "Netral") {
-  if (regime === "Bullish") {
+export function getRegimeTone(regime = "Netral", score = null) {
+  const num = isFiniteNum(score) ? Number(score) : null;
+  const r = String(regime || "").toLowerCase();
+
+  if (
+    (num !== null && num >= 56) ||
+    r.includes("greed") ||
+    r.includes("bull") ||
+    r.includes("positif")
+  ) {
     return {
       text: "text-emerald-700 dark:text-emerald-300",
+      badge: "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
+      bar: "bg-emerald-500 dark:bg-emerald-400",
     };
   }
-  if (regime === "Bearish") {
+  if (
+    (num !== null && num <= 44) ||
+    r.includes("fear") ||
+    r.includes("bear") ||
+    r.includes("negatif")
+  ) {
     return {
       text: "text-rose-700 dark:text-rose-300",
+      badge: "bg-rose-50 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300",
+      bar: "bg-rose-500 dark:bg-rose-400",
     };
   }
   return {
     text: "text-slate-700 dark:text-slate-300",
+    badge: "bg-slate-100 text-slate-700 dark:bg-white/[0.08] dark:text-slate-300",
+    bar: "bg-amber-500 dark:bg-amber-400",
   };
 }

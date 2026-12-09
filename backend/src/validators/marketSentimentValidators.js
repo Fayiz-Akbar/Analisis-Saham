@@ -21,7 +21,7 @@ export const marketSentimentQuerySchema = z.object({
       message: "Simbol indeks domestik tidak valid (gunakan IHSG atau IDX80).",
     })
     .optional()
-    .default("IHSG"),
+    .default("IDX80"),
   refresh: z.enum(["true", "false", "1", "0"]).optional(),
 });
 
