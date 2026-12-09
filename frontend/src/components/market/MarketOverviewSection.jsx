@@ -4,7 +4,7 @@ import {
   formatCompactShares,
   getRegimeTone,
 } from "./marketFormatters";
-import { EmptyFrame, HAIRLINE, PANEL_CLASS, PartialNote } from "./marketUi";
+import { EmptyFrame, HAIRLINE, PartialNote } from "./marketUi";
 
 /**
  * Dial Gauge Fear & Greed (busur 220 derajat dari merah-oranye ke kuning ke hijau)
@@ -236,7 +236,7 @@ function BreadthStrip({ breadth }) {
   ];
 
   return (
-    <div className={`border-t ${HAIRLINE} px-5 sm:px-6 py-4 space-y-3`}>
+    <div className={`border-t ${HAIRLINE} pt-5 space-y-3`}>
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-[13px] font-semibold text-slate-950 dark:text-white">
           Sebaran saham IDX80
@@ -316,10 +316,10 @@ export default function MarketOverviewSection({
   const indicators = Array.isArray(fearGreed?.indicators) ? fearGreed.indicators : [];
 
   return (
-    <section aria-label="Arah Pasar IDX80 dan Skor Fear & Greed" className={PANEL_CLASS}>
-      <div className="grid grid-cols-1 lg:grid-cols-12">
+    <section aria-label="Arah Pasar IDX80 dan Skor Fear & Greed" className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
         {/* KIRI (6 KOLOM): DIAL GAUGE FEAR & GREED + PERBANDINGAN HISTORIS */}
-        <div className="lg:col-span-6 p-5 sm:p-6 flex flex-col justify-between gap-5">
+        <div className="lg:col-span-6 flex flex-col justify-between gap-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-bold tracking-tight text-slate-950 dark:text-white">
@@ -387,7 +387,7 @@ export default function MarketOverviewSection({
 
         {/* KANAN (6 KOLOM): RINCIAN 5 INDIKATOR HARI INI + KONFIGURASI SENTIMEN 7 HARI */}
         <div
-          className={`lg:col-span-6 p-5 sm:p-6 flex flex-col justify-between gap-5 border-t lg:border-t-0 lg:border-l ${HAIRLINE}`}
+          className={`lg:col-span-6 flex flex-col justify-between gap-5 border-t pt-6 lg:border-t-0 lg:pt-0 lg:border-l lg:pl-10 ${HAIRLINE}`}
         >
           <div className="space-y-4">
             <div>

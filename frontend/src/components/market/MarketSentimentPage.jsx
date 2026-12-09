@@ -40,16 +40,9 @@ function LoadingFrame() {
         <div className={`${bar} h-24 w-full`} />
         <div className={`${bar} h-24 w-full`} />
       </div>
-      <div className={`${PANEL_CLASS} grid grid-cols-1 lg:grid-cols-12`}>
-        <div className="lg:col-span-7 p-6 space-y-4">
-          <div className={`${bar} h-4 w-48`} />
-          <div className={`${bar} h-5 w-3/4`} />
-          <div className={`${bar} h-28 w-full`} />
-        </div>
-        <div className="lg:col-span-5 p-6 space-y-3">
-          <div className={`${bar} h-4 w-40`} />
-          <div className={`${bar} h-48 w-full`} />
-        </div>
+      <div className={`${PANEL_CLASS} p-6 space-y-3`}>
+        <div className={`${bar} h-4 w-44`} />
+        <div className={`${bar} h-36 w-full`} />
       </div>
     </div>
   );
@@ -70,9 +63,6 @@ export default function MarketSentimentPage({
     errorCode,
     missingSources,
     refreshMarket,
-    isAnalyzingAi,
-    aiError,
-    requestAiSynthesis,
   } = useMarketSentiment({ initialPeriod: "1m", initialIndex: "IDX80" });
 
   const isUnavailable = errorCode === "INCOMPLETE_MARKET_DATA";
@@ -161,10 +151,6 @@ export default function MarketSentimentPage({
 
             <SectorRotationAndAiSection
               sectors={data.sectors}
-              synthesis={activeSynthesis}
-              isAnalyzingAi={isAnalyzingAi}
-              aiError={aiError}
-              onRequestAiSynthesis={requestAiSynthesis}
               onOpenSectorScreener={onOpenSectorScreener}
               partial={sectionStatus?.domestic?.available === false}
             />
