@@ -28,6 +28,7 @@ const NEWS_FILTERS = [
 export default function MoversAndMacroNewsSection({
   movers,
   macroNews = [],
+  sectionStatus,
   onSelectStock,
   onCompareStocks,
 }) {
@@ -159,11 +160,18 @@ export default function MoversAndMacroNewsSection({
       <div className="lg:col-span-6 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] overflow-hidden flex flex-col">
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-              Berita Makroekonomi &amp; Geopolitik
-            </h2>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
+                Berita Makroekonomi &amp; Geopolitik
+              </h2>
+              {sectionStatus?.macroNews?.available === false && (
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60">
+                  Data sebagian belum tersedia
+                </span>
+              )}
+            </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Isu suku bunga, inflasi, nilai tukar, dan geopolitik dari media kredibel
+              Dampak isu suku bunga, inflasi, nilai tukar, dan geopolitik terhadap pasar saham Indonesia
             </p>
           </div>
 
@@ -244,6 +252,12 @@ export default function MoversAndMacroNewsSection({
                   ) : (
                     <p className="text-xs sm:text-[13px] font-semibold text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug">
                       {item.title}
+                    </p>
+                  )}
+
+                  {item.alasan_singkat && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                      {item.alasan_singkat}
                     </p>
                   )}
                 </article>

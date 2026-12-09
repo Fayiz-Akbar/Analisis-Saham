@@ -49,6 +49,7 @@ function MiniTrendLine({ values = [], strokeColor = "#94a3b8" }) {
 export default function GlobalAndCommoditiesSection({
   globalIndices = [],
   commodities = [],
+  sectionStatus,
   onSelectStock,
   onOpenSectorScreener,
 }) {
@@ -66,9 +67,16 @@ export default function GlobalAndCommoditiesSection({
       <div className="lg:col-span-6 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] overflow-hidden flex flex-col">
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-              Indeks Bursa Global
-            </h2>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
+                Indeks Bursa Global
+              </h2>
+              {sectionStatus?.globalIndices?.available === false && (
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60">
+                  Data sebagian belum tersedia
+                </span>
+              )}
+            </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Referensi arah pasar saham Amerika Serikat dan Asia Pasifik
             </p>
@@ -151,7 +159,7 @@ export default function GlobalAndCommoditiesSection({
       <div className="lg:col-span-6 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] overflow-hidden flex flex-col">
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-white/[0.08] flex items-center justify-between gap-2">
           <div className="relative">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
                 Komoditas Acuan &amp; Nilai Tukar
               </h2>
@@ -165,6 +173,11 @@ export default function GlobalAndCommoditiesSection({
               >
                 <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
+              {sectionStatus?.commodities?.available === false && (
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60">
+                  Data sebagian belum tersedia
+                </span>
+              )}
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Harga komoditas ekspor utama dan kurs Rupiah beserta emiten IDX terkait

@@ -220,14 +220,21 @@ const COMPANY_ALIASES = {
 
 const MACRO_NEWS_CACHE_KEY = "macro_geopolitics_sync_ts_v1";
 const MACRO_NEWS_SYNC_TTL_MS = 20 * 60 * 1000;
+export const ARTICLE_SENTIMENT_CACHE_PREFIX = "news_sent_v2:";
+const ARTICLE_SENTIMENT_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 hari per artikel (key: hash URL)
 
 export const MACRO_TOPIC_RULES = [
-  { label: "Suku Bunga", re: /\b(suku bunga|bi[\s-]?rate|the fed|fomc|moneter|bank indonesia|bank sentral|powell)\b/i },
-  { label: "Inflasi", re: /\b(inflasi|deflasi|ihk|cpi|daya beli|harga pangan|pdb|gdp|pertumbuhan ekonomi|apbn|fiskal)\b/i },
-  { label: "Geopolitik", re: /\b(geopolitik|perang|konflik|timur tengah|tarif|sanksi|impor|ekspor|perdagangan global|trump|china|as[\s-]?china)\b/i },
-  { label: "Nilai Tukar", re: /\b(rupiah|kurs|dolar|usd|valas|cadangan devisa|neraca perdagangan)\b/i },
-  { label: "Komoditas", re: /\b(minyak|brent|wti|emas|batubara|batu bara|nikel|cpo|sawit|komoditas|tembaga)\b/i },
+  { label: "Suku Bunga", weight: 1.0, re: /\b(suku bunga|bi[\s-]?rate|the fed|fomc|moneter|bank indonesia|bank sentral|powell)\b/i },
+  { label: "Inflasi", weight: 0.95, re: /\b(inflasi|deflasi|ihk|cpi|daya beli|harga pangan|pdb|gdp|pertumbuhan ekonomi|apbn|fiskal)\b/i },
+  { label: "Nilai Tukar", weight: 0.9, re: /\b(rupiah|kurs|dolar|usd|valas|cadangan devisa|neraca perdagangan)\b/i },
+  { label: "Geopolitik", weight: 0.88, re: /\b(geopolitik|perang|konflik|timur tengah|tarif|sanksi|impor|ekspor|perdagangan global|trump|china|as[\s-]?china)\b/i },
+  { label: "Komoditas", weight: 0.85, re: /\b(minyak|brent|wti|emas|batubara|batu bara|nikel|cpo|sawit|komoditas|tembaga)\b/i },
 ];
+
+const TIER1_CREDIBLE_RE =
+  /(cnbc|kontan|bisnis\.com|investor(\s+daily|\.id)|katadata|idx\s*channel|bloomberg|reuters)/i;
+const TIER2_CREDIBLE_RE =
+  /(detik|kompas|tempo|antara|cnn\s*indonesia|investing\.com|yahoo\s*finance|emiten\s*news|bareksa|infobank|fortune)/i;
 
 export const MACRO_RELEVANCE_RE =
   /\b(ihsg|bursa|pasar modal|ekonomi|makro|suku bunga|bi[\s-]?rate|the fed|inflasi|rupiah|kurs|geopolitik|perang|tarif|minyak|emas|batubara|komoditas|asing|net buy|net sell|investasi|ojk|bei|obligasi|yield|wall street|resesi|apbn|neraca)\b/i;
@@ -245,6 +252,7 @@ export function cleanRawNewsText(raw = "") {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/^Home\s*[›>]\s*Investasi\s*[›>]\s*/i, "")
+    .replace(/\s*[—–]\s*/g, ", ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -257,117 +265,410 @@ export function detectMacroTopic(title = "", description = "") {
   return "Pasar Modal";
 }
 
+export function getTopicRelevanceWeight(macroTopic = "Pasar Modal") {
+  const found = MACRO_TOPIC_RULES.find((r) => r.label === macroTopic);
+  return found ? found.weight : 0.8;
+}
+
+export function getSourceCredibilityWeight(source = "", url = "") {
+  const combined = `${String(source || "")} ${String(url || "")}`;
+  if (TIER1_CREDIBLE_RE.test(combined)) return 1.0;
+  if (TIER2_CREDIBLE_RE.test(combined)) return 0.85;
+  if (isCredibleNewsSource(source, url)) return 0.7;
+  return 0.5;
+}
+
 /**
- * Klasifikasi sentimen berita keuangan dengan zero-shot prompting Google Gemini API
- * (acuan Muhammad & Rospocher, 2025) menggunakan systemInstruction terisolasi & x-goog-api-key.
- * Jika GEMINI_API_KEY tidak tersedia atau timeout, fallback ke Lexicon Classifier Keuangan Indonesia.
+ * Hash URL artikel secara deterministik (SHA-256 24 hex chars) untuk key cache klasifikasi per berita.
  */
-export async function classifySentiment(
-  title,
-  description = "",
-  { env = process.env, fetchImpl = fetch } = {}
-) {
-  const cleanTitle = cleanRawNewsText(title).slice(0, 300);
-  const cleanDesc = cleanRawNewsText(description).slice(0, 400);
-  const geminiKey = String(env?.GEMINI_API_KEY || "").trim();
-
-  if (geminiKey) {
+export function computeArticleUrlHash(url = "", fallbackTitle = "") {
+  let canonical = String(url || "").trim().toLowerCase();
+  if (canonical) {
     try {
-      const model = String(env?.GEMINI_MODEL || "gemini-1.5-flash").trim();
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        model
-      )}:generateContent`;
-
-      const res = await fetchImpl(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": geminiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [
-              {
-                text: "Anda adalah klasifikator sentimen berita ekonomi dan pasar modal Indonesia (zero-shot). Evaluasi dampak judul berita terhadap prospek pasar/emiten dan balas HANYA satu kata: POSITIVE, NEUTRAL, atau NEGATIVE.",
-              },
-            ],
-          },
-          contents: [
-            {
-              role: "user",
-              parts: [
-                {
-                  text: `<news_item>\nJudul: ${cleanTitle}${
-                    cleanDesc ? `\nRingkasan: ${cleanDesc}` : ""
-                  }\n</news_item>`,
-                },
-              ],
-            },
-          ],
-          generationConfig: { temperature: 0.1, maxOutputTokens: 12 },
-        }),
-        signal: AbortSignal.timeout(5000),
-      });
-
-      if (res.ok) {
-        const json = await res.json();
-        const output = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim().toUpperCase();
-        if (output?.includes("POSITIVE") || output?.includes("POSITIF")) {
-          return { label: "POSITIVE", score: 0.85, method: "gemini-zero-shot" };
-        }
-        if (output?.includes("NEGATIVE") || output?.includes("NEGATIF")) {
-          return { label: "NEGATIVE", score: -0.85, method: "gemini-zero-shot" };
-        }
-        return { label: "NEUTRAL", score: 0.0, method: "gemini-zero-shot" };
+      const parsed = new URL(canonical);
+      parsed.hash = "";
+      for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "ref"]) {
+        parsed.searchParams.delete(k);
       }
-    } catch (err) {
-      console.warn("Gemini Sentiment API error, using lexicon fallback:", err.message);
+      canonical = parsed.toString();
+    } catch {
+      // Gunakan string URL apa adanya jika parsing gagal
     }
   }
+  const seed = canonical || normalizeNewsTitleKey(fallbackTitle) || "unknown-article";
+  return crypto.createHash("sha256").update(seed).digest("hex").slice(0, 24);
+}
 
-  // Fallback: Lexicon Classifier Berita Keuangan, Makro & Geopolitik Indonesia
+const clampNumber = (val, min, max, fallback) => {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+};
+
+/**
+ * Fallback Lexicon Classifier berbasis DAMPAK ke pasar saham Indonesia (IHSG),
+ * bukan sekadar nada kata permukaan.
+ */
+export function classifySentimentLexicon(title = "", description = "") {
+  const cleanTitle = cleanRawNewsText(title).slice(0, 300);
+  const cleanDesc = cleanRawNewsText(description).slice(0, 400);
   const text = `${cleanTitle} ${cleanDesc}`.toLowerCase();
-  const positiveWords = [
-    "rebound", "menguat", "naik", "melesat", "terbang", "laba", "pertumbuhan",
-    "surplus", "dividen", "perkasa", "akuisisi", "borong", "optimis", "hijau",
-    "bullish", "ekspansi", "untung", "cuan", "rekor", "investasi", "dongkrak",
-    "kinerja positif", "terdorong", "meroket", "tertinggi", "positif", "melonjak",
-    "berkilau", "reli", "terangkat", "melambung", "inflasi terkendali", "pangkas suku bunga",
-    "net buy", "stabilitas", "pemulihan"
+
+  const relevant = MACRO_RELEVANCE_RE.test(text) || /\b(saham|emiten|idx|lq45|idx80|dividen|laba|kuartal|perbankan)\b/i.test(text);
+
+  // Frasa dampak makro spesifik ke IHSG (prioritas lebih tinggi dari kata tunggal)
+  const marketImpactPositivePhrases = [
+    { re: /\b(inflasi\s+(turun|melandai|terkendali|mereda|menurun))\b/i, weight: 2.2, reason: "Penurunan inflasi membuka ruang pelonggaran moneter dan mendukung valuasi IHSG." },
+    { re: /\b(pangkas|turunkan|pemangkasan|penurunan)\s+suku bunga\b/i, weight: 2.4, reason: "Penurunan suku bunga menurunkan biaya pendanaan emiten dan mendorong aliran dana ke saham." },
+    { re: /\b(rupiah\s+(menguat|perkasa|rebound)|net\s*buy\s+asing|asing\s+borong)\b/i, weight: 2.0, reason: "Penguatan rupiah dan arus masuk modal asing menopang likuiditas IHSG." },
+    { re: /\b(surplus\s+neraca|pertumbuhan\s+ekonomi\s+(menguat|solid|tumbuh))\b/i, weight: 1.8, reason: "Fundamental makro yang solid mendukung prospek laba emiten domestik." },
   ];
-  const negativeWords = [
-    "anjlok", "melemah", "turun", "merosot", "rugi", "koreksi", "amblas", "ambles",
-    "jatuh", "tekanan", "merah", "bearish", "defisit", "gagal", "kebakaran", "waspada",
-    "beban", "dilepas", "penurunan", "tergerus", "negatif", "longsor", "ambruk",
-    "resesi", "perang", "konflik", "sanksi", "tarif tinggi", "net sell", "stagflasi",
-    "gejolak", "khawatir", "panic"
+  const marketImpactNegativePhrases = [
+    { re: /\b((the\s*fed|bank\s+sentral|bi)\s+.*(naikkan|menaikkan|kerek)\s+suku bunga|suku bunga\s+(the\s*fed|acuan|bi)\s+(naik|melonjak|tinggi|hawkish))\b/i, weight: 2.4, reason: "Kenaikan suku bunga acuan memperketat likuiditas global dan menekan valuasi IHSG." },
+    { re: /\b(inflasi\s+(naik|melonjak|memanas|tinggi))\b/i, weight: 2.0, reason: "Kenaikan inflasi menekan daya beli dan meningkatkan risiko kebijakan moneter ketat." },
+    { re: /\b(rupiah\s+(melemah|anjlok|terpuruk|tembus)|net\s*sell\s+asing|asing\s+(kabur|jual|lepas))\b/i, weight: 2.0, reason: "Pelemahan rupiah dan arus keluar dana asing memberi tekanan jual pada bursa domestik." },
+    { re: /\b(perang|konflik\s+timur\s+tengah|eskalasi\s+geopolitik|tarif\s+impor|resesi|stagflasi)\b/i, weight: 1.9, reason: "Ketidakpastian geopolitik dan risiko makro meningkatkan sikap risk-off investor." },
   ];
 
   let posScore = 0;
   let negScore = 0;
+  let matchedReason = "";
+
+  for (const p of marketImpactPositivePhrases) {
+    if (p.re.test(text)) {
+      posScore += p.weight;
+      if (!matchedReason) matchedReason = p.reason;
+    }
+  }
+  for (const p of marketImpactNegativePhrases) {
+    if (p.re.test(text)) {
+      negScore += p.weight;
+      if (!matchedReason) matchedReason = p.reason;
+    }
+  }
+
+  const positiveWords = [
+    "rebound", "menguat", "naik", "melesat", "terbang", "laba", "pertumbuhan",
+    "surplus", "dividen", "perkasa", "akuisisi", "borong", "optimis", "hijau",
+    "bullish", "ekspansi", "untung", "rekor", "dongkrak", "kinerja positif",
+    "terdorong", "meroket", "tertinggi", "positif", "melonjak", "berkilau",
+    "reli", "terangkat", "stabilitas", "pemulihan",
+  ];
+  const negativeWords = [
+    "anjlok", "melemah", "turun", "merosot", "rugi", "koreksi", "amblas", "ambles",
+    "jatuh", "tekanan", "merah", "bearish", "defisit", "gagal", "waspada",
+    "beban", "dilepas", "penurunan", "tergerus", "negatif", "longsor", "ambruk",
+    "sanksi", "gejolak", "khawatir", "panic",
+  ];
+
+  // Jangan hitung kata "turun" sebagai negatif bila konteksnya "inflasi turun" atau "suku bunga turun"
+  const maskedText = text
+    .replace(/\binflasi\s+(turun|menurun|melandai)\b/g, "")
+    .replace(/\bsuku bunga\s+(turun|menurun)\b/g, "");
 
   for (const w of positiveWords) {
-    if (text.includes(w)) posScore++;
+    if (maskedText.includes(w)) posScore += 1;
   }
   for (const w of negativeWords) {
-    if (text.includes(w)) negScore++;
+    if (maskedText.includes(w)) negScore += 1;
   }
 
-  if (posScore > negScore) {
+  const totalSignal = posScore + negScore;
+  const diff = posScore - negScore;
+
+  if (diff > 0.35) {
+    const skor = Number(clampNumber(0.35 + diff * 0.16, 0.25, 0.95, 0.6).toFixed(2));
+    const confidence = Number(clampNumber(0.55 + Math.min(totalSignal, 5) * 0.06, 0.55, 0.85, 0.65).toFixed(2));
     return {
       label: "POSITIVE",
-      score: Number(Math.min(0.5 + posScore * 0.15, 0.95).toFixed(2)),
+      score: skor,
+      skor,
+      confidence,
+      alasan_singkat:
+        matchedReason || "Indikator dan konteks berita memberi dorongan positif bagi sentimen pasar saham Indonesia.",
+      relevan: relevant,
       method: "lexicon",
     };
   }
-  if (negScore > posScore) {
+  if (diff < -0.35) {
+    const skor = Number(clampNumber(-0.35 + diff * 0.16, -0.95, -0.25, -0.6).toFixed(2));
+    const confidence = Number(clampNumber(0.55 + Math.min(totalSignal, 5) * 0.06, 0.55, 0.85, 0.65).toFixed(2));
     return {
       label: "NEGATIVE",
-      score: Number(Math.max(-0.5 - negScore * 0.15, -0.95).toFixed(2)),
+      score: skor,
+      skor,
+      confidence,
+      alasan_singkat:
+        matchedReason || "Tekanan makro atau risiko pasar dalam berita berpotensi membebani sentimen IHSG.",
+      relevan: relevant,
       method: "lexicon",
     };
   }
-  return { label: "NEUTRAL", score: 0.0, method: "lexicon" };
+  return {
+    label: "NEUTRAL",
+    score: 0,
+    skor: 0,
+    confidence: 0.55,
+    alasan_singkat:
+      matchedReason || "Berita bersifat informatif atau berimbang tanpa dorongan arah dominan ke IHSG.",
+    relevan: relevant,
+    method: "lexicon",
+  };
+}
+
+export const GEMINI_NEWS_SENTIMENT_SYSTEM_INSTRUCTION = [
+  "Anda adalah analis sentimen pasar modal Indonesia (zero-shot, acuan Muhammad & Rospocher 2025).",
+  "DEFINISI SENTIMEN: Nilai DAMPAK setiap berita terhadap pasar saham Indonesia (IHSG), BUKAN sekadar nada teksnya.",
+  "Contoh kalibrasi:",
+  "- 'Inflasi melandai / turun sesuai ekspektasi' -> POSITIVE (skor positif, mendukung valuasi saham & ruang pelonggaran suku bunga).",
+  "- 'Suku bunga The Fed naik / hawkish' -> NEGATIVE (skor negatif, memicu arus keluar modal & menekan IHSG).",
+  "- 'BI menahan suku bunga sesuai konsensus tanpa kejutan' -> NEUTRAL (skor mendekati 0).",
+  "- Berita selebritas, olahraga, atau kriminal yang tidak berdampak ke pasar modal -> relevan: false.",
+  "ATURAN OUTPUT: Kembalikan HANYA JSON valid dengan skema persis:",
+  '{"results":[{"index":0,"label":"POSITIVE|NEUTRAL|NEGATIVE","skor":0.0,"confidence":0.8,"alasan_singkat":"1 kalimat singkat dampak ke IHSG","relevan":true}]}',
+  "Rentang nilai: skor antara -1.0 sampai 1.0; confidence antara 0.0 sampai 1.0; tanpa karakter em dash.",
+].join("\n");
+
+function normalizeStructuredClassification(raw, fallback) {
+  const rawLabel = String(raw?.label || "").trim().toUpperCase();
+  let label = fallback.label;
+  if (rawLabel.includes("POS")) label = "POSITIVE";
+  else if (rawLabel.includes("NEG")) label = "NEGATIVE";
+  else if (rawLabel.includes("NEU")) label = "NEUTRAL";
+
+  let skor = clampNumber(raw?.skor ?? raw?.score, -1, 1, fallback.skor);
+  if (label === "POSITIVE" && skor <= 0) skor = Math.max(0.25, Math.abs(skor) || 0.65);
+  if (label === "NEGATIVE" && skor >= 0) skor = -Math.max(0.25, Math.abs(skor) || 0.65);
+  if (label === "NEUTRAL" && Math.abs(skor) > 0.25) skor = 0;
+
+  const confidence = Number(clampNumber(raw?.confidence, 0.1, 1, 0.78).toFixed(2));
+  const relevan = typeof raw?.relevan === "boolean" ? raw.relevan : fallback.relevan;
+  const alasan = cleanRawNewsText(raw?.alasan_singkat || raw?.reason || fallback.alasan_singkat).slice(0, 180);
+
+  return {
+    label,
+    score: Number(skor.toFixed(2)),
+    skor: Number(skor.toFixed(2)),
+    confidence,
+    alasan_singkat: alasan || fallback.alasan_singkat,
+    relevan,
+    method: "gemini-zero-shot",
+  };
+}
+
+/**
+ * Klasifikasi sentimen batch (default 10 berita per call Gemini, temperature=0, output JSON terstruktur)
+ * dengan per-article cache berbasis hash URL di tabel api_cache agar artikel lama tidak diklasifikasi ulang.
+ */
+export async function classifySentimentBatch(
+  articles = [],
+  {
+    env = process.env,
+    fetchImpl = fetch,
+    batchSize = 10,
+    useCache = true,
+    timeoutMs = 7500,
+  } = {}
+) {
+  const list = Array.isArray(articles) ? articles : [];
+  if (list.length === 0) return [];
+
+  const prepared = list.map((item, idx) => {
+    const cleanTitle = cleanRawNewsText(item?.title || "").slice(0, 300);
+    const cleanDesc = cleanRawNewsText(item?.description || "").slice(0, 360);
+    const urlHash = computeArticleUrlHash(item?.url || "", cleanTitle);
+    return {
+      idx,
+      urlHash,
+      cacheKey: `${ARTICLE_SENTIMENT_CACHE_PREFIX}${urlHash}`,
+      title: cleanTitle,
+      description: cleanDesc,
+    };
+  });
+
+  const results = new Array(list.length).fill(null);
+
+  // Langkah 2 (Per-article cache): Ambil hasil klasifikasi lama berdasarkan hash URL dalam 1 query
+  if (useCache) {
+    try {
+      const uniqueKeys = [...new Set(prepared.map((p) => p.cacheKey))];
+      const cachedRows = await prisma.apiCache.findMany({
+        where: { endpointKey: { in: uniqueKeys } },
+      });
+      const nowMs = Date.now();
+      const cacheMap = new Map();
+      for (const row of cachedRows) {
+        if (row?.responseData && (!row.expiresAt || new Date(row.expiresAt).getTime() > nowMs)) {
+          cacheMap.set(row.endpointKey, row.responseData);
+        }
+      }
+      for (const item of prepared) {
+        const hit = cacheMap.get(item.cacheKey);
+        if (hit && hit.label && typeof hit.skor === "number") {
+          results[item.idx] = {
+            ...hit,
+            score: hit.skor,
+            urlHash: item.urlHash,
+            fromCache: true,
+          };
+        }
+      }
+    } catch {
+      // Lanjut klasifikasi bila akses cache gagal
+    }
+  }
+
+  const uncached = prepared.filter((item) => !results[item.idx]);
+  if (uncached.length === 0) {
+    return results;
+  }
+
+  const geminiKey = String(env?.GEMINI_API_KEY || "").trim();
+  const model = String(env?.GEMINI_MODEL || "gemini-1.5-flash").trim();
+  const chunkSize = Math.max(1, Math.min(Number(batchSize) || 10, 15));
+
+  const newlyClassified = [];
+
+  for (let start = 0; start < uncached.length; start += chunkSize) {
+    const chunk = uncached.slice(start, start + chunkSize);
+    const fallbacks = chunk.map((c) => classifySentimentLexicon(c.title, c.description));
+    let chunkParsedMap = null;
+
+    if (geminiKey) {
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          model
+        )}:generateContent`;
+        const batchInput = chunk.map((c, localIndex) => ({
+          index: localIndex,
+          judul: c.title,
+          deskripsi: c.description || c.title,
+        }));
+
+        const res = await fetchImpl(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": geminiKey,
+          },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: GEMINI_NEWS_SENTIMENT_SYSTEM_INSTRUCTION }],
+            },
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  {
+                    text: `<news_batch>\n${JSON.stringify(batchInput)}\n</news_batch>`,
+                  },
+                ],
+              },
+            ],
+            generationConfig: {
+              temperature: 0,
+              maxOutputTokens: Math.min(2048, 220 * chunk.length + 120),
+              responseMimeType: "application/json",
+            },
+          }),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+
+        if (res.ok) {
+          const json = await res.json();
+          const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+          const parsed = JSON.parse(cleaned);
+          const arr = Array.isArray(parsed?.results)
+            ? parsed.results
+            : Array.isArray(parsed)
+              ? parsed
+              : [];
+          if (arr.length > 0) {
+            chunkParsedMap = new Map();
+            arr.forEach((entry, fallbackPos) => {
+              const idxKey = Number.isInteger(entry?.index) ? entry.index : fallbackPos;
+              chunkParsedMap.set(idxKey, entry);
+            });
+          }
+        }
+      } catch (err) {
+        console.warn("Gemini Batch Sentiment API error, using lexicon fallback:", err.message);
+      }
+    }
+
+    chunk.forEach((item, localIndex) => {
+      const fb = fallbacks[localIndex];
+      const aiEntry = chunkParsedMap?.get(localIndex);
+      const classified = aiEntry
+        ? normalizeStructuredClassification(aiEntry, fb)
+        : fb;
+      const finalRecord = {
+        ...classified,
+        urlHash: item.urlHash,
+        fromCache: false,
+      };
+      results[item.idx] = finalRecord;
+      newlyClassified.push({ cacheKey: item.cacheKey, record: finalRecord });
+    });
+  }
+
+  // Simpan hasil klasifikasi artikel baru ke cache per-artikel (key: hash URL)
+  if (useCache && newlyClassified.length > 0) {
+    const expiresAt = new Date(Date.now() + ARTICLE_SENTIMENT_CACHE_TTL_MS);
+    await Promise.allSettled(
+      newlyClassified.map(({ cacheKey, record }) =>
+        prisma.apiCache.upsert({
+          where: { endpointKey: cacheKey },
+          update: {
+            responseData: {
+              label: record.label,
+              skor: record.skor,
+              confidence: record.confidence,
+              alasan_singkat: record.alasan_singkat,
+              relevan: record.relevan,
+              method: record.method,
+            },
+            fetchedAt: new Date(),
+            expiresAt,
+          },
+          create: {
+            provider: record.method === "gemini-zero-shot" ? "gemini_news_sentiment" : "lexicon_news_sentiment",
+            endpointKey: cacheKey,
+            responseData: {
+              label: record.label,
+              skor: record.skor,
+              confidence: record.confidence,
+              alasan_singkat: record.alasan_singkat,
+              relevan: record.relevan,
+              method: record.method,
+            },
+            expiresAt,
+          },
+        })
+      )
+    );
+  }
+
+  return results;
+}
+
+/**
+ * Klasifikasi sentimen 1 berita keuangan dengan zero-shot prompting Google Gemini API
+ * berbasis dampak terhadap pasar saham Indonesia (IHSG).
+ */
+export async function classifySentiment(
+  title,
+  description = "",
+  { env = process.env, fetchImpl = fetch, url = "", useCache = false } = {}
+) {
+  const [result] = await classifySentimentBatch([{ title, description, url }], {
+    env,
+    fetchImpl,
+    batchSize: 1,
+    useCache,
+  });
+  return result || classifySentimentLexicon(title, description);
 }
 
 /**
@@ -846,27 +1147,36 @@ export class NewsService {
             seenKeys.add(key);
 
             const imgRaw = imgMatch?.[1]?.replace(/&amp;/g, "&") || null;
-            const { label, score } = await classifySentiment(cleanTitle, cleanDesc);
 
             fetchedItems.push({
               title: cleanTitle,
-              description:
-                cleanDesc && cleanDesc.length >= 25
-                  ? cleanDesc
-                  : generateContextualDescription(cleanTitle, "IHSG", label),
+              description: cleanDesc,
               source,
               url: realUrl,
               imageUrl: imgRaw,
               publishedAt,
-              sentiment: label,
-              sentimentScore: score,
               symbol: "MACRO",
             });
           }
         })
       );
 
-      for (const item of fetchedItems) {
+      // Klasifikasi batch (10 berita/call) dengan cache per-artikel berbasis hash URL
+      const batchClassifications = await classifySentimentBatch(fetchedItems, {
+        batchSize: 10,
+        useCache: true,
+      });
+
+      for (let i = 0; i < fetchedItems.length; i++) {
+        const item = fetchedItems[i];
+        const cls = batchClassifications[i];
+        if (!cls || cls.relevan === false) continue;
+
+        const descFinal =
+          item.description && item.description.length >= 25
+            ? item.description
+            : generateContextualDescription(item.title, "IHSG", cls.label);
+
         try {
           const existing = await prisma.newsSentiment.findFirst({
             where: { title: item.title },
@@ -877,12 +1187,12 @@ export class NewsService {
                 id: crypto.randomUUID(),
                 symbol: item.symbol,
                 title: item.title,
-                description: item.description,
+                description: descFinal,
                 imageUrl: item.imageUrl,
                 source: item.source,
                 url: item.url,
-                sentiment: item.sentiment,
-                sentimentScore: item.sentimentScore,
+                sentiment: cls.label,
+                sentimentScore: cls.skor,
                 publishedAt: item.publishedAt,
                 cachedAt: now,
               },
@@ -945,20 +1255,51 @@ export class NewsService {
 
     const preprocessed = filterCredibleRecentNews(dbMacroRows, {
       maxDays,
-      maxItems: limit,
+      maxItems: Math.max(limit + 6, 20),
     });
 
-    return preprocessed.map((row) => {
+    const formattedItems = preprocessed.map((row) => {
       const formatted = this.formatNewsItem(row);
       const cleanTitle = cleanRawNewsText(formatted.title);
       const cleanDesc = cleanRawNewsText(formatted.description);
+      const macroTopic = detectMacroTopic(cleanTitle, cleanDesc);
       return {
         ...formatted,
         title: cleanTitle,
         description: cleanDesc,
-        macroTopic: detectMacroTopic(cleanTitle, cleanDesc),
+        macroTopic,
       };
     });
+
+    // Lengkapi skor, confidence, alasan_singkat, dan flag relevan dari cache per-artikel (hash URL)
+    const enrichedSentiments = await classifySentimentBatch(formattedItems, {
+      batchSize: 10,
+      useCache: true,
+    });
+
+    const enriched = [];
+    for (let i = 0; i < formattedItems.length; i++) {
+      const item = formattedItems[i];
+      const cls = enrichedSentiments[i];
+      if (cls && cls.relevan === false) continue;
+
+      const labelLower = cls ? cls.label.toLowerCase() : item.sentiment;
+      enriched.push({
+        ...item,
+        sentiment: labelLower,
+        sentiment_score: cls ? cls.skor : item.sentiment_score,
+        confidence: cls ? cls.confidence : 0.7,
+        alasan_singkat: cls?.alasan_singkat || null,
+        relevan: cls ? cls.relevan !== false : true,
+        classification_method: cls?.method || "lexicon",
+        url_hash: cls?.urlHash || computeArticleUrlHash(item.url, item.title),
+        credibility_weight: getSourceCredibilityWeight(item.source, item.url),
+        topic_weight: getTopicRelevanceWeight(item.macroTopic),
+      });
+      if (enriched.length >= limit) break;
+    }
+
+    return enriched;
   }
 
   /**

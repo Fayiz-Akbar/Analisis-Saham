@@ -33,6 +33,9 @@ export default function MarketSentimentPage({
   } = useMarketSentiment({ initialPeriod: "1m", initialIndex: "IHSG" });
 
   const isIncompleteData = errorCode === "INCOMPLETE_MARKET_DATA";
+  const isPartialData = Boolean(data?.dataCompleteness?.isPartial);
+  const partialMissingSources = data?.dataCompleteness?.missingSources || [];
+  const sectionStatus = data?.dataCompleteness?.sectionStatus || null;
 
   return (
     <div className="space-y-5">
@@ -78,7 +81,38 @@ export default function MarketSentimentPage({
         </div>
       </div>
 
-      {/* State Validasi Kelengkapan Data (Langkah 5) atau Error Koneksi */}
+      {/* Banner Graceful Degradation: Bagian berhasil tetap tampil, bagian gagal diberi info */}
+      {!error && isPartialData && partialMissingSources.length > 0 && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-950/20 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold border bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-900/50 dark:text-amber-200 dark:border-amber-700/60">
+                Data sebagian belum tersedia
+              </span>
+              <span className="text-xs font-medium text-amber-900 dark:text-amber-200">
+                Bagian lain yang berhasil dihimpun tetap ditampilkan.
+              </span>
+            </div>
+            <p className="text-[11px] text-amber-800 dark:text-amber-300/90">
+              Sumber belum merespons: {partialMissingSources.join(", ")}.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={refreshMarket}
+            disabled={isRefreshing}
+            className="h-8 px-3 rounded-lg border border-amber-300 dark:border-amber-700/60 bg-white dark:bg-[#0c0e14] text-xs font-semibold text-amber-900 dark:text-amber-200 inline-flex items-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-auto"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
+            <span>Coba Muat Ulang</span>
+          </button>
+        </div>
+      )}
+
+      {/* State Error Total (seluruh sumber gagal atau koneksi terputus) */}
       {error && (
         <div
           role="alert"
@@ -91,12 +125,12 @@ export default function MarketSentimentPage({
           <div className="space-y-1">
             <p className="text-sm font-semibold text-slate-950 dark:text-white">
               {isIncompleteData
-                ? "Data pasar belum lengkap"
+                ? "Data pasar belum tersedia"
                 : "Gagal Memuat Ringkasan Pasar & Sentimen"}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
               {isIncompleteData
-                ? "Sebagian sumber data pasar atau berita makro gagal merespons sehingga penyusunan sintesis dihentikan sementara."
+                ? "Seluruh sumber data pasar dan berita makro sementara tidak merespons."
                 : error}
             </p>
             {isIncompleteData && missingSources.length > 0 && (
@@ -131,12 +165,14 @@ export default function MarketSentimentPage({
       ) : (
         data && (
           <>
-            {/* 1. Indeks Domestik (IHSG / IDX80) + Sebaran Pasar (Market Breadth) & Barometer Sentimen */}
+            {/* 1. Indeks Domestik (IHSG / IDX80) + Sebaran Pasar & Skor Terpisah (Sentimen Berita vs Momentum Pasar) */}
             <DomesticHeroAndBreadthSection
               domesticIndexData={data.domesticIndex}
               breadth={data.breadth}
               newsSentiment={data.newsSentiment}
+              marketMomentum={data.marketMomentum}
               synthesis={activeSynthesis}
+              sectionStatus={sectionStatus}
               selectedIndex={domesticIndex}
               onSelectIndex={setDomesticIndex}
               period={period}
@@ -149,6 +185,7 @@ export default function MarketSentimentPage({
             <GlobalAndCommoditiesSection
               globalIndices={data.globalIndices}
               commodities={data.commodities}
+              sectionStatus={sectionStatus}
               onSelectStock={onSelectStock}
               onOpenSectorScreener={onOpenSectorScreener}
             />
@@ -168,6 +205,7 @@ export default function MarketSentimentPage({
             <MoversAndMacroNewsSection
               movers={data.movers}
               macroNews={data.macroNews}
+              sectionStatus={sectionStatus}
               onSelectStock={onSelectStock}
               onCompareStocks={onCompareStocks}
             />

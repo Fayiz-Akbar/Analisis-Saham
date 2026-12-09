@@ -6,12 +6,18 @@ import {
   analyzeMacroMarketSentiment,
   buildDeterministicMacroSynthesis,
   computeIdx80BreadthSectorsAndMovers,
+  computeMarketMomentumIndicator,
   getMarketContextBucket,
   preprocessMacroNewsArticles,
   summarizeMacroNewsSentiment,
   validateMarketDataCompleteness,
 } from "../src/services/marketSentimentService.js";
-import { classifySentiment } from "../src/services/newsService.js";
+import {
+  ARTICLE_SENTIMENT_CACHE_PREFIX,
+  classifySentiment,
+  classifySentimentBatch,
+  computeArticleUrlHash,
+} from "../src/services/newsService.js";
 
 let server;
 let apiBase;
@@ -84,16 +90,16 @@ describe("marketSentimentService unit tests", () => {
 
     const syn = buildDeterministicMacroSynthesis(
       {
-        domesticIndex: { indexCode: "IHSG", price: 7320.5, changePercent: 0.84 },
-        breadth: { totalConstituents: 80, advancing: 48, declining: 22, unchanged: 10 },
+        domesticIndex: { indexCode: "IHSG", price: 7320.5, changePercent: 1.45 },
+        breadth: { totalConstituents: 80, advancing: 60, declining: 12, unchanged: 8 },
         globalIndices: [
-          { code: "SPX", name: "S&P 500", region: "Amerika", value: 5800, changePercent: 0.5 },
-          { code: "N225", name: "Nikkei 225", region: "Asia", value: 39100, changePercent: 0.3 },
+          { code: "SPX", name: "S&P 500", region: "Amerika", value: 5800, changePercent: 0.9 },
+          { code: "N225", name: "Nikkei 225", region: "Asia", value: 39100, changePercent: 0.8 },
         ],
         commodities: [
-          { code: "WTI", name: "Minyak WTI", price: 78.2, changePercent: 1.1 },
-          { code: "COAL", name: "Batubara", price: 112.5, changePercent: 0.8 },
-          { code: "USDIDR", name: "USD/IDR", price: 16250, changePercent: -0.2 },
+          { code: "WTI", name: "Minyak WTI", price: 78.2, changePercent: 1.5 },
+          { code: "COAL", name: "Batubara", price: 112.5, changePercent: 1.2 },
+          { code: "USDIDR", name: "USD/IDR", price: 16250, changePercent: -0.4, invertPolarity: true },
         ],
         sectors: [{ sector: "Energy", sectorLabel: "Energi", avgChangePercent: 1.9 }],
         macroNews: [{ title: "Surplus Neraca Dagang Indonesia Berlanjut", source: "Kontan" }],
@@ -103,79 +109,254 @@ describe("marketSentimentService unit tests", () => {
     );
 
     assert.equal(syn.sentiment, "Positif");
-    assert.ok(syn.gaugeScore >= 60 && syn.gaugeScore <= 100);
+    assert.equal(syn.regime, "Bullish");
+    assert.ok(syn.gaugeScore > 65 && syn.gaugeScore <= 100);
+    assert.ok(typeof syn.scoreBreakdown?.newsSentimentScore === "number");
+    assert.ok(typeof syn.scoreBreakdown?.marketMomentumScore === "number");
     assert.ok(syn.mainFactors.length >= 3);
     assert.ok(!syn.summary.includes("—"));
     assert.ok(syn.mainFactors.every((f) => !f.includes("—")));
   });
 
-  it("melakukan preprocessing berita makro/geopolitik, validasi kelengkapan data, dan zero-shot Gemini sentiment", async () => {
-    const now = new Date().toISOString();
-    const preprocessed = preprocessMacroNewsArticles([
-      {
-        title: "<b>Home › Investasi ›</b> BI Rate Tetap di Level 6%, Inflasi Terkendali",
-        description: "Bank Indonesia menjaga suku bunga acuan di tengah dinamika ekonomi.",
-        source: "Kontan",
-        url: "https://nasional.kontan.co.id/1",
-        publishedAt: now,
-      },
-      {
-        title: "Konflik Geopolitik Timur Tengah Tekan Harga Minyak Dunia",
-        description: "Ketegangan geopolitik mendorong fluktuasi komoditas energi.",
-        source: "CNBC Indonesia",
-        url: "https://www.cnbcindonesia.com/2",
-        publishedAt: now,
-      },
-      {
-        title: "Resep Masakan Viral Akhir Pekan",
-        description: "Tips kuliner santai bersama keluarga.",
-        source: "Kompas",
-        url: "https://kompas.com/3",
-        publishedAt: now,
-      },
-      {
-        title: "IHSG Menguat Tajam",
-        description: "Artikel dari situs blog tidak terverifikasi.",
-        source: "Journalarta",
-        url: "https://journalarta.com/4",
-        publishedAt: now,
-      },
-    ]);
+  it("melakukan batch zero-shot Gemini (dampak IHSG, temperature=0, relevan) + cache hash URL per artikel", async () => {
+    const testUrl1 = "https://www.kontan.co.id/test-unit-inflasi-melandai-12345";
+    const testUrl2 = "https://www.cnbcindonesia.com/test-unit-the-fed-naik-67890";
+    const testUrl3 = "https://www.kompas.com/test-unit-kuliner-non-relevan-99999";
+    const keysToClean = [testUrl1, testUrl2, testUrl3].map(
+      (u) => `${ARTICLE_SENTIMENT_CACHE_PREFIX}${computeArticleUrlHash(u)}`
+    );
 
-    assert.equal(preprocessed.length, 2);
-    assert.equal(preprocessed[0].macroTopic, "Suku Bunga");
-    assert.ok(!preprocessed[0].title.includes("<b>"));
-    assert.equal(preprocessed[1].macroTopic, "Geopolitik");
+    await prisma.apiCache.deleteMany({ where: { endpointKey: { in: keysToClean } } });
 
-    // Uji Langkah 5: Validasi kelengkapan data saat salah satu API gagal merespons
-    const incomplete = validateMarketDataCompleteness({
-      domesticIndex: { price: 7200, chartData: [{ price: 7200 }] },
-      breadth: { totalConstituents: 80 },
-      globalIndices: [],
-      commodities: [{ code: "GOLD", price: 2700 }],
-      macroNews: preprocessed,
-    });
-    assert.equal(incomplete.isComplete, false);
-    assert.equal(incomplete.message, "Data pasar belum lengkap");
-    assert.ok(incomplete.missingSources.includes("Indeks Bursa Global"));
+    try {
+      let geminiCallCount = 0;
+      let lastRequestBody = null;
+      let lastHeaderKey = null;
 
-    // Uji zero-shot prompting Gemini API (Muhammad & Rospocher, 2025) dengan systemInstruction terisolasi
-    let sentHeaderKey = null;
-    const zeroShot = await classifySentiment("BI Rate Ditahan dan Inflasi Terkendali", "", {
-      env: { GEMINI_API_KEY: "test-zero-shot-key" },
-      fetchImpl: async (_url, opts) => {
-        sentHeaderKey = opts.headers["x-goog-api-key"];
+      const mockBatchFetch = async (_url, opts) => {
+        geminiCallCount += 1;
+        lastHeaderKey = opts.headers["x-goog-api-key"];
+        lastRequestBody = JSON.parse(opts.body);
+        const batchPrompt = lastRequestBody.contents[0].parts[0].text;
+        const parsedInput = JSON.parse(
+          batchPrompt.replace("<news_batch>\n", "").replace("\n</news_batch>", "")
+        );
+        const results = parsedInput.map((item, idx) => {
+          if (item.judul.includes("Inflasi")) {
+            return {
+              index: idx,
+              label: "POSITIVE",
+              skor: 0.8,
+              confidence: 0.92,
+              alasan_singkat: "Penurunan inflasi membuka ruang pemangkasan suku bunga BI.",
+              relevan: true,
+            };
+          }
+          if (item.judul.includes("The Fed")) {
+            return {
+              index: idx,
+              label: "NEGATIVE",
+              skor: -0.75,
+              confidence: 0.88,
+              alasan_singkat: "Kenaikan suku bunga The Fed memicu tekanan arus keluar modal.",
+              relevan: true,
+            };
+          }
+          return {
+            index: idx,
+            label: "NEUTRAL",
+            skor: 0,
+            confidence: 0.95,
+            alasan_singkat: "Tidak berkaitan dengan pasar saham Indonesia.",
+            relevan: false,
+          };
+        });
+
         return {
           ok: true,
           json: async () => ({
-            candidates: [{ content: { parts: [{ text: "POSITIVE" }] } }],
+            candidates: [{ content: { parts: [{ text: JSON.stringify({ results }) }] } }],
           }),
         };
-      },
+      };
+
+      // Panggilan 1: 2 artikel -> 1 batch call Gemini (hemat kuota)
+      const firstRun = await classifySentimentBatch(
+        [
+          {
+            title: "Inflasi Indonesia Turun ke 2,1% Sesuai Ekspektasi Pasar",
+            description: "Inflasi melandai menjaga daya beli masyarakat.",
+            url: testUrl1,
+          },
+          {
+            title: "Resep Kopi Susu Gula Aren Populer",
+            description: "Artikel gaya hidup harian.",
+            url: testUrl3,
+          },
+        ],
+        {
+          env: { GEMINI_API_KEY: "test-batch-key" },
+          fetchImpl: mockBatchFetch,
+          batchSize: 10,
+          useCache: true,
+        }
+      );
+
+      assert.equal(geminiCallCount, 1);
+      assert.equal(lastHeaderKey, "test-batch-key");
+      assert.equal(lastRequestBody.generationConfig.temperature, 0);
+      assert.ok(
+        lastRequestBody.systemInstruction.parts[0].text.includes("pasar saham Indonesia (IHSG)")
+      );
+      assert.equal(firstRun[0].label, "POSITIVE");
+      assert.equal(firstRun[0].skor, 0.8);
+      assert.equal(firstRun[0].confidence, 0.92);
+      assert.equal(firstRun[0].relevan, true);
+      assert.equal(firstRun[0].fromCache, false);
+      assert.equal(firstRun[1].relevan, false);
+
+      // Panggilan 2: testUrl1 (lama) + testUrl2 (baru) -> testUrl1 dari cache hash URL, HANYA testUrl2 dikirim ke Gemini!
+      const secondRun = await classifySentimentBatch(
+        [
+          {
+            title: "Inflasi Indonesia Turun ke 2,1% Sesuai Ekspektasi Pasar",
+            description: "Inflasi melandai menjaga daya beli masyarakat.",
+            url: testUrl1,
+          },
+          {
+            title: "Suku Bunga The Fed Naik 25 Bps, Investor Waspadai Arus Asing",
+            description: "Kenaikan suku bunga acuan AS menekan bursa negara berkembang.",
+            url: testUrl2,
+          },
+        ],
+        {
+          env: { GEMINI_API_KEY: "test-batch-key" },
+          fetchImpl: mockBatchFetch,
+          batchSize: 10,
+          useCache: true,
+        }
+      );
+
+      assert.equal(geminiCallCount, 2);
+      assert.equal(secondRun[0].fromCache, true);
+      assert.equal(secondRun[0].label, "POSITIVE");
+      assert.equal(secondRun[1].fromCache, false);
+      assert.equal(secondRun[1].label, "NEGATIVE");
+      assert.equal(secondRun[1].skor, -0.75);
+    } finally {
+      await prisma.apiCache.deleteMany({ where: { endpointKey: { in: keysToClean } } });
+    }
+  });
+
+  it("menghitung agregasi berbobot, memisahkan Sentimen Berita vs Momentum Pasar, dan mendukung graceful degradation", async () => {
+    const nowMs = Date.now();
+    const twoHoursAgo = new Date(nowMs - 2 * 60 * 60 * 1000).toISOString();
+    const tenDaysAgo = new Date(nowMs - 10 * 24 * 60 * 60 * 1000).toISOString();
+
+    // Berita baru 2 jam lalu dari Kontan (Tier 1, Suku Bunga, confidence 0.95, positif +0.9)
+    // harus jauh lebih berbobot daripada berita lama 10 hari lalu (Tier 3, negatif -0.6, confidence 0.5)
+    const weightedSummary = summarizeMacroNewsSentiment(
+      [
+        {
+          title: "Bank Indonesia Pangkas BI Rate 25 Bps",
+          source: "Kontan",
+          url: "https://kontan.co.id/1",
+          macroTopic: "Suku Bunga",
+          sentiment: "positive",
+          sentiment_score: 0.9,
+          confidence: 0.95,
+          relevan: true,
+          published_at: twoHoursAgo,
+        },
+        {
+          title: "Gejolak Saham Kecil Pekan Lalu",
+          source: "Merdeka",
+          url: "https://merdeka.com/2",
+          macroTopic: "Pasar Modal",
+          sentiment: "negative",
+          sentiment_score: -0.6,
+          confidence: 0.5,
+          relevan: true,
+          published_at: tenDaysAgo,
+        },
+        {
+          title: "Berita Non-Relevan Harus Tersaring",
+          source: "Kompas",
+          sentiment: "negative",
+          sentiment_score: -1.0,
+          confidence: 0.9,
+          relevan: false,
+          published_at: twoHoursAgo,
+        },
+      ],
+      { nowMs }
+    );
+
+    assert.equal(weightedSummary.total, 2);
+    assert.equal(weightedSummary.filteredOutIrrelevant, 1);
+    // Simple gauge = 50 (1 pos, 1 neg), tapi weighted gauge harus > 65 (Bullish) karena recency + kredibilitas + relevansi + confidence!
+    assert.equal(weightedSummary.simpleGaugeScore, 50);
+    assert.ok(weightedSummary.gaugeScore > 65);
+    assert.equal(weightedSummary.regime, "Bullish");
+
+    // Pisahkan Momentum Pasar (sedang Bearish) vs Sentimen Berita (Bullish) -> deteksi divergensi!
+    const bearishMomentum = computeMarketMomentumIndicator({
+      domesticIndex: { indexCode: "IHSG", price: 6900, changePercent: -2.1 },
+      breadth: { totalConstituents: 80, advancing: 10, declining: 65, unchanged: 5 },
+      globalIndices: [{ code: "SPX", name: "S&P 500", changePercent: -1.6 }],
+      commodities: [{ code: "USDIDR", name: "USD/IDR", changePercent: 1.2, invertPolarity: true }],
     });
-    assert.equal(sentHeaderKey, "test-zero-shot-key");
-    assert.equal(zeroShot.label, "POSITIVE");
-    assert.equal(zeroShot.method, "gemini-zero-shot");
+    assert.ok(bearishMomentum.score < 35);
+    assert.equal(bearishMomentum.regime, "Bearish");
+
+    const divergentSyn = buildDeterministicMacroSynthesis({
+      domesticIndex: { indexCode: "IHSG", price: 6900, changePercent: -2.1 },
+      breadth: { totalConstituents: 80, advancing: 10, declining: 65, unchanged: 5 },
+      globalIndices: [{ code: "SPX", name: "S&P 500", region: "Amerika", value: 5600, changePercent: -1.6 }],
+      commodities: [{ code: "USDIDR", name: "USD/IDR", price: 16500, changePercent: 1.2, invertPolarity: true }],
+      sectors: [],
+      macroNews: [{ title: "Bank Indonesia Pangkas BI Rate 25 Bps", source: "Kontan" }],
+      newsSentiment: weightedSummary,
+      marketMomentum: bearishMomentum,
+    });
+    assert.ok(divergentSyn.scoreBreakdown.divergenceNote);
+    assert.equal(divergentSyn.scoreBreakdown.newsSentimentScore, weightedSummary.gaugeScore);
+    assert.equal(divergentSyn.scoreBreakdown.marketMomentumScore, bearishMomentum.score);
+
+    // Uji Langkah 5 (Graceful Degradation): News API mati -> status "partial", BUKAN unavailable!
+    const partialCheck = validateMarketDataCompleteness({
+      domesticIndex: { price: 7200, chartData: [{ price: 7200 }] },
+      breadth: { totalConstituents: 80 },
+      globalIndices: [{ code: "SPX", value: 5800 }],
+      commodities: [{ code: "GOLD", price: 2700 }],
+      macroNews: [],
+    });
+    assert.equal(partialCheck.status, "partial");
+    assert.equal(partialCheck.isPartial, true);
+    assert.equal(partialCheck.isUnavailable, false);
+    assert.equal(partialCheck.sectionStatus.domestic.available, true);
+    assert.equal(partialCheck.sectionStatus.macroNews.available, false);
+    assert.equal(partialCheck.message, "Data sebagian belum tersedia");
+
+    // Jika SELURUH 4 sumber mati -> status "unavailable"
+    const unavailableCheck = validateMarketDataCompleteness({
+      domesticIndex: null,
+      breadth: { totalConstituents: 0 },
+      globalIndices: [],
+      commodities: [],
+      macroNews: [],
+    });
+    assert.equal(unavailableCheck.status, "unavailable");
+    assert.equal(unavailableCheck.isUnavailable, true);
+
+    // Uji wrapper single classifySentiment tetap kompatibel
+    const singleFallback = await classifySentiment(
+      "Suku Bunga The Fed Naik Tekan Bursa Global",
+      "The Fed menaikkan suku bunga acuan.",
+      { env: { GEMINI_API_KEY: "" } }
+    );
+    assert.equal(singleFallback.label, "NEGATIVE");
+    assert.ok(singleFallback.skor < 0);
   });
 
   it("mengisolasi systemInstruction Gemini dan menahan output yang melanggar BR-MKT-001 (rekomendasi beli/jual)", async () => {
@@ -281,9 +462,13 @@ describe("GET /api/stocks/market-sentiment & POST /api/ai/market-analysis integr
     assert.ok(Array.isArray(json.data.macroNews));
     assert.ok(json.data.macroNews.length > 0);
     assert.ok(typeof json.data.macroNews[0].macroTopic === "string");
-    assert.ok(json.data.dataCompleteness?.isComplete === true);
+    assert.ok(json.data.dataCompleteness?.status === "complete");
+    assert.ok(typeof json.data.newsSentiment?.gaugeScore === "number");
+    assert.ok(typeof json.data.marketMomentum?.score === "number");
     assert.ok(json.data.synthesis && Array.isArray(json.data.synthesis.mainFactors));
     assert.ok(typeof json.data.synthesis.gaugeScore === "number");
+    assert.ok(typeof json.data.synthesis.scoreBreakdown?.newsSentimentScore === "number");
+    assert.ok(typeof json.data.synthesis.scoreBreakdown?.marketMomentumScore === "number");
 
     // Verifikasi Langkah 6: Context Data Bucket tersimpan dan terbaca oleh AI Financial Assistant
     const bucket = await getMarketContextBucket();
@@ -301,6 +486,8 @@ describe("GET /api/stocks/market-sentiment & POST /api/ai/market-analysis integr
     assert.equal(tutorJson.success, true);
     assert.ok(tutorJson.data?.context?.marketEconomicSummary);
     assert.ok(typeof tutorJson.data.context.marketEconomicSummary.gauge_score === "number");
+    assert.ok(typeof tutorJson.data.context.marketEconomicSummary.news_sentiment_score === "number");
+    assert.ok(typeof tutorJson.data.context.marketEconomicSummary.market_momentum_score === "number");
     assert.ok(typeof tutorJson.data?.answer === "string" && tutorJson.data.answer.length > 40);
   });
 

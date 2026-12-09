@@ -66,7 +66,13 @@ function DomesticChartTooltip({ active, payload }) {
   );
 }
 
-function SentimentSemiGauge({ score = 50, sentimentLabel = "Netral", sentimentCode = "NEUTRAL", isDarkMode = true }) {
+function SentimentSemiGauge({
+  score = 50,
+  regime = "Netral",
+  sentimentCode = "NEUTRAL",
+  isDarkMode = true,
+  isAvailable = true,
+}) {
   const clamped = Math.max(0, Math.min(100, Number.isFinite(Number(score)) ? Number(score) : 50));
   const cx = 110;
   const cy = 96;
@@ -93,48 +99,56 @@ function SentimentSemiGauge({ score = 50, sentimentLabel = "Netral", sentimentCo
     <div className="flex flex-col items-center">
       <svg
         viewBox="0 0 220 118"
-        className="w-full max-w-[220px] h-auto select-none"
+        className="w-full max-w-[205px] h-auto select-none"
         role="img"
-        aria-label={`Skor sentimen pasar ${clamped} dari 100 (${sentimentLabel})`}
+        aria-label={
+          isAvailable
+            ? `Skor indikator komposit ${clamped} dari 100 (${regime})`
+            : "Skor indikator belum tersedia"
+        }
       >
-        {/* Zona Negatif (0 - 38) */}
+        {/* Zona Bearish (0 - 34) */}
         <path
-          d={describeArc(0, 38)}
+          d={describeArc(0, 34)}
           fill="none"
           stroke={isDarkMode ? "#f87171" : "#e11d48"}
           strokeWidth="10"
-          strokeOpacity={sentimentCode === "NEGATIVE" ? 0.95 : 0.3}
+          strokeOpacity={isAvailable && sentimentCode === "NEGATIVE" ? 0.95 : 0.28}
         />
-        {/* Zona Netral (41 - 59) */}
+        {/* Zona Netral (36 - 64) */}
         <path
-          d={describeArc(41, 59)}
+          d={describeArc(36, 64)}
           fill="none"
           stroke={isDarkMode ? "#fbbf24" : "#d97706"}
           strokeWidth="10"
-          strokeOpacity={sentimentCode === "NEUTRAL" ? 0.95 : 0.3}
+          strokeOpacity={isAvailable && sentimentCode === "NEUTRAL" ? 0.95 : 0.28}
         />
-        {/* Zona Positif (62 - 100) */}
+        {/* Zona Bullish (66 - 100) */}
         <path
-          d={describeArc(62, 100)}
+          d={describeArc(66, 100)}
           fill="none"
           stroke={isDarkMode ? "#34d399" : "#10b981"}
           strokeWidth="10"
-          strokeOpacity={sentimentCode === "POSITIVE" ? 0.95 : 0.3}
+          strokeOpacity={isAvailable && sentimentCode === "POSITIVE" ? 0.95 : 0.28}
         />
 
         {/* Jarum Indikator */}
-        <line
-          x1={cx}
-          y1={cy}
-          x2={needleTip.x}
-          y2={needleTip.y}
-          stroke={needleColor}
-          strokeWidth="2.2"
-          strokeLinecap="round"
-        />
-        <circle cx={cx} cy={cy} r="4" fill={needleColor} />
+        {isAvailable && (
+          <>
+            <line
+              x1={cx}
+              y1={cy}
+              x2={needleTip.x}
+              y2={needleTip.y}
+              stroke={needleColor}
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+            <circle cx={cx} cy={cy} r="4" fill={needleColor} />
+          </>
+        )}
 
-        {/* Label Skala Ujung */}
+        {/* Label Skala Ujung (Threshold < 35 Bearish, 35-65 Netral, > 65 Bullish) */}
         <text
           x="22"
           y="112"
@@ -142,7 +156,7 @@ function SentimentSemiGauge({ score = 50, sentimentLabel = "Netral", sentimentCo
           fill={isDarkMode ? "#94a3b8" : "#64748b"}
           textAnchor="middle"
         >
-          Negatif
+          Bearish
         </text>
         <text
           x="110"
@@ -160,23 +174,39 @@ function SentimentSemiGauge({ score = 50, sentimentLabel = "Netral", sentimentCo
           fill={isDarkMode ? "#94a3b8" : "#64748b"}
           textAnchor="middle"
         >
-          Positif
+          Bullish
         </text>
       </svg>
 
       <div className="-mt-3 flex items-baseline gap-1.5 font-mono tabular-nums">
-        <span className="text-2xl font-extrabold text-slate-950 dark:text-white">{clamped}</span>
+        <span className="text-2xl font-extrabold text-slate-950 dark:text-white">
+          {isAvailable ? clamped : "-"}
+        </span>
         <span className="text-xs text-slate-400 dark:text-slate-500">/ 100</span>
       </div>
     </div>
   );
 }
 
+function getRegimeBarColor(regime) {
+  if (regime === "Bullish") return "bg-emerald-500 dark:bg-[#34d399]";
+  if (regime === "Bearish") return "bg-rose-500 dark:bg-[#f87171]";
+  return "bg-amber-500 dark:bg-amber-400";
+}
+
+function getRegimeTextColor(regime) {
+  if (regime === "Bullish") return "text-emerald-600 dark:text-[#34d399]";
+  if (regime === "Bearish") return "text-rose-600 dark:text-[#f87171]";
+  return "text-amber-700 dark:text-amber-300";
+}
+
 export default function DomesticHeroAndBreadthSection({
   domesticIndexData,
   breadth,
   newsSentiment,
+  marketMomentum,
   synthesis,
+  sectionStatus,
   selectedIndex,
   onSelectIndex,
   period,
@@ -249,6 +279,11 @@ export default function DomesticHeroAndBreadthSection({
             >
               {isMarketOpen ? "Bursa Buka" : "Bursa Tutup"}
             </span>
+            {sectionStatus?.domestic?.available === false && (
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60">
+                Data sebagian belum tersedia
+              </span>
+            )}
           </div>
 
           {/* Pilihan Rentang Waktu Grafik */}
@@ -470,62 +505,131 @@ export default function DomesticHeroAndBreadthSection({
           </div>
         </div>
 
-        {/* Bagian Bawah: Skor & Indikator Gauge Sentimen Pasar */}
+        {/* Bagian Bawah: Pemisahan Transparan Skor Sentimen Berita vs Indikator Momentum Pasar */}
         <div className="pt-4 border-t border-slate-200 dark:border-white/[0.08] space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-                Skor &amp; Indikator Sentimen Pasar
-              </h2>
+              <div className="flex items-center gap-1.5">
+                <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
+                  Skor Sentimen &amp; Momentum Pasar
+                </h2>
+                <InfoHelpPopover
+                  title="Transparansi Komponen Skor"
+                  text="Skor Sentimen Berita (NLP berbobot recency, kredibilitas, relevansi, dan confidence) dipisahkan dari Indikator Momentum Pasar (IHSG, breadth, global, komoditas) agar investor melihat sumber skor secara transparan. Zona: <35 Bearish, 35-65 Netral, >65 Bullish."
+                />
+              </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Agregasi IHSG, pasar global, dan {newsSentiment?.total || 0} berita makro kredibel
+                Komposit ({synthesis?.scoreBreakdown?.weightsUsed?.marketMomentumPct ?? 60}% Momentum +{" "}
+                {synthesis?.scoreBreakdown?.weightsUsed?.newsSentimentPct ?? 40}% Berita)
               </p>
             </div>
             <span
               className={`px-2.5 py-1 rounded-md border text-xs font-semibold shrink-0 ${getSentimentBadgeClass(
-                synthesis?.sentimentCode || newsSentiment?.label
+                synthesis?.sentimentCode || newsSentiment?.sentimentCode
               )}`}
             >
-              {synthesis?.sentiment || newsSentiment?.label || "Netral"}
+              {synthesis?.regime || synthesis?.sentiment || "Netral"}
             </span>
           </div>
 
           <SentimentSemiGauge
             score={synthesis?.gaugeScore ?? 50}
-            sentimentLabel={synthesis?.sentiment || newsSentiment?.label || "Netral"}
+            regime={synthesis?.regime || "Netral"}
             sentimentCode={synthesis?.sentimentCode || "NEUTRAL"}
             isDarkMode={isDarkMode}
+            isAvailable={
+              synthesis?.scoreBreakdown?.newsSentimentScore !== null ||
+              synthesis?.scoreBreakdown?.marketMomentumScore !== null
+            }
           />
 
-          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-white/[0.06] text-xs font-mono tabular-nums">
-            <div>
-              <p className="font-sans text-[10px] text-slate-500 dark:text-slate-400">Positif</p>
-              <p className="text-emerald-600 dark:text-[#34d399] font-bold">
-                {newsSentiment?.positive ?? 0}{" "}
-                <span className="text-[10px] font-normal opacity-80">
-                  ({posNewsPct.toFixed(0)}%)
+          {/* Dua Indikator Terpisah: Sentimen Berita (NLP) vs Momentum Pasar */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            {/* Kartu 1: Skor Sentimen Berita (NLP) */}
+            <div className="rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.02] p-2.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                  Sentimen Berita (NLP)
                 </span>
-              </p>
+                {newsSentiment?.gaugeScore != null ? (
+                  <span
+                    className={`text-[11px] font-mono tabular-nums font-bold ${getRegimeTextColor(
+                      newsSentiment.regime
+                    )}`}
+                  >
+                    {newsSentiment.gaugeScore}/100 ({newsSentiment.regime})
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                    Belum tersedia
+                  </span>
+                )}
+              </div>
+              <div className="h-1.5 w-full rounded-sm bg-slate-200 dark:bg-white/[0.08] overflow-hidden">
+                {newsSentiment?.gaugeScore != null && (
+                  <div
+                    className={`h-full rounded-sm ${getRegimeBarColor(newsSentiment.regime)}`}
+                    style={{ width: `${newsSentiment.gaugeScore}%` }}
+                  />
+                )}
+              </div>
+              <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                <span className="text-emerald-600 dark:text-[#34d399]">
+                  +{newsSentiment?.positive ?? 0} ({posNewsPct.toFixed(0)}%)
+                </span>
+                <span>={newsSentiment?.neutral ?? 0} ({neuNewsPct.toFixed(0)}%)</span>
+                <span className="text-rose-600 dark:text-[#f87171]">
+                  -{newsSentiment?.negative ?? 0} ({negNewsPct.toFixed(0)}%)
+                </span>
+              </div>
             </div>
-            <div className="text-center">
-              <p className="font-sans text-[10px] text-slate-500 dark:text-slate-400">Netral</p>
-              <p className="text-slate-700 dark:text-slate-300 font-bold">
-                {newsSentiment?.neutral ?? 0}{" "}
-                <span className="text-[10px] font-normal opacity-80">
-                  ({neuNewsPct.toFixed(0)}%)
+
+            {/* Kartu 2: Indikator Momentum Pasar */}
+            <div className="rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.02] p-2.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                  Momentum Pasar
                 </span>
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="font-sans text-[10px] text-slate-500 dark:text-slate-400">Negatif</p>
-              <p className="text-rose-600 dark:text-[#f87171] font-bold">
-                {newsSentiment?.negative ?? 0}{" "}
-                <span className="text-[10px] font-normal opacity-80">
-                  ({negNewsPct.toFixed(0)}%)
-                </span>
+                {marketMomentum?.score != null ? (
+                  <span
+                    className={`text-[11px] font-mono tabular-nums font-bold ${getRegimeTextColor(
+                      marketMomentum.regime
+                    )}`}
+                  >
+                    {marketMomentum.score}/100 ({marketMomentum.regime})
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                    Belum tersedia
+                  </span>
+                )}
+              </div>
+              <div className="h-1.5 w-full rounded-sm bg-slate-200 dark:bg-white/[0.08] overflow-hidden">
+                {marketMomentum?.score != null && (
+                  <div
+                    className={`h-full rounded-sm ${getRegimeBarColor(marketMomentum.regime)}`}
+                    style={{ width: `${marketMomentum.score}%` }}
+                  />
+                )}
+              </div>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                {marketMomentum?.availableComponents?.length
+                  ? marketMomentum.availableComponents.map((c) => c.label).join(", ")
+                  : "IHSG, Breadth, Global, Komoditas"}
               </p>
             </div>
           </div>
+
+          {synthesis?.scoreBreakdown?.divergenceNote && (
+            <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-md px-2.5 py-1.5 leading-snug">
+              {synthesis.scoreBreakdown.divergenceNote}
+            </p>
+          )}
+
+          <p className="text-[10px] text-slate-400 dark:text-slate-500 leading-relaxed pt-0.5">
+            Indikator bantu berbasis data pasar aktual dan klasifikasi berita berbobot, bukan
+            rekomendasi investasi atau sinyal beli/jual saham.
+          </p>
         </div>
       </div>
     </section>
