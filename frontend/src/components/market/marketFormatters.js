@@ -149,13 +149,43 @@ export function getDeltaTone(changeVal, { invertPolarity = false } = {}) {
   };
 }
 
+/**
+ * Pil sentimen pucat tanpa garis tepi: teks gelap sewarna di atas tint tipis.
+ * Netral memakai abu-abu, bukan kuning, karena netral bukan peringatan.
+ */
 export function getSentimentBadgeClass(sentimentCode = "NEUTRAL") {
   const code = String(sentimentCode || "").toUpperCase();
   if (code === "POSITIVE" || code.includes("POS")) {
-    return "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-[#062c19] dark:text-[#34d399] dark:border-[#0e4429]";
+    return "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300";
   }
   if (code === "NEGATIVE" || code.includes("NEG")) {
-    return "bg-rose-50 text-rose-700 border-rose-200 dark:bg-[#2a0e12] dark:text-[#f87171] dark:border-[#4c151c]";
+    return "bg-rose-50 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300";
   }
-  return "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/25";
+  return "bg-slate-100 text-slate-700 dark:bg-white/[0.08] dark:text-slate-300";
+}
+
+export function getSentimentLabelId(sentiment = "neutral") {
+  const s = String(sentiment || "").toLowerCase();
+  if (s.includes("pos")) return "Positif";
+  if (s.includes("neg")) return "Negatif";
+  return "Netral";
+}
+
+/**
+ * Warna teks untuk zona skor 0-100: Bearish (< 35), Netral (35-65), Bullish (> 65).
+ */
+export function getRegimeTone(regime = "Netral") {
+  if (regime === "Bullish") {
+    return {
+      text: "text-emerald-700 dark:text-emerald-300",
+    };
+  }
+  if (regime === "Bearish") {
+    return {
+      text: "text-rose-700 dark:text-rose-300",
+    };
+  }
+  return {
+    text: "text-slate-700 dark:text-slate-300",
+  };
 }
