@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useId, useMemo } from "react";
 import {
   formatMarketNumber,
   formatSignedPct,
@@ -6,38 +6,90 @@ import {
 } from "./marketFormatters";
 import { EmptyFrame, HAIRLINE, PANEL_CLASS, PartialNote } from "./marketUi";
 
-function MiniTrendLine({ values = [], strokeColor = "#94a3b8" }) {
-  const pts = useMemo(() => {
+/**
+ * Mini area sparkline bergaya intraday tick chart: garis tajam, area gradasi tipis di bawah,
+ * dan tiga garis kisi putus-putus halus agar fluktuasi harga terlihat hidup dan mudah dibaca.
+ */
+function MiniTrendChart({ values = [], strokeColor = "#94a3b8" }) {
+  const gradId = useId();
+  const geometry = useMemo(() => {
     const clean = (Array.isArray(values) ? values : [])
       .map((v) => Number(v))
       .filter((v) => Number.isFinite(v));
     if (clean.length < 2) return null;
-    const width = 56;
-    const height = 20;
-    const pad = 2;
+
+    const width = 160;
+    const height = 46;
+    const padX = 2;
+    const padTop = 4;
+    const padBottom = 4;
     const min = Math.min(...clean);
     const max = Math.max(...clean);
-    const span = max - min || 1;
-    return clean
-      .map((v, i) => {
-        const x = pad + (i / (clean.length - 1)) * (width - pad * 2);
-        const y = pad + (1 - (v - min) / span) * (height - pad * 2);
-        return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-      })
+    const span = max - min || Math.max(Math.abs(max) * 0.01, 1);
+
+    const coords = clean.map((v, i) => {
+      const x = padX + (i / (clean.length - 1)) * (width - padX * 2);
+      const y = padTop + (1 - (v - min) / span) * (height - padTop - padBottom);
+      return { x, y };
+    });
+
+    const linePath = coords
+      .map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
       .join(" ");
+
+    const areaPath = `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${height} L${coords[0].x.toFixed(1)},${height} Z`;
+
+    return {
+      width,
+      height,
+      linePath,
+      areaPath,
+      gridYs: [padTop + 1, height / 2, height - padBottom],
+    };
   }, [values]);
 
-  if (!pts) return null;
+  if (!geometry) {
+    return <div className="h-11 w-full" aria-hidden="true" />;
+  }
 
   return (
-    <svg viewBox="0 0 56 20" className="w-14 h-5 shrink-0" aria-hidden="true">
+    <svg
+      viewBox={`0 0 ${geometry.width} ${geometry.height}`}
+      preserveAspectRatio="none"
+      className="h-11 w-full block overflow-visible"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={strokeColor} stopOpacity="0.18" />
+          <stop offset="100%" stopColor={strokeColor} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+
+      {geometry.gridYs.map((gy, idx) => (
+        <line
+          key={idx}
+          x1="0"
+          y1={gy.toFixed(1)}
+          x2={geometry.width}
+          y2={gy.toFixed(1)}
+          stroke="currentColor"
+          strokeOpacity="0.1"
+          strokeDasharray="2.5 3"
+          strokeWidth="0.9"
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+
+      <path d={geometry.areaPath} fill={`url(#${gradId})`} />
       <path
-        d={pts}
+        d={geometry.linePath}
         fill="none"
         stroke={strokeColor}
-        strokeWidth="1.6"
+        strokeWidth="1.85"
         strokeLinecap="round"
         strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
       />
     </svg>
   );
@@ -55,27 +107,34 @@ function CellGrid({ children }) {
   );
 }
 
-const CELL_CLASS = `min-w-0 border-r border-b p-4 ${HAIRLINE}`;
+const CELL_CLASS = `min-w-0 border-r border-b p-4 flex flex-col justify-between gap-2.5 ${HAIRLINE}`;
 
 function GlobalIndexCell({ item }) {
   const tone = getDeltaTone(item.changePercent);
   return (
     <div className={CELL_CLASS}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
+      <div className="min-w-0">
+        <div className="flex items-baseline justify-between gap-2">
           <p className="truncate text-[13px] font-semibold text-slate-950 dark:text-white">
             {item.name}
           </p>
-          <p className="text-xs text-slate-600 dark:text-slate-400">{item.country}</p>
+          <span className="shrink-0 text-[11px] text-slate-500 dark:text-slate-400">
+            {item.country}
+          </span>
         </div>
-        <MiniTrendLine values={item.sparkline} strokeColor={tone.stroke} />
+        <div className="mt-1 flex items-baseline justify-between gap-2 font-mono tabular-nums">
+          <p className="text-[15px] font-bold text-slate-950 dark:text-white">
+            {formatMarketNumber(item.value, item.decimals ?? 2)}
+          </p>
+          <p className={`text-xs font-semibold ${tone.text}`}>
+            {formatSignedPct(item.changePercent)}
+          </p>
+        </div>
       </div>
-      <p className="mt-3 font-mono tabular-nums text-[15px] font-semibold text-slate-950 dark:text-white">
-        {formatMarketNumber(item.value, item.decimals ?? 2)}
-      </p>
-      <p className={`font-mono tabular-nums text-[13px] font-semibold ${tone.text}`}>
-        {formatSignedPct(item.changePercent)}
-      </p>
+
+      <div className="text-slate-400 dark:text-slate-500">
+        <MiniTrendChart values={item.sparkline} strokeColor={tone.stroke} />
+      </div>
     </div>
   );
 }
@@ -87,28 +146,36 @@ function CommodityCell({ item, onSelectStock, onOpenSectorScreener }) {
 
   return (
     <div className={CELL_CLASS}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
+      <div className="min-w-0">
+        <div className="flex items-baseline justify-between gap-2">
           <p className="truncate text-[13px] font-semibold text-slate-950 dark:text-white">
             {item.name}
           </p>
-          <p className="text-xs text-slate-600 dark:text-slate-400">{item.unit}</p>
+          <span className="shrink-0 text-[11px] text-slate-500 dark:text-slate-400">
+            {item.unit}
+          </span>
         </div>
-        <MiniTrendLine values={item.sparkline} strokeColor={tone.stroke} />
+        <div className="mt-1 flex items-baseline justify-between gap-2 font-mono tabular-nums">
+          <p className="text-[15px] font-bold text-slate-950 dark:text-white">
+            {pricePrefix}
+            {formatMarketNumber(item.price, item.decimals ?? 2)}
+          </p>
+          <p className={`text-xs font-semibold ${tone.text}`}>
+            {formatSignedPct(item.changePercent)}
+          </p>
+        </div>
       </div>
-      <p className="mt-3 font-mono tabular-nums text-[15px] font-semibold text-slate-950 dark:text-white">
-        {pricePrefix}
-        {formatMarketNumber(item.price, item.decimals ?? 2)}
-      </p>
-      <p className={`font-mono tabular-nums text-[13px] font-semibold ${tone.text}`}>
-        {formatSignedPct(item.changePercent)}
-      </p>
+
+      <div className="text-slate-400 dark:text-slate-500">
+        <MiniTrendChart values={item.sparkline} strokeColor={tone.stroke} />
+      </div>
+
       {item.invertPolarity ? (
-        <p className="mt-2 text-xs leading-snug text-slate-600 dark:text-slate-400">
+        <p className="text-xs leading-snug text-slate-600 dark:text-slate-400">
           Naik berarti rupiah melemah
         </p>
       ) : (
-        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
           {item.relatedSector && (
             <button
               type="button"

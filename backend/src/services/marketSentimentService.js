@@ -19,8 +19,8 @@ import { AppError } from "../utils/appError.js";
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
-const GLOBAL_INDICES_CACHE_KEY = "market_global_indices_v1";
-const COMMODITIES_CACHE_KEY = "market_commodities_v1";
+const GLOBAL_INDICES_CACHE_KEY = "market_global_indices_v2";
+const COMMODITIES_CACHE_KEY = "market_commodities_v2";
 const IDX80_HISTORY_CACHE_KEY = "idx80_historical_6mo_v1";
 export const MARKET_CONTEXT_BUCKET_KEY = "context_bucket_market_economic_summary";
 const GLOBAL_INDICES_TTL_MS = 4 * 60 * 1000; // 4 menit (BR-MKT-003)
@@ -174,10 +174,21 @@ const scrubEmDash = (text = "") =>
     .replace(/,\s*,/g, ",")
     .trim();
 
-async function fetchYahooQuoteSnapshot(ticker, { fetchImpl = fetch, timeoutMs = 6500 } = {}) {
+function downsampleSeries(values = [], maxPoints = 48) {
+  if (!Array.isArray(values) || values.length <= maxPoints) return values;
+  const out = [];
+  const step = (values.length - 1) / (maxPoints - 1);
+  for (let i = 0; i < maxPoints; i++) {
+    const idx = Math.round(i * step);
+    out.push(values[idx]);
+  }
+  return out;
+}
+
+async function fetchYahooChartRaw(ticker, range, interval, { fetchImpl = fetch, timeoutMs = 6500 } = {}) {
   const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
     ticker
-  )}?interval=1d&range=5d`;
+  )}?interval=${encodeURIComponent(interval)}&range=${encodeURIComponent(range)}`;
   const res = await fetchImpl(url, {
     headers: { "User-Agent": USER_AGENT },
     signal: AbortSignal.timeout(timeoutMs),
@@ -188,10 +199,32 @@ async function fetchYahooQuoteSnapshot(ticker, { fetchImpl = fetch, timeoutMs = 
   const json = await res.json();
   const result = json?.chart?.result?.[0];
   const meta = result?.meta || {};
+  const timestamps = result?.timestamp || [];
   const rawCloses = result?.indicators?.quote?.[0]?.close || [];
-  const closes = rawCloses
-    .filter((v) => v !== null && v !== undefined && Number.isFinite(Number(v)))
-    .map((v) => Number(v));
+  const points = [];
+  for (let i = 0; i < rawCloses.length; i++) {
+    const val = Number(rawCloses[i]);
+    if (rawCloses[i] !== null && rawCloses[i] !== undefined && Number.isFinite(val) && val > 0) {
+      points.push({ ts: Number(timestamps[i] || 0), close: val });
+    }
+  }
+  return { meta, points };
+}
+
+async function fetchYahooQuoteSnapshot(ticker, { fetchImpl = fetch, timeoutMs = 6500 } = {}) {
+  // Utamakan data intraday 30m (5 hari) agar sparkline kaya & mencerminkan fluktuasi asli,
+  // fallback ke 1d (1 bulan, ~22 titik) bila instrumen futures tidak menyediakan bar 30m.
+  let data = await fetchYahooChartRaw(ticker, "5d", "30m", { fetchImpl, timeoutMs }).catch(() => null);
+  if (!data || data.points.length < 8) {
+    const daily = await fetchYahooChartRaw(ticker, "1mo", "1d", { fetchImpl, timeoutMs });
+    if (daily && daily.points.length > (data?.points?.length || 0)) {
+      data = daily;
+    }
+  }
+  if (!data) return null;
+
+  const { meta, points } = data;
+  const closes = points.map((p) => p.close);
 
   const latestPrice = Number.isFinite(Number(meta.regularMarketPrice))
     ? Number(meta.regularMarketPrice)
@@ -203,15 +236,29 @@ async function fetchYahooQuoteSnapshot(ticker, { fetchImpl = fetch, timeoutMs = 
     return null;
   }
 
-  // Untuk range=5d, meta.chartPreviousClose adalah penutupan 5 hari lalu;
-  // utamakan regularMarketPreviousClose atau close hari bursa sebelumnya (closes[-2]) untuk perubahan harian (1H).
+  // Cari penutupan sesi sebelumnya: utamakan regularMarketPreviousClose / previousClose,
+  // atau titik terakhir dari tanggal bursa sebelum hari terakhir.
+  let prevSessionClose = null;
+  if (points.length >= 2 && points[points.length - 1].ts > 0) {
+    const lastDayStr = new Date(points[points.length - 1].ts * 1000).toISOString().slice(0, 10);
+    for (let i = points.length - 2; i >= 0; i--) {
+      if (points[i].ts > 0) {
+        const dStr = new Date(points[i].ts * 1000).toISOString().slice(0, 10);
+        if (dStr !== lastDayStr) {
+          prevSessionClose = points[i].close;
+          break;
+        }
+      }
+    }
+  }
+
   const prevDailyClose =
     Number.isFinite(Number(meta.regularMarketPreviousClose)) && Number(meta.regularMarketPreviousClose) > 0
       ? Number(meta.regularMarketPreviousClose)
-      : closes.length >= 2 && closes[closes.length - 2] > 0
-        ? closes[closes.length - 2]
-        : Number.isFinite(Number(meta.previousClose)) && Number(meta.previousClose) > 0
-          ? Number(meta.previousClose)
+      : Number.isFinite(Number(meta.previousClose)) && Number(meta.previousClose) > 0
+        ? Number(meta.previousClose)
+        : prevSessionClose && prevSessionClose > 0
+          ? prevSessionClose
           : Number.isFinite(Number(meta.chartPreviousClose)) && Number(meta.chartPreviousClose) > 0
             ? Number(meta.chartPreviousClose)
             : latestPrice;
@@ -220,7 +267,8 @@ async function fetchYahooQuoteSnapshot(ticker, { fetchImpl = fetch, timeoutMs = 
   const changePercent =
     prevDailyClose > 0 ? Number(((change / prevDailyClose) * 100).toFixed(2)) : 0;
 
-  const sparkline = closes.length >= 2 ? closes : [prevDailyClose, latestPrice];
+  const sparkline =
+    closes.length >= 2 ? downsampleSeries(closes, 48) : [prevDailyClose, latestPrice];
 
   return {
     value: latestPrice,
@@ -1616,7 +1664,7 @@ export async function getMarketSentimentDashboard({
 } = {}) {
   const targetDomestic =
     index === "IHSG" || index === "^JKSE" ? "^JKSE" : "IDX80";
-  const dashboardCacheKey = `market_sentiment_dashboard_v3:${targetDomestic}:${period}`;
+  const dashboardCacheKey = `market_sentiment_dashboard_v4:${targetDomestic}:${period}`;
 
   // Langkah 2A: Cek cache dasbor terpadu (hanya kembalikan cache bila snapshot sebelumnya lengkap)
   if (!forceRefresh) {

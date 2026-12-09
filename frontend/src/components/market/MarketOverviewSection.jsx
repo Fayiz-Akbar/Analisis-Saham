@@ -63,7 +63,7 @@ function FearGreedDialGauge({ score, zone = "Netral", isDarkMode = true }) {
     <div className="flex flex-col items-center">
       <svg
         viewBox="0 0 320 202"
-        className="w-full max-w-[330px] h-auto select-none"
+        className="w-full max-w-[360px] h-auto select-none"
         role="img"
         aria-label={
           hasScore
@@ -157,19 +157,19 @@ function IndicatorRow({ indicator }) {
     : 0;
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between gap-3">
+    <div className="space-y-1">
+      <div className="flex items-baseline justify-between gap-2">
         <div className="min-w-0">
-          <span className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+          <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
             {indicator.label}
           </span>
           {indicator.weightPct > 0 && (
-            <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">
-              bobot {indicator.weightPct}%
+            <span className="ml-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              {indicator.weightPct}%
             </span>
           )}
         </div>
-        <span className="shrink-0 font-mono tabular-nums text-[13px] font-bold text-slate-950 dark:text-white">
+        <span className="shrink-0 font-mono tabular-nums text-xs font-bold text-slate-950 dark:text-white">
           {indicator.score}
           <span className="font-normal text-slate-500 dark:text-slate-400">/100</span>
         </span>
@@ -178,7 +178,7 @@ function IndicatorRow({ indicator }) {
       <div
         role="img"
         aria-label={`${indicator.label}: ${indicator.score} dari 100`}
-        className="h-2 w-full rounded-sm bg-slate-100 dark:bg-white/[0.08] overflow-hidden"
+        className="h-1.5 w-full rounded-sm bg-slate-100 dark:bg-white/[0.08] overflow-hidden"
       >
         <div
           className={`h-full rounded-sm transition-all duration-300 ${tone.bar}`}
@@ -187,7 +187,7 @@ function IndicatorRow({ indicator }) {
       </div>
 
       {indicator.note && (
-        <p className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
+        <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug">
           {indicator.note}
         </p>
       )}
@@ -317,9 +317,9 @@ export default function MarketOverviewSection({
 
   return (
     <section aria-label="Arah Pasar IDX80 dan Skor Fear & Greed" className="space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
-        {/* KIRI (6 KOLOM): DIAL GAUGE FEAR & GREED + PERBANDINGAN HISTORIS */}
-        <div className="lg:col-span-6 flex flex-col justify-between gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+        {/* KIRI (7 KOLOM): DIAL GAUGE FEAR & GREED + PERBANDINGAN HISTORIS */}
+        <div className="lg:col-span-7 flex flex-col justify-between gap-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-bold tracking-tight text-slate-950 dark:text-white">
@@ -385,22 +385,22 @@ export default function MarketOverviewSection({
           </div>
         </div>
 
-        {/* KANAN (6 KOLOM): RINCIAN 5 INDIKATOR HARI INI + KONFIGURASI SENTIMEN 7 HARI */}
+        {/* KANAN (5 KOLOM): RINCIAN 5 INDIKATOR HARI INI LEBIH RINGKAS */}
         <div
-          className={`lg:col-span-6 flex flex-col justify-between gap-5 border-t pt-6 lg:border-t-0 lg:pt-0 lg:border-l lg:pl-10 ${HAIRLINE}`}
+          className={`lg:col-span-5 flex flex-col justify-between gap-4 border-t pt-6 lg:border-t-0 lg:pt-0 lg:border-l lg:pl-8 ${HAIRLINE}`}
         >
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div>
-              <h2 className="text-base font-bold tracking-tight text-slate-950 dark:text-white">
+              <h2 className="text-sm font-bold tracking-tight text-slate-950 dark:text-white">
                 Rincian indikator hari ini
               </h2>
               <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                Lima komponen utama yang menyusun skor Arah Pasar IDX80
+                Lima komponen utama penyusun skor Arah Pasar IDX80
               </p>
             </div>
 
             {indicators.length > 0 ? (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {indicators.map((ind) => (
                   <IndicatorRow key={ind.key} indicator={ind} />
                 ))}

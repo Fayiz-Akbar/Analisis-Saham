@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Clock, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import StockAvatar from "../views/comparison/StockAvatar";
 import { PublisherLogo } from "../dashboard/LatestNewsSection";
 import {
@@ -8,7 +9,6 @@ import {
   formatRelativeTimeId,
   formatSignedPct,
   getDeltaTone,
-  getSentimentBadgeClass,
   getSentimentLabelId,
 } from "./marketFormatters";
 import {
@@ -27,15 +27,18 @@ const MOVER_TABS = [
 ];
 
 const NEWS_CATEGORIES = [
-  { id: "ALL", label: "Semua kategori" },
+  { id: "ALL", label: "Semua" },
   { id: "ekonomi_indonesia", label: "Ekonomi" },
   { id: "pasar_modal", label: "Pasar Modal" },
   { id: "emiten_idx80", label: "Emiten IDX80" },
   { id: "global_komoditas", label: "Global & Komoditas" },
 ];
 
-const NEWS_PAGE_SIZE = 6;
-const MOVER_ROWS = 7;
+const DEFAULT_FALLBACK_PHOTO =
+  "https://foto.kontan.co.id/IiOs-O1hRpgtIi4fFQeI_TpN_cQ=/smart/2025/05/27/15854717p.jpg";
+
+const NEWS_PAGE_SIZE = 4;
+const MOVER_ROWS = 8;
 
 function Movers({ movers, onSelectStock, onCompareStocks }) {
   const [activeTab, setActiveTab] = useState("gainers");
@@ -59,7 +62,7 @@ function Movers({ movers, onSelectStock, onCompareStocks }) {
         : "Data transaksi sesi terakhir belum tersedia.";
 
   return (
-    <div className="lg:col-span-5 p-5 sm:p-6 flex flex-col gap-4">
+    <div className="lg:col-span-6 p-5 sm:p-6 flex flex-col gap-4">
       <div>
         <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
           Saham penggerak IDX80
@@ -90,7 +93,7 @@ function Movers({ movers, onSelectStock, onCompareStocks }) {
       {stocks.length === 0 ? (
         <EmptyFrame>{emptyText}</EmptyFrame>
       ) : (
-        <div className="overflow-x-auto -mx-1 px-1">
+        <div className="overflow-x-auto -mx-1 px-1 flex-1">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className={`border-b ${HAIRLINE} text-xs font-medium text-slate-600 dark:text-slate-400`}>
@@ -117,7 +120,7 @@ function Movers({ movers, onSelectStock, onCompareStocks }) {
                     onClick={() => onSelectStock?.(st.symbol)}
                     className="border-b last:border-b-0 border-slate-100 dark:border-white/[0.05] hover:bg-slate-50 dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
                   >
-                    <td className="py-2.5 pr-3">
+                    <td className="py-3 pr-3">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <StockAvatar symbol={st.symbol} logoUrl={st.logoUrl} size="sm" />
                         <div className="min-w-0">
@@ -131,21 +134,21 @@ function Movers({ movers, onSelectStock, onCompareStocks }) {
                           >
                             {st.symbol}
                           </button>
-                          <p className="max-w-[9.5rem] truncate text-xs text-slate-600 dark:text-slate-400">
+                          <p className="max-w-[11rem] truncate text-xs text-slate-600 dark:text-slate-400">
                             {st.sectorLabel || st.companyName}
                           </p>
                         </div>
                       </div>
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap font-medium text-slate-900 dark:text-slate-100">
+                    <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap font-medium text-slate-900 dark:text-slate-100">
                       {formatIdrStockPrice(st.price)}
                     </td>
                     <td
-                      className={`py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap font-semibold ${tone.text}`}
+                      className={`py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap font-semibold ${tone.text}`}
                     >
                       {formatSignedPct(st.changePercent)}
                     </td>
-                    <td className="py-2.5 pl-3 text-right font-mono tabular-nums whitespace-nowrap text-xs text-slate-700 dark:text-slate-300">
+                    <td className="py-3 pl-3 text-right font-mono tabular-nums whitespace-nowrap text-xs text-slate-700 dark:text-slate-300">
                       {activeTab === "active"
                         ? formatCompactIdr(st.turnoverIdr)
                         : formatCompactShares(st.volume)}
@@ -161,71 +164,93 @@ function Movers({ movers, onSelectStock, onCompareStocks }) {
   );
 }
 
-function NewsItem({ item, onSelectStock }) {
+function NewsCardItem({ item, onSelectStock }) {
+  const [imgSrc, setImgSrc] = useState(item.imageUrl || DEFAULT_FALLBACK_PHOTO);
   const label = getSentimentLabelId(item.sentiment);
-  const weightPct = Number.isFinite(Number(item.ageWeightPct)) ? Number(item.ageWeightPct) : null;
-  const categoryLabel = item.newsCategoryLabel || item.macroTopic || "Pasar Modal";
+  const tagText = item.issuerSymbol || item.newsCategoryLabel || item.macroTopic || "Pasar Modal";
+
+  const sentimentColor =
+    label === "Positif"
+      ? "text-emerald-600 dark:text-emerald-400"
+      : label === "Negatif"
+        ? "text-rose-600 dark:text-rose-400"
+        : "text-slate-600 dark:text-slate-400";
+
+  const SentimentIcon =
+    label === "Positif" ? TrendingUp : label === "Negatif" ? TrendingDown : Minus;
 
   return (
-    <li className="py-3.5 first:pt-0 last:pb-0 space-y-1.5">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="flex min-w-0 items-center gap-2 text-xs">
-          <PublisherLogo source={item.source} className="w-4 h-4" />
-          <span className="truncate font-semibold text-slate-800 dark:text-slate-200">
-            {item.source || "Media finansial"}
-          </span>
-          <span className="shrink-0 text-slate-600 dark:text-slate-400">
-            {formatRelativeTimeId(item.published_at || item.publishedAt)}
-          </span>
-          {weightPct !== null && (
-            <span
-              className="shrink-0 font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400"
-              title="Bobot usia berita (time decay 7 hari)"
-            >
-              bobot {weightPct}%
+    <li className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#10131b] overflow-hidden flex flex-col sm:flex-row hover:border-slate-300 dark:hover:border-white/20 transition-colors">
+      {/* Foto Artikel di Kiri */}
+      <div className="sm:w-40 sm:min-w-[160px] h-36 sm:h-[116px] shrink-0 bg-slate-100 dark:bg-white/[0.04] overflow-hidden">
+        <img
+          src={imgSrc}
+          alt={item.title || "Berita pasar saham"}
+          width={160}
+          height={116}
+          loading="lazy"
+          onError={() => {
+            if (imgSrc !== DEFAULT_FALLBACK_PHOTO) {
+              setImgSrc(DEFAULT_FALLBACK_PHOTO);
+            }
+          }}
+          className="w-full h-full object-cover"
+        />
+      </div>
+
+      {/* Konten Kartu di Kanan */}
+      <div className="flex-1 min-w-0 p-3 sm:px-4 sm:py-3 flex flex-col justify-between gap-2">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            {item.issuerSymbol ? (
+              <button
+                type="button"
+                onClick={() => onSelectStock?.(item.issuerSymbol)}
+                className={`font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:underline cursor-pointer rounded-sm ${FOCUS_RING}`}
+              >
+                {item.issuerSymbol}
+              </button>
+            ) : (
+              <span className="font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 truncate">
+                {tagText}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 shrink-0 text-slate-500 dark:text-slate-400">
+              <Clock className="w-3 h-3" aria-hidden="true" />
+              <span>{formatRelativeTimeId(item.published_at || item.publishedAt)}</span>
             </span>
+          </div>
+
+          {item.url ? (
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`block text-[13px] font-bold leading-snug text-slate-950 dark:text-white hover:underline rounded-sm ${FOCUS_RING}`}
+            >
+              <span className="line-clamp-2">{item.title}</span>
+            </a>
+          ) : (
+            <p className="line-clamp-2 text-[13px] font-bold leading-snug text-slate-950 dark:text-white">
+              {item.title}
+            </p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2 text-xs">
-          {item.issuerSymbol && (
-            <button
-              type="button"
-              onClick={() => onSelectStock?.(item.issuerSymbol)}
-              className={`rounded bg-slate-100 dark:bg-white/[0.08] px-1.5 py-0.5 font-mono font-semibold text-slate-800 dark:text-slate-200 hover:underline cursor-pointer ${FOCUS_RING}`}
-            >
-              {item.issuerSymbol}
-            </button>
-          )}
-          <span className="text-slate-600 dark:text-slate-400">{categoryLabel}</span>
-          <span
-            className={`rounded px-1.5 py-0.5 font-semibold ${getSentimentBadgeClass(item.sentiment)}`}
-          >
-            {label}
+
+        <div className="flex items-center justify-between gap-2 text-xs pt-0.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <PublisherLogo source={item.source} className="w-4 h-4" />
+            <span className="truncate font-medium text-slate-700 dark:text-slate-300">
+              {item.source || "Media finansial"}
+            </span>
+          </div>
+
+          <span className={`inline-flex items-center gap-1 shrink-0 font-semibold ${sentimentColor}`}>
+            <SentimentIcon className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{label}</span>
           </span>
         </div>
       </div>
-
-      {item.url ? (
-        <a
-          href={item.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`block text-[13px] sm:text-sm font-semibold leading-snug text-slate-950 dark:text-white hover:underline rounded-sm ${FOCUS_RING}`}
-        >
-          <span className="line-clamp-2">{item.title}</span>
-        </a>
-      ) : (
-        <p className="line-clamp-2 text-[13px] sm:text-sm font-semibold leading-snug text-slate-950 dark:text-white">
-          {item.title}
-        </p>
-      )}
-
-      {item.alasan_singkat && (
-        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 line-clamp-2">
-          <span className="font-semibold text-slate-700 dark:text-slate-300">Dampak ke IDX80: </span>
-          {item.alasan_singkat}
-        </p>
-      )}
     </li>
   );
 }
@@ -233,7 +258,7 @@ function NewsItem({ item, onSelectStock }) {
 function MacroNews({ macroNews, newsSentiment, partial, onSelectStock }) {
   const [sentimentFilter, setSentimentFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
-  const [expanded, setExpanded] = useState(false);
+  const [page, setPage] = useState(1);
 
   const categoryFiltered = useMemo(() => {
     if (categoryFilter === "ALL") return macroNews;
@@ -277,102 +302,133 @@ function MacroNews({ macroNews, newsSentiment, partial, onSelectStock }) {
     [categoryFiltered, sentimentFilter]
   );
 
-  const visible = expanded ? filtered : filtered.slice(0, NEWS_PAGE_SIZE);
-  const hiddenCount = filtered.length - visible.length;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / NEWS_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * NEWS_PAGE_SIZE;
+  const visible = filtered.slice(startIndex, startIndex + NEWS_PAGE_SIZE);
 
   const handleSentimentFilter = (next) => {
     setSentimentFilter(next);
-    setExpanded(false);
+    setPage(1);
   };
 
   const handleCategoryFilter = (next) => {
     setCategoryFilter(next);
     setSentimentFilter("ALL");
-    setExpanded(false);
+    setPage(1);
   };
 
   return (
     <div
-      className={`lg:col-span-7 p-5 sm:p-6 flex flex-col gap-4 border-t lg:border-t-0 lg:border-l ${HAIRLINE}`}
+      className={`lg:col-span-6 p-5 sm:p-6 flex flex-col justify-between gap-4 border-t lg:border-t-0 lg:border-l ${HAIRLINE}`}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <div>
-          <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-            Berita sentimen IDX80 (7 hari terakhir)
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-            {macroNews.length} berita unik dari 4 kategori (maks {newsSentiment?.maxPerIssuer || 3}{" "}
-            berita per emiten, bebas duplikat lintas portal)
-          </p>
+      <div className="space-y-3.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
+              Berita sentimen IDX80 (7 hari terakhir)
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+              {macroNews.length} berita unik dari 4 kategori (maks {newsSentiment?.maxPerIssuer || 3}{" "}
+              berita per emiten)
+            </p>
+          </div>
+          <PartialNote show={partial} />
         </div>
-        <PartialNote show={partial} />
-      </div>
 
-      {/* Filter Kategori Berita (4 Kategori + Semua) */}
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Saring kategori berita">
-        {NEWS_CATEGORIES.map((cat) => {
-          const active = categoryFilter === cat.id;
-          const cnt = categoryCounts[cat.id] ?? 0;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => handleCategoryFilter(cat.id)}
-              className={`h-7 px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer ${FOCUS_RING} ${
-                active
-                  ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-950"
-                  : "border-slate-200 dark:border-white/[0.1] bg-white dark:bg-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.05]"
-              }`}
-            >
-              {cat.label}
-              <span className={`ml-1.5 font-mono tabular-nums ${active ? "opacity-80" : "text-slate-500 dark:text-slate-400"}`}>
-                {cnt}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+        {/* Filter Kategori + Sentimen */}
+        <div className="space-y-2">
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Saring kategori berita"
+          >
+            {NEWS_CATEGORIES.map((cat) => {
+              const active = categoryFilter === cat.id;
+              const cnt = categoryCounts[cat.id] ?? 0;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleCategoryFilter(cat.id)}
+                  className={`h-7 px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer ${FOCUS_RING} ${
+                    active
+                      ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-950"
+                      : "border-slate-200 dark:border-white/[0.1] bg-white dark:bg-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.05]"
+                  }`}
+                >
+                  {cat.label}
+                  <span
+                    className={`ml-1.5 font-mono tabular-nums ${
+                      active ? "opacity-80" : "text-slate-500 dark:text-slate-400"
+                    }`}
+                  >
+                    {cnt}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-      {/* Filter Sentimen Berita */}
-      <Segmented
-        ariaLabel="Saring berita menurut sentimen"
-        options={sentimentOptions}
-        value={sentimentFilter}
-        onChange={handleSentimentFilter}
-        className="self-start"
-      />
+          <Segmented
+            ariaLabel="Saring berita menurut sentimen"
+            options={sentimentOptions}
+            value={sentimentFilter}
+            onChange={handleSentimentFilter}
+          />
+        </div>
 
-      {macroNews.length === 0 ? (
-        <EmptyFrame>
-          Belum ada berita unik dalam 7 hari terakhir yang lolos penyaringan. Muat ulang beberapa
-          saat lagi.
-        </EmptyFrame>
-      ) : filtered.length === 0 ? (
-        <EmptyFrame>
-          Tidak ada berita pada kombinasi kategori dan sentimen ini.
-        </EmptyFrame>
-      ) : (
-        <>
-          <ul className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+        {macroNews.length === 0 ? (
+          <EmptyFrame>
+            Belum ada berita unik dalam 7 hari terakhir yang lolos penyaringan. Muat ulang beberapa
+            saat lagi.
+          </EmptyFrame>
+        ) : filtered.length === 0 ? (
+          <EmptyFrame>Tidak ada berita pada kombinasi kategori dan sentimen ini.</EmptyFrame>
+        ) : (
+          <ul className="space-y-2.5">
             {visible.map((item, idx) => (
-              <NewsItem
-                key={item.id || `${item.title}-${idx}`}
+              <NewsCardItem
+                key={item.id || `${item.title}-${startIndex + idx}`}
                 item={item}
                 onSelectStock={onSelectStock}
               />
             ))}
           </ul>
-          {(hiddenCount > 0 || expanded) && filtered.length > NEWS_PAGE_SIZE && (
+        )}
+      </div>
+
+      {/* Pagination Berita */}
+      {totalPages > 1 && (
+        <nav
+          aria-label="Navigasi halaman berita"
+          className={`pt-3 border-t ${HAIRLINE} flex items-center justify-between gap-2 text-xs`}
+        >
+          <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
+            Halaman {safePage} dari {totalPages}
+          </span>
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className={`self-start text-xs font-semibold text-slate-900 dark:text-slate-100 hover:underline cursor-pointer rounded-sm ${FOCUS_RING}`}
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className={`h-8 px-2.5 rounded-md border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-transparent text-slate-800 dark:text-slate-200 inline-flex items-center gap-1 font-medium hover:bg-slate-50 dark:hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${FOCUS_RING}`}
             >
-              {expanded ? "Tampilkan lebih sedikit" : `Tampilkan ${hiddenCount} berita lainnya`}
+              <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Sebelumnya</span>
             </button>
-          )}
-        </>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className={`h-8 px-2.5 rounded-md border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-transparent text-slate-800 dark:text-slate-200 inline-flex items-center gap-1 font-medium hover:bg-slate-50 dark:hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${FOCUS_RING}`}
+            >
+              <span>Berikutnya</span>
+              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </nav>
       )}
     </div>
   );
