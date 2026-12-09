@@ -233,3 +233,30 @@ export const aiTutorApi = {
     apiRequest(`/ai/knowledge/search?q=${encodeURIComponent(query || "")}`),
   askTutor: (data) => apiRequest("/ai/tutor", { method: "POST", body: data }),
 };
+
+// ==========================================
+// GLOBAL MARKET & SENTIMENT API
+// ==========================================
+
+export const marketApi = {
+  getMarketSentiment: (
+    { period = "1m", index = "IHSG", refresh = false } = {},
+    options = {}
+  ) => {
+    const sp = new URLSearchParams();
+    if (period) sp.set("period", period);
+    if (index) sp.set("index", index);
+    if (refresh) sp.set("refresh", "true");
+    const qs = sp.toString();
+    return apiRequest(`/stocks/market-sentiment${qs ? `?${qs}` : ""}`, {
+      signal: options.signal,
+    });
+  },
+  analyzeMarketSentiment: ({ focus = "" } = {}, options = {}) =>
+    apiRequest("/ai/market-analysis", {
+      method: "POST",
+      body: focus ? { focus } : {},
+      signal: options.signal,
+    }),
+};
+

@@ -16,6 +16,7 @@ import {
   syncIdx80Endpoint,
 } from "../controllers/stockController.js";
 import { getLatestNews } from "../controllers/newsController.js";
+import { getMarketSentiment } from "../controllers/marketSentimentController.js";
 import { authenticateToken, verifyAdmin } from "../middleware/authMiddleware.js";
 
 const router = Router();
@@ -35,8 +36,22 @@ const compareRateLimiter = rateLimit({
 router.get("/sync-idx80", authenticateToken, verifyAdmin, syncIdx80Endpoint);
 router.post("/sync-idx80", authenticateToken, verifyAdmin, syncIdx80Endpoint);
 
+const marketSentimentRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 45,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Terlalu banyak permintaan ringkasan pasar. Coba lagi dalam 1 menit.",
+  },
+});
+
 // Endpoint Ringkasan Indeks Pasar (Market Overview: IHSG, IDX80)
 router.get("/market-overview", getMarketOverview);
+
+// Endpoint Dasbor Global Market & Sentiment (IHSG/IDX80, Bursa Global, Komoditas, Rotasi Sektor, Top Movers & Berita Makro)
+router.get("/market-sentiment", marketSentimentRateLimiter, getMarketSentiment);
 
 // Endpoint ticker tape ringkasan pasar terpopuler
 router.get("/ticker-tape", getTickerTape);

@@ -1,10 +1,23 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import * as cmsLearningService from "../services/cmsLearningService.js";
+import { postAiMarketAnalysis } from "../controllers/marketSentimentController.js";
 import { optionalAuthenticateToken } from "../middleware/authMiddleware.js";
 import { AppError } from "../utils/appError.js";
 import { sendError, sendSuccess } from "../utils/response.js";
 
 const router = Router();
+
+const aiMacroRateLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  limit: 15,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Batas permintaan sintesis AI tercapai. Silakan coba kembali beberapa menit lagi.",
+  },
+});
 
 const handleAiError = (res, error, fallback) => {
   if (error instanceof AppError) {
@@ -69,6 +82,12 @@ router.post("/tutor", optionalAuthenticateToken, async (req, res) => {
     return handleAiError(res, error, "Gagal memproses pertanyaan ke AI Investment Tutor.");
   }
 });
+
+/**
+ * POST /api/ai/market-analysis
+ * Sintesis Sentimen Makroekonomi Pasar Harian (IHSG, Bursa Global, Komoditas & Berita)
+ */
+router.post("/market-analysis", aiMacroRateLimiter, optionalAuthenticateToken, postAiMarketAnalysis);
 
 export default router;
 

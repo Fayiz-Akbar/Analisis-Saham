@@ -21,7 +21,8 @@ export const openApiSpec = {
     { name: "Admin CMS Studio", description: "Pengelolaan Hirarki Course, Module, Lesson, Block Editor & Versioning" },
     { name: "Admin Modules & Quizzes", description: "Manajemen Modul Kurikulum & Bank Soal Kuis Evaluasi" },
     { name: "User Learning", description: "Katalog Pembelajaran Publik, Detail Materi, Progres & Catatan Belajar" },
-    { name: "AI Knowledge & Tutor", description: "Structured Content Retrieval, Chunking & AI Investment Tutor" },
+    { name: "AI Knowledge & Tutor", description: "Structured Content Retrieval, Chunking, AI Investment Tutor & Macro Synthesis" },
+    { name: "Market & Sentiment", description: "Ringkasan Makroekonomi IHSG/IDX80, Bursa Global, Komoditas Strategis & Rotasi Sektor" },
   ],
   components: {
     securitySchemes: {
@@ -455,6 +456,58 @@ export const openApiSpec = {
           },
         },
         responses: { 200: { description: "Penjelasan edukatif terstruktur dengan sumber materi" } },
+      },
+    },
+    "/api/stocks/market-sentiment": {
+      get: {
+        tags: ["Market & Sentiment"],
+        summary: "Ambil data dasbor Market & Sentiment (IHSG/IDX80, Bursa Global, Komoditas, Rotasi Sektor, Top Movers & Berita Makro)",
+        parameters: [
+          {
+            name: "period",
+            in: "query",
+            required: false,
+            schema: { type: "string", enum: ["1d", "1w", "1m", "3m", "6m", "1y"], default: "1m" },
+          },
+          {
+            name: "index",
+            in: "query",
+            required: false,
+            schema: { type: "string", enum: ["IHSG", "IDX80"], default: "IHSG" },
+          },
+        ],
+        responses: {
+          200: { description: "Snapshot lengkap pasar domestik, global, komoditas, dan sentimen berita kredibel" },
+          400: { description: "Parameter kueri tidak valid" },
+        },
+      },
+    },
+    "/api/ai/market-analysis": {
+      post: {
+        tags: ["AI Knowledge & Tutor"],
+        summary: "Sintesis sentimen makroekonomi pasar harian berbasis data aktual (non-rekomendasi beli/jual)",
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  focus: {
+                    type: "string",
+                    maxLength: 300,
+                    example: "Dampak harga komoditas energi dan kurs USD/IDR terhadap sektor IDX80",
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Sintesis sentimen terstruktur (Positif/Netral/Negatif, ringkasan, dan faktor utama)" },
+          400: { description: "Input fokus melebihi batas atau tidak valid" },
+          429: { description: "Melebihi batas permintaan (rate limit)" },
+        },
       },
     },
   },
