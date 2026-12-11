@@ -55,7 +55,6 @@ export default function ModuleQuizPage({
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [viewMode, setViewMode] = useState("focus");
-  const [flaggedIds, setFlaggedIds] = useState({});
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const questions = useMemo(() => quizData?.questions || [], [quizData?.questions]);
@@ -74,13 +73,6 @@ export default function ModuleQuizPage({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [isLoadingQuiz, isResultView, quizError, totalQuestions]);
-
-  const handleToggleFlag = useCallback((questionId) => {
-    setFlaggedIds((prev) => ({
-      ...prev,
-      [questionId]: !prev[questionId],
-    }));
-  }, []);
 
   const handleSelectIndex = useCallback(
     (nextIdx) => {
@@ -159,7 +151,6 @@ export default function ModuleQuizPage({
   const handleResetAndFocus = () => {
     setActiveIndex(0);
     setViewMode("focus");
-    setFlaggedIds({});
     setElapsedSeconds(0);
     if (onResetQuiz) onResetQuiz();
     if (typeof window !== "undefined") {
@@ -308,11 +299,9 @@ export default function ModuleQuizPage({
                   questions={questions}
                   activeIndex={activeIndex}
                   quizAnswers={quizAnswers}
-                  flaggedIds={flaggedIds}
                   viewMode={viewMode}
                   onChangeViewMode={setViewMode}
                   onSelectAnswer={onSelectAnswer}
-                  onToggleFlag={handleToggleFlag}
                   onSelectIndex={handleSelectIndex}
                   onSubmitQuiz={onSubmitQuiz}
                   isSubmittingQuiz={isSubmittingQuiz}
@@ -325,7 +314,6 @@ export default function ModuleQuizPage({
                   questions={questions}
                   activeIndex={activeIndex}
                   quizAnswers={quizAnswers}
-                  flaggedIds={flaggedIds}
                   viewMode={viewMode}
                   passingThreshold={passingThreshold}
                   userStats={quizData?.userStats}
@@ -374,19 +362,22 @@ export default function ModuleQuizPage({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {quizAttempts.map((att) => {
-                    const passed = Boolean(att.passed ?? att.score >= passingThreshold);
+                  {quizAttempts.map((att, idx) => {
+                    const score = att.scorePercentage ?? att.score ?? 0;
+                    const passed = Boolean(att.passed ?? score >= passingThreshold);
+                    const dateLabel = formatAttemptDate(att.createdAt || att.completedAt);
+                    const attemptNum = quizAttempts.length - idx;
                     return (
                       <div
                         key={att.id}
                         className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#151515] border border-slate-200/80 dark:border-[#242424] text-xs"
                       >
-                        <span className="text-slate-500 dark:text-slate-400">
-                          {formatAttemptDate(att.completedAt)}
+                        <span className="text-slate-600 dark:text-slate-300">
+                          {dateLabel || `Percobaan #${attemptNum}`}
                         </span>
                         <div className="flex items-center gap-2.5 shrink-0">
                           <span className="font-mono font-bold tabular-nums text-slate-950 dark:text-white">
-                            {att.score}%
+                            {score}%
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded text-[11px] font-semibold ${

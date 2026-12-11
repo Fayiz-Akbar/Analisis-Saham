@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  Flag,
   LayoutList,
   Loader2,
   Send,
@@ -56,11 +55,9 @@ export default function QuizQuestionCanvas({
   questions = [],
   activeIndex = 0,
   quizAnswers = {},
-  flaggedIds = {},
   viewMode = "focus",
   onChangeViewMode,
   onSelectAnswer,
-  onToggleFlag,
   onSelectIndex,
   onSubmitQuiz,
   isSubmittingQuiz = false,
@@ -74,7 +71,6 @@ export default function QuizQuestionCanvas({
 
   const renderQuestionSheet = (question, idx, isCompactHeader = false) => {
     const selectedKey = quizAnswers[question.id] || null;
-    const isFlagged = Boolean(flaggedIds[question.id]);
     const displayNum = String(idx + 1).padStart(2, "0");
     const displayTotal = String(totalQuestions).padStart(2, "0");
 
@@ -84,7 +80,7 @@ export default function QuizQuestionCanvas({
         id={`quiz-question-${question.id}`}
         className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-5 sm:p-8 lg:p-10 space-y-7"
       >
-        {/* Baris meta soal: motif garis merah kiri + nomor tabular + tombol tandai ragu */}
+        {/* Baris meta soal: motif garis merah kiri + nomor tabular + status jawaban */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-slate-100 dark:border-[#1d1d1d]">
           <div className="flex items-center gap-3">
             <span
@@ -99,26 +95,17 @@ export default function QuizQuestionCanvas({
                 / {displayTotal}
               </span>
             </div>
-            {selectedKey && (
-              <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-[#062c19] border border-emerald-200 dark:border-[#0e4429] text-[11px] font-semibold text-emerald-700 dark:text-[#34d399]">
-                Terjawab ({selectedKey})
-              </span>
-            )}
           </div>
 
-          <button
-            type="button"
-            aria-pressed={isFlagged}
-            onClick={() => onToggleFlag(question.id)}
-            className={`min-h-[38px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
-              isFlagged
-                ? "bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-950/60 dark:border-amber-700/70 dark:text-amber-300"
-                : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600 dark:bg-[#161616] dark:hover:bg-[#1e1e1e] dark:border-[#282828] dark:text-slate-300"
-            }`}
-          >
-            <Flag className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{isFlagged ? "Ditandai Ragu-Ragu" : "Tandai Ragu-Ragu"}</span>
-          </button>
+          {selectedKey ? (
+            <span className="px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-[#062c19] border border-emerald-200 dark:border-[#0e4429] text-xs font-semibold text-emerald-700 dark:text-[#34d399]">
+              Terjawab ({selectedKey})
+            </span>
+          ) : (
+            <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-[#181818] border border-slate-200 dark:border-[#262626] text-xs font-medium text-slate-500 dark:text-slate-400">
+              Belum dijawab
+            </span>
+          )}
         </div>
 
         {/* Teks pertanyaan dengan tipografi lega dan tanpa spoiler indikator konsep */}
@@ -164,7 +151,6 @@ export default function QuizQuestionCanvas({
           {questions.map((q, idx) => {
             const isActive = viewMode === "focus" && idx === safeIndex;
             const isAnswered = Boolean(quizAnswers[q.id]);
-            const isFlagged = Boolean(flaggedIds[q.id]);
             return (
               <button
                 key={q.id}
@@ -172,7 +158,7 @@ export default function QuizQuestionCanvas({
                 aria-label={`Lompat ke soal ${idx + 1}`}
                 aria-current={isActive ? "step" : undefined}
                 onClick={() => onSelectIndex(idx)}
-                className={`min-w-[40px] min-h-[40px] rounded-lg border text-xs font-mono font-bold relative transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
+                className={`min-w-[40px] min-h-[40px] rounded-lg border text-xs font-mono font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
                   isActive
                     ? "bg-slate-950 border-slate-950 text-white dark:bg-white dark:border-white dark:text-slate-950"
                     : isAnswered
@@ -181,12 +167,6 @@ export default function QuizQuestionCanvas({
                 }`}
               >
                 {String(idx + 1).padStart(2, "0")}
-                {isFlagged && (
-                  <span
-                    className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-500"
-                    aria-hidden="true"
-                  />
-                )}
               </button>
             );
           })}

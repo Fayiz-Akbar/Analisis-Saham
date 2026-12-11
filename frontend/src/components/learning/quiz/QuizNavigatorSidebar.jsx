@@ -19,7 +19,6 @@ export default function QuizNavigatorSidebar({
   questions = [],
   activeIndex = 0,
   quizAnswers = {},
-  flaggedIds = {},
   viewMode = "focus",
   passingThreshold = 75,
   userStats = null,
@@ -32,7 +31,6 @@ export default function QuizNavigatorSidebar({
 
   const totalQuestions = questions.length;
   const answeredCount = questions.filter((q) => Boolean(quizAnswers[q.id])).length;
-  const flaggedCount = questions.filter((q) => Boolean(flaggedIds[q.id])).length;
   const remainingCount = Math.max(0, totalQuestions - answeredCount);
 
   return (
@@ -55,24 +53,21 @@ export default function QuizNavigatorSidebar({
           {questions.map((q, idx) => {
             const isActive = viewMode === "focus" && idx === activeIndex;
             const isAnswered = Boolean(quizAnswers[q.id]);
-            const isFlagged = Boolean(flaggedIds[q.id]);
             const selectedKey = quizAnswers[q.id];
 
             return (
               <button
                 key={q.id}
                 type="button"
-                aria-label={`Soal ${idx + 1}${isAnswered ? `, terjawab ${selectedKey}` : ", belum dijawab"}${isFlagged ? ", ditandai ragu-ragu" : ""}`}
+                aria-label={`Soal ${idx + 1}${isAnswered ? `, terjawab ${selectedKey}` : ", belum dijawab"}`}
                 aria-current={isActive ? "step" : undefined}
                 onClick={() => onSelectIndex(idx)}
-                className={`min-h-[48px] rounded-xl border flex flex-col items-center justify-center relative transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
+                className={`min-h-[48px] rounded-xl border flex flex-col items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
                   isActive
                     ? "bg-slate-950 border-slate-950 text-white dark:bg-white dark:border-white dark:text-slate-950"
-                    : isFlagged
-                      ? "bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-950/50 dark:border-amber-700/70 dark:text-amber-300"
-                      : isAnswered
-                        ? "bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399]"
-                        : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700 dark:bg-[#161616] dark:hover:bg-[#1e1e1e] dark:border-[#282828] dark:text-slate-300"
+                    : isAnswered
+                      ? "bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399]"
+                      : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700 dark:bg-[#161616] dark:hover:bg-[#1e1e1e] dark:border-[#282828] dark:text-slate-300"
                 }`}
               >
                 <span className="text-xs font-mono font-bold leading-none">
@@ -81,19 +76,13 @@ export default function QuizNavigatorSidebar({
                 <span className="text-[10px] font-mono opacity-80 mt-1 leading-none">
                   {selectedKey || "-"}
                 </span>
-                {isFlagged && (
-                  <span
-                    className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-amber-500"
-                    aria-hidden="true"
-                  />
-                )}
               </button>
             );
           })}
         </div>
 
         {/* Legenda status */}
-        <div className="pt-3 border-t border-slate-100 dark:border-[#1c1c1c] grid grid-cols-2 gap-y-2 gap-x-3 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="pt-3 border-t border-slate-100 dark:border-[#1c1c1c] flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-500 dark:text-slate-400">
           <div className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm bg-slate-950 dark:bg-white shrink-0" aria-hidden="true" />
             <span>Sedang dibuka</span>
@@ -103,12 +92,8 @@ export default function QuizNavigatorSidebar({
             <span>Terjawab ({answeredCount})</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-amber-500 shrink-0" aria-hidden="true" />
-            <span>Ragu-ragu ({flaggedCount})</span>
-          </div>
-          <div className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm border border-slate-300 dark:border-[#3b3b3b] shrink-0" aria-hidden="true" />
-            <span>Kosong ({remainingCount})</span>
+            <span>Belum dijawab ({remainingCount})</span>
           </div>
         </div>
       </section>
@@ -183,19 +168,22 @@ export default function QuizNavigatorSidebar({
 
             {showHistory && (
               <div className="mt-2.5 space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
-                {quizAttempts.map((att) => {
-                  const passed = Boolean(att.passed ?? att.score >= passingThreshold);
+                {quizAttempts.map((att, idx) => {
+                  const score = att.scorePercentage ?? att.score ?? 0;
+                  const passed = Boolean(att.passed ?? score >= passingThreshold);
+                  const dateLabel = formatAttemptDate(att.createdAt || att.completedAt);
+                  const attemptNum = quizAttempts.length - idx;
                   return (
                     <div
                       key={att.id}
                       className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-[#151515] border border-slate-200/70 dark:border-[#242424] text-[11px]"
                     >
-                      <span className="text-slate-500 dark:text-slate-400 truncate">
-                        {formatAttemptDate(att.completedAt)}
+                      <span className="text-slate-600 dark:text-slate-300 truncate">
+                        {dateLabel || `Percobaan #${attemptNum}`}
                       </span>
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
-                          {att.score}%
+                          {score}%
                         </span>
                         <span
                           className={`px-1.5 py-0.5 rounded font-semibold ${
