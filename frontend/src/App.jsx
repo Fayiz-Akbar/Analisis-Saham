@@ -22,6 +22,7 @@ const AdminLoginPage = lazy(() => import("./components/admin/AdminLoginPage"));
 const UserLearningPage = lazy(() => import("./components/learning/UserLearningPage"));
 const AiAssistantChatPage = lazy(() => import("./components/learning/AiAssistantChatPage"));
 const VirtualTradingPage = lazy(() => import("./components/virtual-trading/VirtualTradingPage"));
+const VirtualPortfolioPage = lazy(() => import("./components/portfolio/VirtualPortfolioPage"));
 
 const THEME_STORAGE_KEY = "investpedia_theme";
 const VALID_RANGES = new Set(["1d", "1mo", "3mo", "1y", "5y", "max"]);
@@ -838,10 +839,9 @@ export default function App() {
                 )}
 
                 {activeTab === "portofolio" && (
-                  <PlaceholderView
-                    title="Portfolio"
-                    description="Pelacak portofolio berbasis lot bursa, kalkulasi weighted average price, dan audit risiko akan diimplementasikan pada sprint mendatang."
-                    onBackToDashboard={() => setActiveTab("dashboard")}
+                  <VirtualPortfolioPage
+                    onSelectStock={handleSelectFromAnywhere}
+                    onOpenSimulation={() => setActiveTab("simulasi")}
                   />
                 )}
 

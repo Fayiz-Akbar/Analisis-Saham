@@ -11,6 +11,7 @@ import swaggerRoutes from "./routes/swaggerRoutes.js";
 import stockRoutes from "./routes/stockRoutes.js";
 import newsRoutes from "./routes/newsRoutes.js";
 import virtualTradeRoutes from "./routes/virtualTradeRoutes.js";
+import portfolioRoutes from "./routes/portfolioRoutes.js";
 import { globalErrorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -131,6 +132,8 @@ app.use("/api/stocks", stockRoutes);
 app.use("/api/news", newsRoutes);
 app.use("/api/virtual-trade", virtualTradeRoutes);
 app.use("/api/v1/virtual-trade", virtualTradeRoutes);
+app.use("/api/portfolio", portfolioRoutes);
+app.use("/api/v1/portfolio", portfolioRoutes);
 
 // Terminal 404 & global JSON error handler
 app.use(notFoundHandler);

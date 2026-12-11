@@ -543,6 +543,43 @@ export const openApiSpec = {
         },
       },
     },
+    "/api/portfolio/summary": {
+      get: {
+        tags: ["Virtual Portfolio"],
+        summary: "Ringkasan nilai portofolio virtual (Kas, Nilai Saham, Total Vt, Realized & Unrealized P/L, Alokasi Sektor & Aset)",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: "Ringkasan portofolio virtual lengkap berhasil dimuat" },
+          401: { description: "Token JWT diperlukan" },
+        },
+      },
+    },
+    "/api/portfolio/holdings": {
+      get: {
+        tags: ["Virtual Portfolio"],
+        summary: "Daftar kepemilikan saham virtual aktif lengkap dengan weighted average price, floating P/L, dan bobot aset",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: "Daftar kepemilikan aktif berhasil dimuat" },
+        },
+      },
+    },
+    "/api/portfolio/history": {
+      get: {
+        tags: ["Virtual Portfolio"],
+        summary: "Riwayat transaksi virtual kronologis dengan filter tipe (ALL/BUY/SELL), ticker, dan paginasi",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "type", in: "query", required: false, schema: { type: "string", enum: ["ALL", "BUY", "SELL"], default: "ALL" } },
+          { name: "symbol", in: "query", required: false, schema: { type: "string" } },
+          { name: "page", in: "query", required: false, schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 15 } },
+        ],
+        responses: {
+          200: { description: "Riwayat transaksi kronologis berhasil dimuat" },
+        },
+      },
+    },
   },
 };
 

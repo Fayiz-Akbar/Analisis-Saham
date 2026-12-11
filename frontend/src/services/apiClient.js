@@ -261,6 +261,23 @@ export const virtualTradeApi = {
   },
 };
 
+export const portfolioApi = {
+  getSummary: (options = {}) =>
+    apiRequest("/portfolio/summary", { signal: options.signal }),
+  getHoldings: (options = {}) =>
+    apiRequest("/portfolio/holdings", { signal: options.signal }),
+  getHistory: ({ type = "ALL", symbol, page = 1, limit = 15 } = {}, options = {}) => {
+    const params = new URLSearchParams();
+    if (type) params.set("type", type);
+    if (symbol) params.set("symbol", symbol);
+    if (page) params.set("page", String(page));
+    if (limit) params.set("limit", String(limit));
+    return apiRequest(`/portfolio/history?${params.toString()}`, {
+      signal: options.signal,
+    });
+  },
+};
+
 export const stocksApi = {
   listStocks: (params = {}, options = {}) => {
     const qs = new URLSearchParams();
