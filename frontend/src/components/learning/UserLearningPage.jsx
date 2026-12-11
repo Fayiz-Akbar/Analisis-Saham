@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { ArrowLeft, Lock } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useLearningCurriculum } from "../../hooks/useLearningCurriculum";
@@ -46,7 +46,6 @@ export default function UserLearningPage({
     activeView = isAuthenticated ? "dashboard" : "catalog";
   }
 
-  const pendingTargetRef = useRef(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [tutorOpen, setTutorOpen] = useState(Boolean(defaultOpenAi));
 
@@ -83,15 +82,6 @@ export default function UserLearningPage({
     [onLearningRouteChange, onLessonSlugChange]
   );
 
-  // Arahkan otomatis ke materi atau dashboard yang tadi diklik setelah user berhasil login
-  useEffect(() => {
-    if (isAuthenticated && pendingTargetRef.current) {
-      const target = pendingTargetRef.current;
-      pendingTargetRef.current = null;
-      navigateLearning(target);
-    }
-  }, [isAuthenticated, navigateLearning]);
-
   const handleOpenLesson = useCallback(
     (slug) => {
       if (!slug) {
@@ -102,7 +92,6 @@ export default function UserLearningPage({
         return;
       }
       if (!isAuthenticated) {
-        pendingTargetRef.current = { view: "lesson", lessonSlug: slug };
         openAuthModal("login", {
           returnRoute: {
             tab: "learning",
@@ -119,7 +108,6 @@ export default function UserLearningPage({
 
   const handleOpenWorkspace = useCallback(() => {
     if (!isAuthenticated) {
-      pendingTargetRef.current = { view: "auto", lessonSlug: null };
       openAuthModal("login", {
         returnRoute: {
           tab: "learning",
