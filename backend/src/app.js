@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
+import compression from "compression";
 
 import authRoutes from "./routes/authRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
@@ -17,9 +18,18 @@ const app = express();
 // Security and utility middleware
 app.use(
   helmet({
-    contentSecurityPolicy: process.env.NODE_ENV === "production" ? undefined : false,
+    contentSecurityPolicy:
+      process.env.NODE_ENV === "production"
+        ? {
+            directives: {
+              defaultSrc: ["'self'"],
+              imgSrc: ["'self'", "data:", "https://assets.stockbit.com"],
+            },
+          }
+        : false,
   })
 );
+app.use(compression());
 const allowedOrigins = new Set(
   [
     process.env.FRONTEND_URL,
