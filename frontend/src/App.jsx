@@ -16,6 +16,7 @@ const StockDetailCard = lazy(() => import("./components/stock-detail/StockDetail
 const StockTableView = lazy(() => import("./components/views/StockTableView"));
 const WatchlistView = lazy(() => import("./components/views/WatchlistView"));
 const ComparisonView = lazy(() => import("./components/views/ComparisonView"));
+const MarketSentimentPage = lazy(() => import("./components/market/MarketSentimentPage"));
 const PlaceholderView = lazy(() => import("./components/views/PlaceholderView"));
 const AdminDashboardPage = lazy(() => import("./components/admin/AdminDashboardPage"));
 const AdminLoginPage = lazy(() => import("./components/admin/AdminLoginPage"));
@@ -827,13 +828,15 @@ export default function App() {
                 )}
 
                 {/* ========================================================
-                    HALAMAN LAIN (Sprint Mendatang)
+                    7. GLOBAL MARKET & SENTIMENT (/market)
                     ======================================================== */}
                 {activeTab === "market" && (
-                  <PlaceholderView
-                    title="Market & Sentiment"
-                    description="Dasbor makroekonomi pergerakan IHSG, bursa global, komoditas, dan sentimen berita pasar akan diimplementasikan pada sprint mendatang."
-                    onBackToDashboard={() => setActiveTab("dashboard")}
+                  <MarketSentimentPage
+                    onSelectStock={handleSelectFromAnywhere}
+                    onOpenSectorScreener={handleOpenCategoryTable}
+                    onCompareStocks={handleCompareStocks}
+                    onOpenScreener={() => setActiveTab("screener")}
+                    isDarkMode={darkMode}
                   />
                 )}
 

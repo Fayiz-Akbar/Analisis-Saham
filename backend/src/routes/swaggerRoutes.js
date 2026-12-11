@@ -21,7 +21,8 @@ export const openApiSpec = {
     { name: "Admin CMS Studio", description: "Pengelolaan Hirarki Course, Module, Lesson, Block Editor & Versioning" },
     { name: "Admin Modules & Quizzes", description: "Manajemen Modul Kurikulum & Bank Soal Kuis Evaluasi" },
     { name: "User Learning", description: "Katalog Pembelajaran Publik, Detail Materi, Progres & Catatan Belajar" },
-    { name: "AI Knowledge & Tutor", description: "Structured Content Retrieval, Chunking & AI Investment Tutor" },
+    { name: "AI Knowledge & Tutor", description: "Structured Content Retrieval, Chunking, AI Investment Tutor & Macro Synthesis" },
+    { name: "Market & Sentiment", description: "Ringkasan Makroekonomi IHSG/IDX80, Bursa Global, Komoditas Strategis & Rotasi Sektor" },
   ],
   components: {
     securitySchemes: {
@@ -478,68 +479,55 @@ export const openApiSpec = {
         },
       },
     },
-    "/api/virtual-trade/balance": {
+    "/api/stocks/market-sentiment": {
       get: {
-        tags: ["Virtual Trading"],
-        summary: "Ambil saldo modal virtual, total nilai pasar saham, dan daftar kepemilikan aktif pengguna",
-        security: [{ bearerAuth: [] }],
+        tags: ["Market & Sentiment"],
+        summary: "Ambil data dasbor Market & Sentiment (IHSG/IDX80, Bursa Global, Komoditas, Rotasi Sektor, Top Movers & Berita Makro)",
+        parameters: [
+          {
+            name: "period",
+            in: "query",
+            required: false,
+            schema: { type: "string", enum: ["1d", "1w", "1m", "3m", "6m", "1y"], default: "1m" },
+          },
+          {
+            name: "index",
+            in: "query",
+            required: false,
+            schema: { type: "string", enum: ["IHSG", "IDX80"], default: "IHSG" },
+          },
+        ],
         responses: {
-          200: { description: "Saldo kas virtual & holdings aktif berhasil dimuat" },
-          401: { description: "Token JWT diperlukan" },
+          200: { description: "Snapshot lengkap pasar domestik, global, komoditas, dan sentimen berita kredibel" },
+          400: { description: "Parameter kueri tidak valid" },
         },
       },
     },
-    "/api/virtual-trade/quote/{symbol}": {
-      get: {
-        tags: ["Virtual Trading"],
-        summary: "Ambil harga acuan pasar BEI, sumber harga, timestamp, serta kapasitas beli lot pengguna",
-        security: [{ bearerAuth: [] }],
-        parameters: [{ name: "symbol", in: "path", required: true, schema: { type: "string", example: "BBCA" } }],
-        responses: {
-          200: { description: "Referensi harga acuan saham untuk simulasi order" },
-          404: { description: "Emiten tidak ditemukan" },
-        },
-      },
-    },
-    "/api/virtual-trade/execute": {
+    "/api/ai/market-analysis": {
       post: {
-        tags: ["Virtual Trading"],
-        summary: "Eksekusi order BUY atau SELL berbasis satuan lot penuh (1 lot = 100 lembar) secara atomik",
-        security: [{ bearerAuth: [] }],
+        tags: ["AI Knowledge & Tutor"],
+        summary: "Sintesis sentimen makroekonomi pasar harian berbasis data aktual (non-rekomendasi beli/jual)",
         requestBody: {
-          required: true,
+          required: false,
           content: {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["symbol", "transactionType", "lots"],
                 properties: {
-                  symbol: { type: "string", example: "BBCA" },
-                  transactionType: { type: "string", enum: ["BUY", "SELL"], example: "BUY" },
-                  lots: { type: "integer", minimum: 1, example: 2 },
+                  focus: {
+                    type: "string",
+                    maxLength: 300,
+                    example: "Dampak harga komoditas energi dan kurs USD/IDR terhadap sektor IDX80",
+                  },
                 },
               },
             },
           },
         },
         responses: {
-          201: { description: "Transaksi virtual berhasil dieksekusi" },
-          400: { description: "Saldo modal virtual tidak cukup atau kepemilikan lot tidak mencukupi (No Short Selling)" },
-        },
-      },
-    },
-    "/api/virtual-trade/transactions": {
-      get: {
-        tags: ["Virtual Trading"],
-        summary: "Ambil riwayat eksekusi transaksi virtual kronologis pengguna dengan paginasi",
-        security: [{ bearerAuth: [] }],
-        parameters: [
-          { name: "symbol", in: "query", required: false, schema: { type: "string" } },
-          { name: "page", in: "query", required: false, schema: { type: "integer", default: 1 } },
-          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 20 } },
-        ],
-        responses: {
-          200: { description: "Daftar riwayat transaksi virtual berhasil dimuat" },
+          200: { description: "Sintesis sentimen terstruktur (Positif/Netral/Negatif, ringkasan, dan faktor utama)" },
+          400: { description: "Input fokus melebihi batas atau tidak valid" },
+          429: { description: "Melebihi batas permintaan (rate limit)" },
         },
       },
     },
