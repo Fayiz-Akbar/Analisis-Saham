@@ -259,7 +259,10 @@ export default function UserLearningPage({
         setQuizData(null);
         setQuizError(err?.message || "Gagal memuat instrumen kuis modul.");
         setQuizErrorCode(err?.code || null);
-        setQuizLockDetails(err?.details || null);
+        setQuizLockDetails(
+          err?.payload?.error?.details ||
+            (err?.details && !Array.isArray(err.details) ? err.details : null)
+        );
       } finally {
         if (!cancelled) {
           setIsLoadingQuiz(false);

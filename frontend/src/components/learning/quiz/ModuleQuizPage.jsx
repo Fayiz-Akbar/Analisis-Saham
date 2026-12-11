@@ -210,31 +210,45 @@ export default function ModuleQuizPage({
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                {quizErrorCode === "MODULE_LOCKED" &&
-                quizLockDetails?.prerequisiteFirstLessonSlug &&
-                onOpenPrerequisiteModule ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onOpenPrerequisiteModule(quizLockDetails.prerequisiteFirstLessonSlug)
-                    }
-                    className="min-h-[42px] px-4 rounded-xl bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <BookOpen className="w-4 h-4" aria-hidden="true" />
-                    <span>Buka Modul Prasyarat</span>
-                  </button>
-                ) : (
-                  onRetryLoadQuiz && (
-                    <button
-                      type="button"
-                      onClick={onRetryLoadQuiz}
-                      className="min-h-[42px] px-4 rounded-xl bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                      <span>Coba Muat Ulang</span>
-                    </button>
-                  )
-                )}
+                {(() => {
+                  const prereqSlug =
+                    quizLockDetails?.prerequisiteModule?.firstLessonSlug ||
+                    quizLockDetails?.prerequisiteModule?.slug ||
+                    quizLockDetails?.prerequisiteFirstLessonSlug ||
+                    null;
+
+                  if (
+                    quizErrorCode === "MODULE_LOCKED" &&
+                    prereqSlug &&
+                    onOpenPrerequisiteModule
+                  ) {
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPrerequisiteModule(prereqSlug)}
+                        className="min-h-[42px] px-4 rounded-xl bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <BookOpen className="w-4 h-4" aria-hidden="true" />
+                        <span>Buka Modul Prasyarat</span>
+                      </button>
+                    );
+                  }
+
+                  if (onRetryLoadQuiz) {
+                    return (
+                      <button
+                        type="button"
+                        onClick={onRetryLoadQuiz}
+                        className="min-h-[42px] px-4 rounded-xl bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                        <span>Coba Muat Ulang</span>
+                      </button>
+                    );
+                  }
+
+                  return null;
+                })()}
 
                 <button
                   type="button"
