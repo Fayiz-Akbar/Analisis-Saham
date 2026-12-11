@@ -72,6 +72,26 @@ export default function AiChatMessageItem({ message }) {
 
   const blocks = parseMarkdownBlocks(message.text);
   const sources = Array.isArray(message.sources) ? message.sources : [];
+  const sourceBadge =
+    message.source === "GEMINI_LLM"
+      ? {
+          label: "Gemini AI",
+          className:
+            "bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-950 dark:border-white",
+        }
+      : message.source === "GUARDRAIL_REFUSAL"
+        ? {
+            label: "Batasan Edukasi",
+            className:
+              "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60",
+          }
+        : message.source === "CURRICULUM_FALLBACK"
+          ? {
+              label: "Kurikulum Terverifikasi",
+              className:
+                "bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#171922] dark:text-slate-300 dark:border-[#262b38]",
+            }
+          : null;
 
   return (
     <div className="flex items-start gap-3">
@@ -84,10 +104,17 @@ export default function AiChatMessageItem({ message }) {
 
       <div className="flex-1 min-w-0 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-bold text-slate-950 dark:text-white">
               Investpedia Tutor
             </span>
+            {sourceBadge && (
+              <span
+                className={`px-1.5 py-0.5 rounded border text-[10px] font-mono font-semibold ${sourceBadge.className}`}
+              >
+                {sourceBadge.label}
+              </span>
+            )}
             {timeLabel && (
               <span className="font-mono tabular-nums text-[11px] text-slate-400 dark:text-slate-500">
                 {timeLabel}
@@ -124,6 +151,16 @@ export default function AiChatMessageItem({ message }) {
                 >
                   <InlineMarkdownText text={block.text} />
                 </h4>
+              );
+            }
+            if (block.type === "code") {
+              return (
+                <pre
+                  key={idx}
+                  className="rounded-xl bg-slate-50 dark:bg-[#12151e] border border-slate-200 dark:border-[#262b38] px-3.5 py-2.5 font-mono text-xs text-slate-950 dark:text-white overflow-x-auto whitespace-pre-wrap"
+                >
+                  <code>{block.text}</code>
+                </pre>
               );
             }
             if (block.type === "quote") {
