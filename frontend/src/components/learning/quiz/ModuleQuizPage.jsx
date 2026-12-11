@@ -54,7 +54,6 @@ export default function ModuleQuizPage({
   onToggleDarkMode = null,
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const [viewMode, setViewMode] = useState("focus");
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const questions = useMemo(() => quizData?.questions || [], [quizData?.questions]);
@@ -78,30 +77,16 @@ export default function ModuleQuizPage({
     (nextIdx) => {
       const clamped = Math.min(Math.max(0, nextIdx), Math.max(0, totalQuestions - 1));
       setActiveIndex(clamped);
-      if (viewMode === "all") {
-        const target = questions[clamped];
-        if (target && typeof document !== "undefined") {
-          const el = document.getElementById(`quiz-question-${target.id}`);
-          if (el) {
-            el.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
-        }
-      } else if (typeof window !== "undefined") {
+      if (typeof window !== "undefined") {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
     },
-    [questions, totalQuestions, viewMode]
+    [totalQuestions]
   );
 
-  // Pintasan keyboard untuk mode fokus (A-D / 1-4 pilih opsi, Panah kiri/kanan navigasi)
+  // Pintasan keyboard (A-D / 1-4 pilih opsi, Panah kiri/kanan navigasi soal)
   useEffect(() => {
-    if (
-      isLoadingQuiz ||
-      isResultView ||
-      quizError ||
-      viewMode !== "focus" ||
-      totalQuestions === 0
-    ) {
+    if (isLoadingQuiz || isResultView || quizError || totalQuestions === 0) {
       return undefined;
     }
 
@@ -145,12 +130,10 @@ export default function ModuleQuizPage({
     questions,
     quizError,
     totalQuestions,
-    viewMode,
   ]);
 
   const handleResetAndFocus = () => {
     setActiveIndex(0);
-    setViewMode("focus");
     setElapsedSeconds(0);
     if (onResetQuiz) onResetQuiz();
     if (typeof window !== "undefined") {
@@ -167,8 +150,6 @@ export default function ModuleQuizPage({
         totalQuestions={totalQuestions}
         elapsedSeconds={elapsedSeconds}
         isResultView={isResultView}
-        viewMode={viewMode}
-        onChangeViewMode={setViewMode}
         onExitQuiz={onExitQuiz}
         backLabel={backLabel}
         darkMode={darkMode}
@@ -299,8 +280,6 @@ export default function ModuleQuizPage({
                   questions={questions}
                   activeIndex={activeIndex}
                   quizAnswers={quizAnswers}
-                  viewMode={viewMode}
-                  onChangeViewMode={setViewMode}
                   onSelectAnswer={onSelectAnswer}
                   onSelectIndex={handleSelectIndex}
                   onSubmitQuiz={onSubmitQuiz}
@@ -314,7 +293,6 @@ export default function ModuleQuizPage({
                   questions={questions}
                   activeIndex={activeIndex}
                   quizAnswers={quizAnswers}
-                  viewMode={viewMode}
                   passingThreshold={passingThreshold}
                   userStats={quizData?.userStats}
                   quizAttempts={quizAttempts}

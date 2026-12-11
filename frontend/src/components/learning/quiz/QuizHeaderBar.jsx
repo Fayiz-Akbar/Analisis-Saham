@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeft, Clock, LayoutList, Moon, Square, Sun } from "lucide-react";
+import { ArrowLeft, Clock, Moon, Sun } from "lucide-react";
 
 const LEVEL_LABEL_MAP = {
   BEGINNER: "Pemula",
@@ -24,8 +24,6 @@ export default function QuizHeaderBar({
   totalQuestions = 0,
   elapsedSeconds = 0,
   isResultView = false,
-  viewMode = "focus",
-  onChangeViewMode,
   onExitQuiz,
   backLabel = "Kembali ke Materi",
   darkMode = true,
@@ -67,43 +65,8 @@ export default function QuizHeaderBar({
           </div>
         </div>
 
-        {/* Kanan: Kontrol mode tampilan, timer, dan tema */}
+        {/* Kanan: Timer dan tema */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          {!isResultView && totalQuestions > 0 && onChangeViewMode && (
-            <div
-              role="group"
-              aria-label="Mode tampilan soal"
-              className="hidden md:inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-[#151515] border border-slate-200 dark:border-[#262626]"
-            >
-              <button
-                type="button"
-                aria-pressed={viewMode === "focus"}
-                onClick={() => onChangeViewMode("focus")}
-                className={`min-h-[34px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
-                  viewMode === "focus"
-                    ? "bg-white dark:bg-[#242424] text-slate-950 dark:text-white border border-slate-200 dark:border-[#333333]"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-transparent"
-                }`}
-              >
-                <Square className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Fokus</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === "all"}
-                onClick={() => onChangeViewMode("all")}
-                className={`min-h-[34px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
-                  viewMode === "all"
-                    ? "bg-white dark:bg-[#242424] text-slate-950 dark:text-white border border-slate-200 dark:border-[#333333]"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-transparent"
-                }`}
-              >
-                <LayoutList className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Semua Soal</span>
-              </button>
-            </div>
-          )}
-
           {totalQuestions > 0 && (
             <div
               className="hidden sm:inline-flex items-center gap-1.5 px-2.5 min-h-[38px] rounded-lg bg-slate-100 dark:bg-[#141414] border border-slate-200 dark:border-[#262626] text-xs font-mono tabular-nums text-slate-700 dark:text-slate-300"

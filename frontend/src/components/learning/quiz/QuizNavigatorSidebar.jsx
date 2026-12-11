@@ -19,7 +19,6 @@ export default function QuizNavigatorSidebar({
   questions = [],
   activeIndex = 0,
   quizAnswers = {},
-  viewMode = "focus",
   passingThreshold = 75,
   userStats = null,
   quizAttempts = [],
@@ -51,7 +50,7 @@ export default function QuizNavigatorSidebar({
 
         <div className="grid grid-cols-4 gap-2">
           {questions.map((q, idx) => {
-            const isActive = viewMode === "focus" && idx === activeIndex;
+            const isActive = idx === activeIndex;
             const isAnswered = Boolean(quizAnswers[q.id]);
             const selectedKey = quizAnswers[q.id];
 
