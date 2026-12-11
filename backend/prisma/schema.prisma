@@ -75,19 +75,23 @@ enum QuizOptionKey {
 // ==========================================
 
 model User {
-  id              String          @id @default(uuid()) @db.Uuid
-  name            String          @db.VarChar(100)
-  email           String          @unique @db.VarChar(150)
-  passwordHash    String          @map("password_hash") @db.VarChar(255)
-  role            UserRole        @default(INVESTOR)
-  investorProfile InvestorProfile @default(BEGINNER) @map("investor_profile")
-  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                    String          @id @default(uuid()) @db.Uuid
+  name                  String          @db.VarChar(100)
+  email                 String          @unique @db.VarChar(150)
+  passwordHash          String          @map("password_hash") @db.VarChar(255)
+  role                  UserRole        @default(INVESTOR)
+  investorProfile       InvestorProfile @default(BEGINNER) @map("investor_profile")
+  virtualBalance        Decimal         @default(10000000) @map("virtual_balance") @db.Decimal(18, 2)
+  initialVirtualCapital Decimal         @default(10000000) @map("initial_virtual_capital") @db.Decimal(18, 2)
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   // Relations
   watchlists            Watchlist[]
   aiAnalysisLogs        AiAnalysisLog[]
   portfolioTransactions PortfolioTransaction[]
+  virtualTransactions   VirtualTransaction[]
+  virtualHoldings       VirtualHolding[]
   learningProgresses    LearningProgress[]
   lessonProgresses      LearningLessonProgress[]
   learningNotes         LearningNote[]
@@ -115,6 +119,8 @@ model Stock {
   watchlists            Watchlist[]
   aiAnalysisLogs        AiAnalysisLog[]
   portfolioTransactions PortfolioTransaction[]
+  virtualTransactions   VirtualTransaction[]
+  virtualHoldings       VirtualHolding[]
 
   @@index([sector])
   @@index([isIdx80])
@@ -268,7 +274,51 @@ model PortfolioTransaction {
 
   @@index([userId])
   @@index([symbol])
+  @@index([userId, transactionDate])
+  @@index([userId, symbol])
   @@map("portfolio_transactions")
+}
+
+// Kepemilikan saham aktif pada lingkungan simulasi virtual trading (KF-08, KF-09, KF-10)
+model VirtualHolding {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  symbol      String   @db.VarChar(10)
+  lots        Int
+  shares      Int
+  avgBuyPrice Decimal  @map("avg_buy_price") @db.Decimal(15, 2)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stock Stock @relation(fields: [symbol], references: [symbol], onDelete: Restrict)
+
+  @@unique([userId, symbol], map: "uq_virtual_holding_user_symbol")
+  @@index([userId])
+  @@map("virtual_holdings")
+}
+
+// Riwayat eksekusi order BUY/SELL berbasis satuan lot penuh (1 lot = 100 lembar)
+model VirtualTransaction {
+  id              String          @id @default(uuid()) @db.Uuid
+  userId          String          @map("user_id") @db.Uuid
+  symbol          String          @db.VarChar(10)
+  transactionType TransactionType @map("transaction_type")
+  lots            Int
+  shares          Int
+  pricePerShare   Decimal         @map("price_per_share") @db.Decimal(15, 2)
+  totalAmount     Decimal         @map("total_amount") @db.Decimal(18, 2)
+  realizedPnl     Decimal?        @map("realized_pnl") @db.Decimal(18, 2)
+  priceSource     String          @default("Yahoo Finance / IDX Cache") @map("price_source") @db.VarChar(80)
+  priceTimestamp  DateTime        @default(now()) @map("price_timestamp") @db.Timestamptz(6)
+  transactionDate DateTime        @default(now()) @map("transaction_date") @db.Timestamptz(6)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stock Stock @relation(fields: [symbol], references: [symbol], onDelete: Restrict)
+
+  @@index([userId, transactionDate])
+  @@index([userId, symbol])
+  @@map("virtual_transactions")
 }
 
 // Course / Kelas Pembelajaran Terstruktur (CMS Hierarchy Level 1)
