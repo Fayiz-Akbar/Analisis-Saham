@@ -235,61 +235,28 @@ export const aiTutorApi = {
 };
 
 // ==========================================
-// VIRTUAL TRADING SIMULATION API (KF-08..10)
+// GLOBAL MARKET & SENTIMENT API
 // ==========================================
 
-export const virtualTradeApi = {
-  getBalance: (options = {}) =>
-    apiRequest("/virtual-trade/balance", { signal: options.signal }),
-  getQuote: (symbol, options = {}) =>
-    apiRequest(`/virtual-trade/quote/${encodeURIComponent(symbol)}`, {
+export const marketApi = {
+  getMarketSentiment: (
+    { period = "1m", index = "IHSG", refresh = false } = {},
+    options = {}
+  ) => {
+    const sp = new URLSearchParams();
+    if (period) sp.set("period", period);
+    if (index) sp.set("index", index);
+    if (refresh) sp.set("refresh", "true");
+    const qs = sp.toString();
+    return apiRequest(`/stocks/market-sentiment${qs ? `?${qs}` : ""}`, {
       signal: options.signal,
-    }),
-  executeTrade: ({ symbol, transactionType, lots }) =>
-    apiRequest("/virtual-trade/execute", {
+    });
+  },
+  analyzeMarketSentiment: ({ focus = "" } = {}, options = {}) =>
+    apiRequest("/ai/market-analysis", {
       method: "POST",
-      body: { symbol, transactionType, lots },
+      body: focus ? { focus } : {},
+      signal: options.signal,
     }),
-  getTransactions: ({ symbol, page = 1, limit = 20 } = {}, options = {}) => {
-    const params = new URLSearchParams();
-    if (symbol) params.set("symbol", symbol);
-    if (page) params.set("page", String(page));
-    if (limit) params.set("limit", String(limit));
-    return apiRequest(`/virtual-trade/transactions?${params.toString()}`, {
-      signal: options.signal,
-    });
-  },
 };
 
-export const portfolioApi = {
-  getSummary: (options = {}) =>
-    apiRequest("/portfolio/summary", { signal: options.signal }),
-  getHoldings: (options = {}) =>
-    apiRequest("/portfolio/holdings", { signal: options.signal }),
-  getHistory: ({ type = "ALL", symbol, page = 1, limit = 15 } = {}, options = {}) => {
-    const params = new URLSearchParams();
-    if (type) params.set("type", type);
-    if (symbol) params.set("symbol", symbol);
-    if (page) params.set("page", String(page));
-    if (limit) params.set("limit", String(limit));
-    return apiRequest(`/portfolio/history?${params.toString()}`, {
-      signal: options.signal,
-    });
-  },
-};
-
-export const stocksApi = {
-  listStocks: (params = {}, options = {}) => {
-    const qs = new URLSearchParams();
-    if (params.search) qs.set("search", params.search);
-    if (params.sector && params.sector !== "ALL") qs.set("sector", params.sector);
-    if (params.limit) qs.set("limit", String(params.limit));
-    const suffix = qs.toString() ? `?${qs.toString()}` : "";
-    return apiRequest(`/stocks${suffix}`, { signal: options.signal });
-  },
-  getHistory: (symbol, range = "1mo", options = {}) =>
-    apiRequest(
-      `/stocks/${encodeURIComponent(symbol)}/history?range=${encodeURIComponent(range)}`,
-      { signal: options.signal }
-    ),
-};
