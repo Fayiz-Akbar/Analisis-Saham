@@ -1,7 +1,6 @@
 import React, { Component, useState, useEffect, useCallback, useRef, Suspense, lazy } from "react";
 // Context Autentikasi & RBAC
 import { AuthProvider } from "./context/AuthContext";
-import AuthModal from "./components/auth/AuthModal";
 
 // Layout Components
 import AppHeader from "./components/layout/AppHeader";
@@ -67,6 +66,7 @@ const parseRouteFromLocation = () => {
     compareSymbols: [],
     learningView: "auto",
     lessonSlug: null,
+    authMode: "login",
   };
   if (typeof window === "undefined") return fallback;
 
@@ -96,8 +96,12 @@ const parseRouteFromLocation = () => {
   if (lowerPath === "/admin" || lowerPath.startsWith("/admin/")) {
     return { ...fallback, tab: "admin" };
   }
-  if (lowerPath === "/login") {
-    return { ...fallback, tab: "login" };
+  if (lowerPath === "/login" || lowerPath === "/register") {
+    const authMode =
+      lowerPath === "/register" || params.get("mode") === "register"
+        ? "register"
+        : "login";
+    return { ...fallback, tab: "login", authMode };
   }
   if (lowerPath === "/screener" || lowerPath === "/kategori") {
     const sector = params.get("sector") || "ALL";
@@ -191,6 +195,10 @@ const buildUrlFromRoute = (route) => {
     return "/learn";
   }
 
+  if (route.tab === "login") {
+    return route.authMode === "register" ? "/login?mode=register" : "/login";
+  }
+
   return TAB_TO_PATH[route.tab] || "/";
 };
 
@@ -247,6 +255,7 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(getInitialDarkMode);
   const [route, setRoute] = useState(parseRouteFromLocation);
   const routeRef = useRef(route);
+  const authReturnRouteRef = useRef(null);
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [stockData, setStockData] = useState(null);
   const [candles, setCandles] = useState([]);
@@ -283,9 +292,41 @@ export default function App() {
     }
   }, []);
 
+  const handleRequireAuth = useCallback(
+    (mode = "login", options = null) => {
+      const current = routeRef.current;
+      if (options?.returnRoute) {
+        authReturnRouteRef.current = options.returnRoute;
+      } else if (
+        current &&
+        current.tab !== "login" &&
+        current.tab !== "landing" &&
+        current.tab !== "admin"
+      ) {
+        authReturnRouteRef.current = current;
+      } else if (current?.tab === "landing") {
+        authReturnRouteRef.current = null;
+      }
+
+      commitRoute((prev) => ({
+        ...prev,
+        tab: "login",
+        authMode: mode === "register" ? "register" : "login",
+      }));
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    },
+    [commitRoute]
+  );
+
   // Sinkronisasi seluruh tab menu dengan URL agar refresh & tombol Back/Forward browser akurat
   const setActiveTab = useCallback(
     (nextTab) => {
+      if (nextTab === "login") {
+        handleRequireAuth("login");
+        return;
+      }
       commitRoute((prev) => ({
         ...prev,
         tab: nextTab,
@@ -297,7 +338,7 @@ export default function App() {
         window.scrollTo({ top: 0, behavior: "instant" });
       }
     },
-    [commitRoute]
+    [commitRoute, handleRequireAuth]
   );
 
   // Mendukung tombol Back / Forward browser
@@ -325,11 +366,12 @@ export default function App() {
       learning: "Learning | Investpedia",
       ai: "AI Assistant | Investpedia",
       admin: "Portal Admin | Investpedia",
+      login: route.authMode === "register" ? "Daftar Akun | Investpedia" : "Masuk Portal | Investpedia",
       dashboard: "Dashboard Pasar | Investpedia",
       landing: "Investpedia — Analisis Fundamental & Edukasi Saham IDX",
     };
     document.title = titleMap[activeTab] || "Investpedia";
-  }, [activeTab, selectedSymbol, tableSector]);
+  }, [activeTab, route.authMode, selectedSymbol, tableSector]);
 
   // Set dark class pada root HTML & simpan preferensi tema agar bertahan saat refresh
   useEffect(() => {
@@ -516,7 +558,7 @@ export default function App() {
   );
 
   return (
-    <AuthProvider>
+    <AuthProvider onRequireAuth={handleRequireAuth}>
       <div
         className={`min-h-screen overflow-x-clip ${
           darkMode ? "dark bg-[#080808] text-[#F5F5F5]" : "bg-white text-slate-900"
@@ -558,14 +600,37 @@ export default function App() {
             }
           >
             <AdminLoginPage
+              initialMode={route.authMode || "login"}
+              onModeChange={(nextMode) =>
+                commitRoute(
+                  (prev) => ({
+                    ...prev,
+                    tab: "login",
+                    authMode: nextMode === "register" ? "register" : "login",
+                  }),
+                  { replace: true }
+                )
+              }
               onLoginSuccess={(loggedUser) => {
+                const pending = authReturnRouteRef.current;
+                authReturnRouteRef.current = null;
                 if (loggedUser?.role === "ADMIN") {
                   setActiveTab("admin");
+                } else if (pending) {
+                  commitRoute(pending, { replace: true });
                 } else {
                   setActiveTab("dashboard");
                 }
               }}
-              onBackToDashboard={() => setActiveTab("landing")}
+              onBackToDashboard={() => {
+                const pending = authReturnRouteRef.current;
+                authReturnRouteRef.current = null;
+                if (pending) {
+                  commitRoute(pending, { replace: true });
+                } else {
+                  setActiveTab("landing");
+                }
+              }}
             />
           </Suspense>
         ) : activeTab === "admin" ? (
@@ -753,9 +818,6 @@ export default function App() {
             </main>
           </>
         )}
-
-        {/* Modal Login & Registrasi Terpadu (Investor & Admin) */}
-        <AuthModal onNavigateToAdmin={() => setActiveTab("admin")} />
 
         {/* TradingView Style Search Modal */}
         <SearchModal
