@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { GitCompareArrows, Star } from "lucide-react";
+import { ArrowRightLeft, GitCompareArrows, Star } from "lucide-react";
 import { useWatchlist } from "@/lib/watchlist";
+import VirtualTradingModal from "../virtual-trading/VirtualTradingModal";
 import TradingViewChart from "./TradingViewChart";
 import CompanyProfileSection from "./CompanyProfileSection";
 import FundamentalPillars from "./FundamentalPillars";
@@ -33,6 +34,7 @@ export default function StockDetailCard({
   const [financialHistory, setFinancialHistory] = useState(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [historyError, setHistoryError] = useState(null);
+  const [virtualTradeOpen, setVirtualTradeOpen] = useState(false);
 
   const { watchlistSymbols, toggleWatchlist } = useWatchlist();
 
@@ -298,6 +300,15 @@ export default function StockDetailCard({
               >
                 <GitCompareArrows className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                 <span>Bandingkan</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setVirtualTradeOpen(true)}
+                title={`Beli atau jual virtual saham ${normalizedSymbol}`}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+              >
+                <ArrowRightLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Beli Virtual / Simulasi</span>
               </button>
             </div>
 
@@ -712,6 +723,12 @@ export default function StockDetailCard({
           </section>
         )}
       </div>
+      <VirtualTradingModal
+        open={virtualTradeOpen}
+        symbol={normalizedSymbol}
+        initialType="BUY"
+        onClose={() => setVirtualTradeOpen(false)}
+      />
     </div>
   );
 }

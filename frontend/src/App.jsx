@@ -21,6 +21,7 @@ const AdminDashboardPage = lazy(() => import("./components/admin/AdminDashboardP
 const AdminLoginPage = lazy(() => import("./components/admin/AdminLoginPage"));
 const UserLearningPage = lazy(() => import("./components/learning/UserLearningPage"));
 const AiAssistantChatPage = lazy(() => import("./components/learning/AiAssistantChatPage"));
+const VirtualTradingPage = lazy(() => import("./components/virtual-trading/VirtualTradingPage"));
 
 const THEME_STORAGE_KEY = "investpedia_theme";
 const VALID_RANGES = new Set(["1d", "1mo", "3mo", "1y", "5y", "max"]);
@@ -845,11 +846,7 @@ export default function App() {
                 )}
 
                 {(activeTab === "simulasi" || activeTab === "dca") && (
-                  <PlaceholderView
-                    title="Simulasi"
-                    description="Modul simulasi investasi pasar modal (termasuk DCA Simulator mode lot realistis) akan diimplementasikan pada sprint mendatang."
-                    onBackToDashboard={() => setActiveTab("dashboard")}
-                  />
+                  <VirtualTradingPage onSelectStock={handleSelectFromAnywhere} />
                 )}
 
                 {activeTab === "learning" && (

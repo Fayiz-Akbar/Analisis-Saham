@@ -478,6 +478,71 @@ export const openApiSpec = {
         },
       },
     },
+    "/api/virtual-trade/balance": {
+      get: {
+        tags: ["Virtual Trading"],
+        summary: "Ambil saldo modal virtual, total nilai pasar saham, dan daftar kepemilikan aktif pengguna",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: "Saldo kas virtual & holdings aktif berhasil dimuat" },
+          401: { description: "Token JWT diperlukan" },
+        },
+      },
+    },
+    "/api/virtual-trade/quote/{symbol}": {
+      get: {
+        tags: ["Virtual Trading"],
+        summary: "Ambil harga acuan pasar BEI, sumber harga, timestamp, serta kapasitas beli lot pengguna",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "symbol", in: "path", required: true, schema: { type: "string", example: "BBCA" } }],
+        responses: {
+          200: { description: "Referensi harga acuan saham untuk simulasi order" },
+          404: { description: "Emiten tidak ditemukan" },
+        },
+      },
+    },
+    "/api/virtual-trade/execute": {
+      post: {
+        tags: ["Virtual Trading"],
+        summary: "Eksekusi order BUY atau SELL berbasis satuan lot penuh (1 lot = 100 lembar) secara atomik",
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["symbol", "transactionType", "lots"],
+                properties: {
+                  symbol: { type: "string", example: "BBCA" },
+                  transactionType: { type: "string", enum: ["BUY", "SELL"], example: "BUY" },
+                  lots: { type: "integer", minimum: 1, example: 2 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: "Transaksi virtual berhasil dieksekusi" },
+          400: { description: "Saldo modal virtual tidak cukup atau kepemilikan lot tidak mencukupi (No Short Selling)" },
+        },
+      },
+    },
+    "/api/virtual-trade/transactions": {
+      get: {
+        tags: ["Virtual Trading"],
+        summary: "Ambil riwayat eksekusi transaksi virtual kronologis pengguna dengan paginasi",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "symbol", in: "query", required: false, schema: { type: "string" } },
+          { name: "page", in: "query", required: false, schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 20 } },
+        ],
+        responses: {
+          200: { description: "Daftar riwayat transaksi virtual berhasil dimuat" },
+        },
+      },
+    },
   },
 };
 

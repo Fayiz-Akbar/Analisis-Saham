@@ -233,3 +233,41 @@ export const aiTutorApi = {
     apiRequest(`/ai/knowledge/search?q=${encodeURIComponent(query || "")}`),
   askTutor: (data) => apiRequest("/ai/tutor", { method: "POST", body: data }),
 };
+
+// ==========================================
+// VIRTUAL TRADING SIMULATION API (KF-08..10)
+// ==========================================
+
+export const virtualTradeApi = {
+  getBalance: (options = {}) =>
+    apiRequest("/virtual-trade/balance", { signal: options.signal }),
+  getQuote: (symbol, options = {}) =>
+    apiRequest(`/virtual-trade/quote/${encodeURIComponent(symbol)}`, {
+      signal: options.signal,
+    }),
+  executeTrade: ({ symbol, transactionType, lots }) =>
+    apiRequest("/virtual-trade/execute", {
+      method: "POST",
+      body: { symbol, transactionType, lots },
+    }),
+  getTransactions: ({ symbol, page = 1, limit = 20 } = {}, options = {}) => {
+    const params = new URLSearchParams();
+    if (symbol) params.set("symbol", symbol);
+    if (page) params.set("page", String(page));
+    if (limit) params.set("limit", String(limit));
+    return apiRequest(`/virtual-trade/transactions?${params.toString()}`, {
+      signal: options.signal,
+    });
+  },
+};
+
+export const stocksApi = {
+  listStocks: (params = {}, options = {}) => {
+    const qs = new URLSearchParams();
+    if (params.search) qs.set("search", params.search);
+    if (params.sector && params.sector !== "ALL") qs.set("sector", params.sector);
+    if (params.limit) qs.set("limit", String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiRequest(`/stocks${suffix}`, { signal: options.signal });
+  },
+};
