@@ -270,4 +270,9 @@ export const stocksApi = {
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
     return apiRequest(`/stocks${suffix}`, { signal: options.signal });
   },
+  getHistory: (symbol, range = "1mo", options = {}) =>
+    apiRequest(
+      `/stocks/${encodeURIComponent(symbol)}/history?range=${encodeURIComponent(range)}`,
+      { signal: options.signal }
+    ),
 };

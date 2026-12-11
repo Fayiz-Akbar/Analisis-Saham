@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -35,28 +35,36 @@ export default function VirtualTradingModal({
   const [errorMsg, setErrorMsg] = useState(null);
   const [successData, setSuccessData] = useState(null);
 
-  const loadQuote = useCallback(async () => {
-    if (!open || !symbol || !isAuthenticated) return;
-    setIsLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await virtualTradeApi.getQuote(symbol);
-      setQuote(res?.data || null);
-    } catch (err) {
-      setErrorMsg(err?.message || "Gagal memuat harga acuan saham.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isAuthenticated, open, symbol]);
+  const [reloadSeq, setReloadSeq] = useState(0);
 
   useEffect(() => {
-    if (!open) return;
-    setTransactionType(initialType || "BUY");
-    setLots(1);
-    setSuccessData(null);
-    setErrorMsg(null);
-    loadQuote();
-  }, [initialType, loadQuote, open, symbol]);
+    if (!open || !symbol || !isAuthenticated) return undefined;
+    const controller = new AbortController();
+    let active = true;
+
+    async function fetchModalQuote() {
+      setIsLoading(true);
+      setErrorMsg(null);
+      try {
+        const res = await virtualTradeApi.getQuote(symbol, {
+          signal: controller.signal,
+        });
+        if (!active) return;
+        setQuote(res?.data || null);
+      } catch (err) {
+        if (!active || err?.name === "AbortError") return;
+        setErrorMsg(err?.message || "Gagal memuat harga acuan saham.");
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    }
+
+    fetchModalQuote();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [isAuthenticated, open, reloadSeq, symbol]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -71,10 +79,16 @@ export default function VirtualTradingModal({
 
   const cashBalance = quote?.userCashBalance ?? 0;
   const pricePerShare = quote?.pricePerShare ?? 0;
+  const safeLots = Math.max(1, Math.floor(Number(lots) || 1));
   const maxLots =
     transactionType === "BUY"
       ? quote?.maxAffordableLots ?? 0
       : quote?.userHolding?.lots ?? 0;
+  const insufficientCash =
+    transactionType === "BUY" && safeLots * 100 * pricePerShare > cashBalance;
+  const insufficientLots =
+    transactionType === "SELL" && safeLots > (quote?.userHolding?.lots ?? 0);
+  const cannotSubmit = isSubmitting || !quote || insufficientCash || insufficientLots;
 
   const handleApplyPct = (pct) => {
     if (maxLots <= 0) {
@@ -99,10 +113,11 @@ export default function VirtualTradingModal({
       const res = await virtualTradeApi.executeTrade({
         symbol,
         transactionType,
-        lots: Math.max(1, Math.floor(Number(lots) || 1)),
+        lots: safeLots,
       });
       setSuccessData(res?.data || null);
-      await loadQuote();
+      setLots(1);
+      setReloadSeq((prev) => prev + 1);
       if (onTradeExecuted) onTradeExecuted(res?.data);
     } catch (err) {
       setErrorMsg(err?.message || "Gagal mengeksekusi transaksi virtual.");
@@ -341,8 +356,8 @@ export default function VirtualTradingModal({
 
               <button
                 type="submit"
-                disabled={isSubmitting || !quote}
-                className={`w-full min-h-[46px] rounded-xl text-sm font-bold text-white inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 ${
+                disabled={cannotSubmit}
+                className={`w-full min-h-[46px] rounded-xl text-sm font-bold text-white inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                   transactionType === "BUY"
                     ? "bg-emerald-600 hover:bg-emerald-700"
                     : "bg-[#e3252f] hover:bg-[#c91f28]"
