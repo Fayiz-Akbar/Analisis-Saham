@@ -1,6 +1,6 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import * as cmsLearningService from "../services/cmsLearningService.js";
+import * as aiController from "../controllers/aiController.js";
 import { postAiMarketAnalysis } from "../controllers/marketSentimentController.js";
 import { optionalAuthenticateToken } from "../middleware/authMiddleware.js";
 import { aiTutorRateLimiter } from "../middleware/rateLimitMiddleware.js";
@@ -17,17 +17,6 @@ const aiMacroRateLimiter = rateLimit({
     message: "Batas permintaan sintesis AI tercapai. Silakan coba kembali beberapa menit lagi.",
   },
 });
-
-const handleAiError = (res, error, fallback) => {
-  if (error instanceof AppError) {
-    return sendError(res, error.statusCode, error.message, {
-      code: error.code,
-      ...(error.details ? { details: error.details } : {}),
-    });
-  }
-  console.error("[AiRoutes Error]:", error);
-  return sendError(res, 500, fallback);
-};
 
 /**
  * GET /api/ai/knowledge/lessons/:lessonId

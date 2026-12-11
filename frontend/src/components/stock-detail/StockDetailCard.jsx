@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { GitCompareArrows, Star } from "lucide-react";
+import { ArrowRightLeft, GitCompareArrows, Star } from "lucide-react";
 import { API_BASE_URL } from "@/lib/api";
 import { useWatchlist } from "@/lib/watchlist";
 import VirtualTradingModal from "../virtual-trading/VirtualTradingModal";
