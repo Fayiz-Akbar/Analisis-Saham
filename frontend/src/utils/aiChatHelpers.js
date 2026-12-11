@@ -14,12 +14,18 @@ export const createChatMessage = ({
   text,
   sources = [],
   disclaimer = null,
+  source = null,
+  model = null,
+  guardrailTriggered = false,
 }) => ({
   id: `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
   role,
   text,
   sources,
   disclaimer,
+  source,
+  model,
+  guardrailTriggered,
   createdAt: new Date().toISOString(),
 });
 
@@ -29,6 +35,7 @@ export const fetchFormattedTutorReply = async ({
   moduleId = null,
   lessonId = null,
   lessonSlug = null,
+  contextText = null,
 }) => {
   try {
     const res = await aiTutorApi.askTutor({
@@ -37,6 +44,8 @@ export const fetchFormattedTutorReply = async ({
       moduleId,
       lessonId,
       lessonSlug,
+      current_module_slug: lessonSlug || null,
+      context_text: contextText || null,
     });
     const data = res?.data;
     const chunksUsed = data?.context?.chunksUsed || data?.sources || [];
@@ -49,6 +58,9 @@ export const fetchFormattedTutorReply = async ({
         heading: c.sectionTitle || c.heading || c.lessonTitle || "Materi Terkait",
       })),
       disclaimer: data?.disclaimer || null,
+      source: data?.source || null,
+      model: data?.model || null,
+      guardrailTriggered: Boolean(data?.guardrailTriggered),
     });
   } catch (err) {
     return createChatMessage({
@@ -145,6 +157,8 @@ export const parseMarkdownBlocks = (rawText = "") => {
     .split("\n");
   const blocks = [];
   let listBuffer = null;
+  let inCodeBlock = false;
+  let codeLines = [];
 
   const flushList = () => {
     if (listBuffer) {
@@ -155,6 +169,27 @@ export const parseMarkdownBlocks = (rawText = "") => {
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
+
+    if (line.startsWith("```")) {
+      flushList();
+      if (!inCodeBlock) {
+        inCodeBlock = true;
+        codeLines = [];
+      } else {
+        inCodeBlock = false;
+        if (codeLines.length > 0) {
+          blocks.push({ type: "code", text: codeLines.join("\n") });
+        }
+        codeLines = [];
+      }
+      continue;
+    }
+
+    if (inCodeBlock) {
+      codeLines.push(rawLine);
+      continue;
+    }
+
     if (!line) {
       flushList();
       continue;

@@ -446,7 +446,21 @@ export const openApiSpec = {
                 type: "object",
                 required: ["question"],
                 properties: {
-                  question: { type: "string", example: "Bagaimana cara menghitung ROE dan artinya?" },
+                  question: {
+                    type: "string",
+                    minLength: 3,
+                    maxLength: 1000,
+                    example: "Apa maksud dari rasio DER 1.5x pada emiten manufaktur?",
+                  },
+                  current_module_slug: {
+                    type: "string",
+                    example: "valuasi-per-pbv-dan-solvabilitas-der",
+                  },
+                  context_text: {
+                    type: "string",
+                    maxLength: 2000,
+                    example: "Ringkasan materi atau kutipan rasio yang sedang dibaca pengguna.",
+                  },
                   lessonId: { type: "string" },
                   lessonSlug: { type: "string" },
                 },
@@ -454,7 +468,14 @@ export const openApiSpec = {
             },
           },
         },
-        responses: { 200: { description: "Penjelasan edukatif terstruktur dengan sumber materi" } },
+        responses: {
+          200: {
+            description:
+              "Penjelasan edukatif terstruktur 5 tahap (Definisi, Konsep & Rumus, Contoh Kasus Nyata, Cara Membaca, Catatan Risiko) beserta sumber materi dan disclaimer non-finansial.",
+          },
+          400: { description: "Payload pertanyaan tidak valid (kurang dari 3 karakter atau melebihi batas)." },
+          429: { description: "Melebihi batas rate limit permintaan AI Investment Tutor." },
+        },
       },
     },
   },
