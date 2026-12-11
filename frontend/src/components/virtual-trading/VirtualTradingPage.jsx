@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Lock, ShieldAlert } from "lucide-react";
+import { Lock } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { stocksApi, virtualTradeApi } from "../../services/apiClient";
 import MarketWatchlistRail from "./MarketWatchlistRail";
@@ -169,15 +169,11 @@ export default function VirtualTradingPage({ onSelectStock = null }) {
             <Lock className="w-5 h-5 text-slate-700 dark:text-slate-300" aria-hidden="true" />
           </div>
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-              <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Simulasi Modal Virtual • Tanpa Risiko Riil</span>
-            </div>
             <h1 className="text-lg font-bold text-slate-950 dark:text-white">
               Masuk untuk Mulai Simulasi Trading
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-              Setiap akun investor memperoleh modal virtual awal Rp 10.000.000 untuk berlatih transaksi saham BEI berbasis satuan lot (1 lot = 100 lembar).
+              Setiap akun investor memperoleh modal virtual awal Rp 10.000.000 untuk berlatih transaksi saham BEI berbasis satuan lot.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2.5 justify-center">

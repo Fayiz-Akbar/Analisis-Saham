@@ -209,10 +209,6 @@ export default function VirtualOrderTicket({
                 : `Jual ${safeLots} Lot ${symbol}`}
           </span>
         </button>
-
-        <p className="text-[11px] text-center text-slate-400 dark:text-slate-500">
-          Order dieksekusi instan pada harga acuan pasar tanpa biaya broker riil.
-        </p>
       </form>
     </aside>
   );

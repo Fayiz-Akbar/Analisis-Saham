@@ -141,33 +141,28 @@ export default function StockPriceChartCard({
         {isLoadingQuote && !quote ? (
           <div className="h-9 w-44 rounded-lg bg-slate-200 dark:bg-[#1d1d1d] animate-pulse" />
         ) : (
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-baseline gap-2.5">
-              <span className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-slate-950 dark:text-white leading-none">
-                {formatRupiah(quote?.pricePerShare ?? 0)}
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <span className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-slate-950 dark:text-white leading-none">
+              {formatRupiah(quote?.pricePerShare ?? 0)}
+            </span>
+            <span
+              className={`inline-flex items-center gap-1 text-xs font-mono font-semibold tabular-nums ${
+                isUp
+                  ? "text-emerald-700 dark:text-[#34d399]"
+                  : "text-rose-600 dark:text-[#f87171]"
+              }`}
+            >
+              {isUp ? (
+                <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {isUp ? "+" : ""}
+                {formatRupiah(quote?.changeAmount ?? 0)} (
+                {formatSignedPct(quote?.changePercent ?? 0)})
               </span>
-              <span
-                className={`inline-flex items-center gap-1 text-xs font-mono font-semibold tabular-nums ${
-                  isUp
-                    ? "text-emerald-700 dark:text-[#34d399]"
-                    : "text-rose-600 dark:text-[#f87171]"
-                }`}
-              >
-                {isUp ? (
-                  <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
-                ) : (
-                  <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
-                )}
-                <span>
-                  {isUp ? "+" : ""}
-                  {formatRupiah(quote?.changeAmount ?? 0)} (
-                  {formatSignedPct(quote?.changePercent ?? 0)})
-                </span>
-              </span>
-            </div>
-            <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
-              Nilai 1 Lot (100 lembar): {formatRupiah(quote?.pricePerLot ?? 0)}
-            </div>
+            </span>
           </div>
         )}
 

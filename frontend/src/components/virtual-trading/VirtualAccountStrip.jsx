@@ -1,5 +1,5 @@
 import React from "react";
-import { RefreshCw, ShieldAlert, TrendingDown, TrendingUp } from "lucide-react";
+import { RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 
 const formatRupiah = (amount) => {
   const num = Number(amount) || 0;
@@ -38,13 +38,13 @@ export default function VirtualAccountStrip({
       className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-5 sm:p-6 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-            <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Simulasi Modal Virtual • Tanpa Risiko Riil</span>
+        <div className="flex items-center gap-2 text-xs">
+          <span className="font-semibold text-slate-900 dark:text-white">
+            Portofolio Virtual
           </span>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            Aturan BEI: 1 Lot = 100 lembar, tanpa short selling
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">/</span>
+          <span className="text-slate-500 dark:text-slate-400">
+            Modal Simulasi
           </span>
         </div>
 

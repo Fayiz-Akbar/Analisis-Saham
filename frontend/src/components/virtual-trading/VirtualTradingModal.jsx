@@ -5,7 +5,6 @@ import {
   Loader2,
   Minus,
   Plus,
-  ShieldAlert,
   X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
@@ -141,13 +140,8 @@ export default function VirtualTradingModal({
         aria-label={`Simulasi Transaksi Virtual ${symbol}`}
         className="relative z-10 w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] flex flex-col"
       >
-        {/* Header modal + penanda simulasi modal virtual */}
         <div className="px-5 py-4 border-b border-slate-200 dark:border-[#222222] flex items-start justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-              <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Simulasi Modal Virtual • Tanpa Risiko Riil</span>
-            </div>
+          <div className="space-y-0.5 min-w-0">
             <h2 className="text-base sm:text-lg font-bold text-slate-950 dark:text-white truncate">
               Order Virtual {symbol}
             </h2>
