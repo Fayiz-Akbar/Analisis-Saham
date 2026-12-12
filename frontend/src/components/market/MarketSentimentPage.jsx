@@ -51,7 +51,6 @@ function LoadingFrame() {
 export default function MarketSentimentPage({
   onSelectStock,
   onOpenSectorScreener,
-  onCompareStocks,
   isDarkMode = true,
 }) {
   const {
@@ -157,12 +156,10 @@ export default function MarketSentimentPage({
             />
 
             <MoversAndMacroNewsSection
-              movers={data.movers}
               macroNews={data.macroNews}
               newsSentiment={data.newsSentiment}
               sectionStatus={sectionStatus}
               onSelectStock={onSelectStock}
-              onCompareStocks={onCompareStocks}
             />
           </>
         )

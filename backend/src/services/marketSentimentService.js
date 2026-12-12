@@ -20,7 +20,7 @@ const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
 const GLOBAL_INDICES_CACHE_KEY = "market_global_indices_v2";
-const COMMODITIES_CACHE_KEY = "market_commodities_v2";
+const COMMODITIES_CACHE_KEY = "market_commodities_v3";
 const IDX80_HISTORY_CACHE_KEY = "idx80_historical_6mo_v1";
 const IDX80_SECTOR_ROTATION_CACHE_KEY = "idx80_sector_rotation_horizons_v1";
 export const MARKET_CONTEXT_BUCKET_KEY = "context_bucket_market_economic_summary";
@@ -106,11 +106,11 @@ export const COMMODITY_DEFINITIONS = [
     relatedTickers: ["MEDC", "PGAS"],
   },
   {
-    symbol: "MTF=F",
+    symbol: "COAL",
     code: "COAL",
-    name: "Batubara Acuan",
+    name: "Indeks Batubara Global",
     category: "Energi",
-    unit: "USD/ton",
+    unit: "USD/unit",
     decimals: 2,
     relatedSector: "Energy",
     relatedSectorLabel: "Energi",
@@ -1840,7 +1840,7 @@ export async function getMarketSentimentDashboard({
 } = {}) {
   const targetDomestic =
     index === "IHSG" || index === "^JKSE" ? "^JKSE" : "IDX80";
-  const dashboardCacheKey = `market_sentiment_dashboard_v5:${targetDomestic}:${period}`;
+  const dashboardCacheKey = `market_sentiment_dashboard_v6:${targetDomestic}:${period}`;
 
   // Langkah 2A: Cek cache dasbor terpadu (hanya kembalikan cache bila snapshot sebelumnya lengkap)
   if (!forceRefresh) {

@@ -132,7 +132,7 @@ function GlobalIndexCell({ item }) {
           <p className={`text-xs font-semibold ${tone.text}`} title="Perubahan 1 hari terakhir">
             {formatSignedPct(item.changePercent)}
             <span className="ml-1 font-sans text-[11px] font-normal text-slate-500 dark:text-slate-400">
-              1H
+              1 hari
             </span>
           </p>
         </div>
@@ -150,7 +150,45 @@ function GlobalIndexCell({ item }) {
   );
 }
 
-function CommodityCell({ item, onSelectStock, onOpenSectorScreener }) {
+function StackedTickerLogos({ tickers = [], onSelectStock }) {
+  const [failedMap, setFailedMap] = React.useState({});
+  if (!Array.isArray(tickers) || tickers.length === 0) return null;
+
+  return (
+    <span className="inline-flex items-center -space-x-1.5 shrink-0 mr-1">
+      {tickers.slice(0, 3).map((sym) => {
+        const failed = Boolean(failedMap[sym]);
+        return (
+          <button
+            key={`logo-${sym}`}
+            type="button"
+            title={`Lihat detail ${sym}`}
+            onClick={() => onSelectStock?.(sym)}
+            className="relative w-5 h-5 rounded-full bg-white dark:bg-white border border-slate-200 dark:border-slate-700 ring-2 ring-white dark:ring-[#0c0e14] overflow-hidden flex items-center justify-center cursor-pointer hover:z-10 hover:scale-110 transition-transform"
+          >
+            {failed ? (
+              <span className="text-[8px] font-bold text-slate-900">
+                {String(sym).slice(0, 2)}
+              </span>
+            ) : (
+              <img
+                src={`https://assets.stockbit.com/logos/companies/${sym}.png`}
+                alt={sym}
+                width={20}
+                height={20}
+                loading="lazy"
+                onError={() => setFailedMap((prev) => ({ ...prev, [sym]: true }))}
+                className="w-full h-full object-contain p-0.5"
+              />
+            )}
+          </button>
+        );
+      })}
+    </span>
+  );
+}
+
+function CommodityCell({ item, onSelectStock }) {
   const tone = getDeltaTone(item.changePercent, { invertPolarity: Boolean(item.invertPolarity) });
   const pricePrefix = item.code === "USDIDR" ? "Rp " : "US$";
   const tickers = Array.isArray(item.relatedTickers) ? item.relatedTickers : [];
@@ -177,7 +215,7 @@ function CommodityCell({ item, onSelectStock, onOpenSectorScreener }) {
           <p className={`text-xs font-semibold ${tone.text}`} title="Perubahan 1 hari terakhir">
             {formatSignedPct(item.changePercent)}
             <span className="ml-1 font-sans text-[11px] font-normal text-slate-500 dark:text-slate-400">
-              1H
+              1 hari
             </span>
           </p>
         </div>
@@ -197,27 +235,21 @@ function CommodityCell({ item, onSelectStock, onOpenSectorScreener }) {
           Naik berarti rupiah melemah
         </p>
       ) : (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-          {item.relatedSector && (
-            <button
-              type="button"
-              onClick={() => onOpenSectorScreener?.(item.relatedSector)}
-              className="cursor-pointer font-medium text-slate-700 dark:text-slate-300 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 rounded-sm"
-            >
-              {item.relatedSectorLabel}
-            </button>
-          )}
-          {tickers.slice(0, 3).map((sym) => (
-            <button
-              key={sym}
-              type="button"
-              onClick={() => onSelectStock?.(sym)}
-              className="cursor-pointer font-mono text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 rounded-sm"
-            >
-              {sym}
-            </button>
-          ))}
-        </p>
+        <div className="flex items-center gap-1.5 text-[11px] whitespace-nowrap overflow-hidden">
+          <StackedTickerLogos tickers={tickers} onSelectStock={onSelectStock} />
+          <span className="flex items-center gap-1.5 min-w-0 truncate">
+            {tickers.slice(0, 3).map((sym) => (
+              <button
+                key={sym}
+                type="button"
+                onClick={() => onSelectStock?.(sym)}
+                className="cursor-pointer font-mono font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 rounded-sm"
+              >
+                {sym}
+              </button>
+            ))}
+          </span>
+        </div>
       )}
     </div>
   );
@@ -240,7 +272,6 @@ export default function GlobalAndCommoditiesSection({
   commodities = [],
   sectionStatus,
   onSelectStock,
-  onOpenSectorScreener,
 }) {
   return (
     <section aria-labelledby="global-heading" className={PANEL_CLASS}>
@@ -256,7 +287,7 @@ export default function GlobalAndCommoditiesSection({
       <div className="mt-3">
         <BlockHeader
           title="Indeks bursa global"
-          note="Amerika Serikat & Asia Pasifik (perubahan 1H, grafik 5H)"
+          note="Amerika Serikat & Asia Pasifik (perubahan 1 hari, grafik 5 hari)"
           partial={sectionStatus?.globalIndices?.available === false}
         />
         {globalIndices.length === 0 ? (
@@ -279,7 +310,7 @@ export default function GlobalAndCommoditiesSection({
       <div className={`border-t ${HAIRLINE}`}>
         <BlockHeader
           title="Komoditas dan nilai tukar"
-          note="Perubahan 1H & emiten IDX yang paling terpengaruh"
+          note="Perubahan 1 hari & emiten IDX yang paling terpengaruh"
           partial={sectionStatus?.commodities?.available === false}
         />
         {commodities.length === 0 ? (
@@ -296,7 +327,6 @@ export default function GlobalAndCommoditiesSection({
                   key={item.symbol}
                   item={item}
                   onSelectStock={onSelectStock}
-                  onOpenSectorScreener={onOpenSectorScreener}
                 />
               ))}
             </CellGrid>
