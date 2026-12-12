@@ -1,7 +1,6 @@
 import React, { Component, useState, useEffect, useCallback, useRef, Suspense, lazy } from "react";
 // Context Autentikasi & RBAC
 import { AuthProvider } from "./context/AuthContext";
-import AuthModal from "./components/auth/AuthModal";
 
 // Layout Components
 import AppHeader from "./components/layout/AppHeader";
@@ -23,6 +22,8 @@ const AdminDashboardPage = lazy(() => import("./components/admin/AdminDashboardP
 const AdminLoginPage = lazy(() => import("./components/admin/AdminLoginPage"));
 const UserLearningPage = lazy(() => import("./components/learning/UserLearningPage"));
 const AiAssistantChatPage = lazy(() => import("./components/learning/AiAssistantChatPage"));
+const VirtualTradingPage = lazy(() => import("./components/virtual-trading/VirtualTradingPage"));
+const VirtualPortfolioPage = lazy(() => import("./components/portfolio/VirtualPortfolioPage"));
 
 const THEME_STORAGE_KEY = "investpedia_theme";
 const VALID_RANGES = new Set(["1d", "1mo", "3mo", "1y", "5y", "max"]);
@@ -67,6 +68,8 @@ const parseRouteFromLocation = () => {
     compareSymbols: [],
     learningView: "auto",
     lessonSlug: null,
+    quizModuleId: null,
+    authMode: "login",
   };
   if (typeof window === "undefined") return fallback;
 
@@ -96,8 +99,12 @@ const parseRouteFromLocation = () => {
   if (lowerPath === "/admin" || lowerPath.startsWith("/admin/")) {
     return { ...fallback, tab: "admin" };
   }
-  if (lowerPath === "/login") {
-    return { ...fallback, tab: "login" };
+  if (lowerPath === "/login" || lowerPath === "/register") {
+    const authMode =
+      lowerPath === "/register" || params.get("mode") === "register"
+        ? "register"
+        : "login";
+    return { ...fallback, tab: "login", authMode };
   }
   if (lowerPath === "/screener" || lowerPath === "/kategori") {
     const sector = params.get("sector") || "ALL";
@@ -134,6 +141,17 @@ const parseRouteFromLocation = () => {
       tab: "learning",
       learningView: "dashboard",
       lessonSlug: null,
+      quizModuleId: null,
+    };
+  }
+  const quizMatch = pathname.match(/^\/(?:learn|learning)\/quiz\/([^/?#]+)\/?$/i);
+  if (quizMatch) {
+    return {
+      ...fallback,
+      tab: "learning",
+      learningView: "quiz",
+      lessonSlug: null,
+      quizModuleId: decodeURIComponent(quizMatch[1]).trim() || null,
     };
   }
   const learnMatch = pathname.match(/^\/(?:learn|learning)\/([^/?#]+)\/?$/i);
@@ -143,10 +161,17 @@ const parseRouteFromLocation = () => {
       tab: "learning",
       learningView: "lesson",
       lessonSlug: decodeURIComponent(learnMatch[1]).trim() || null,
+      quizModuleId: null,
     };
   }
   if (lowerPath === "/learn" || lowerPath === "/learning") {
-    return { ...fallback, tab: "learning", learningView: "auto", lessonSlug: null };
+    return {
+      ...fallback,
+      tab: "learning",
+      learningView: "auto",
+      lessonSlug: null,
+      quizModuleId: null,
+    };
   }
   if (lowerPath === "/ai") return { ...fallback, tab: "ai" };
 
@@ -179,6 +204,9 @@ const buildUrlFromRoute = (route) => {
   }
 
   if (route.tab === "learning") {
+    if (route.learningView === "quiz" && route.quizModuleId) {
+      return `/learn/quiz/${encodeURIComponent(route.quizModuleId)}`;
+    }
     if (route.lessonSlug) {
       return `/learn/${encodeURIComponent(route.lessonSlug)}`;
     }
@@ -189,6 +217,10 @@ const buildUrlFromRoute = (route) => {
       return "/learn/dashboard";
     }
     return "/learn";
+  }
+
+  if (route.tab === "login") {
+    return route.authMode === "register" ? "/login?mode=register" : "/login";
   }
 
   return TAB_TO_PATH[route.tab] || "/";
@@ -247,6 +279,7 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(getInitialDarkMode);
   const [route, setRoute] = useState(parseRouteFromLocation);
   const routeRef = useRef(route);
+  const authReturnRouteRef = useRef(null);
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [stockData, setStockData] = useState(null);
   const [candles, setCandles] = useState([]);
@@ -283,21 +316,54 @@ export default function App() {
     }
   }, []);
 
-  // Sinkronisasi seluruh tab menu dengan URL agar refresh & tombol Back/Forward browser akurat
-  const setActiveTab = useCallback(
-    (nextTab) => {
+  const handleRequireAuth = useCallback(
+    (mode = "login", options = null) => {
+      const current = routeRef.current;
+      if (options?.returnRoute) {
+        authReturnRouteRef.current = options.returnRoute;
+      } else if (
+        current &&
+        current.tab !== "login" &&
+        current.tab !== "landing" &&
+        current.tab !== "admin"
+      ) {
+        authReturnRouteRef.current = current;
+      } else if (current?.tab === "landing") {
+        authReturnRouteRef.current = null;
+      }
+
       commitRoute((prev) => ({
         ...prev,
-        tab: nextTab,
-        sector: nextTab === "screener" ? "ALL" : prev.sector,
-        learningView: nextTab === "learning" ? "auto" : prev.learningView,
-        lessonSlug: nextTab === "learning" ? null : prev.lessonSlug,
+        tab: "login",
+        authMode: mode === "register" ? "register" : "login",
       }));
       if (typeof window !== "undefined") {
         window.scrollTo({ top: 0, behavior: "instant" });
       }
     },
     [commitRoute]
+  );
+
+  // Sinkronisasi seluruh tab menu dengan URL agar refresh & tombol Back/Forward browser akurat
+  const setActiveTab = useCallback(
+    (nextTab) => {
+      if (nextTab === "login") {
+        handleRequireAuth("login");
+        return;
+      }
+      commitRoute((prev) => ({
+        ...prev,
+        tab: nextTab,
+        sector: nextTab === "screener" ? "ALL" : prev.sector,
+        learningView: nextTab === "learning" ? "auto" : prev.learningView,
+        lessonSlug: nextTab === "learning" ? null : prev.lessonSlug,
+        quizModuleId: nextTab === "learning" ? null : prev.quizModuleId,
+      }));
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    },
+    [commitRoute, handleRequireAuth]
   );
 
   // Mendukung tombol Back / Forward browser
@@ -322,14 +388,18 @@ export default function App() {
       komparasi: "Stock Comparison | Investpedia",
       portofolio: "Portfolio | Investpedia",
       simulasi: "Simulasi | Investpedia",
-      learning: "Learning | Investpedia",
+      learning:
+        route.learningView === "quiz" && route.quizModuleId
+          ? "Evaluasi Kuis | Investpedia"
+          : "Learning | Investpedia",
       ai: "AI Assistant | Investpedia",
       admin: "Portal Admin | Investpedia",
+      login: route.authMode === "register" ? "Daftar Akun | Investpedia" : "Masuk Portal | Investpedia",
       dashboard: "Dashboard Pasar | Investpedia",
       landing: "Investpedia — Analisis Fundamental & Edukasi Saham IDX",
     };
     document.title = titleMap[activeTab] || "Investpedia";
-  }, [activeTab, selectedSymbol, tableSector]);
+  }, [activeTab, route.authMode, route.learningView, route.quizModuleId, selectedSymbol, tableSector]);
 
   // Set dark class pada root HTML & simpan preferensi tema agar bertahan saat refresh
   useEffect(() => {
@@ -516,7 +586,7 @@ export default function App() {
   );
 
   return (
-    <AuthProvider>
+    <AuthProvider onRequireAuth={handleRequireAuth}>
       <div
         className={`min-h-screen overflow-x-clip ${
           darkMode ? "dark bg-[#080808] text-[#F5F5F5]" : "bg-white text-slate-900"
@@ -533,6 +603,7 @@ export default function App() {
                 tab: "learning",
                 learningView: "catalog",
                 lessonSlug: null,
+                quizModuleId: null,
               }));
               if (typeof window !== "undefined") {
                 window.scrollTo({ top: 0, behavior: "instant" });
@@ -544,6 +615,7 @@ export default function App() {
                 tab: "learning",
                 learningView: slug ? "lesson" : "auto",
                 lessonSlug: slug || null,
+                quizModuleId: null,
               }))
             }
             darkMode={darkMode}
@@ -558,14 +630,37 @@ export default function App() {
             }
           >
             <AdminLoginPage
+              initialMode={route.authMode || "login"}
+              onModeChange={(nextMode) =>
+                commitRoute(
+                  (prev) => ({
+                    ...prev,
+                    tab: "login",
+                    authMode: nextMode === "register" ? "register" : "login",
+                  }),
+                  { replace: true }
+                )
+              }
               onLoginSuccess={(loggedUser) => {
+                const pending = authReturnRouteRef.current;
+                authReturnRouteRef.current = null;
                 if (loggedUser?.role === "ADMIN") {
                   setActiveTab("admin");
+                } else if (pending) {
+                  commitRoute(pending, { replace: true });
                 } else {
                   setActiveTab("dashboard");
                 }
               }}
-              onBackToDashboard={() => setActiveTab("landing")}
+              onBackToDashboard={() => {
+                const pending = authReturnRouteRef.current;
+                authReturnRouteRef.current = null;
+                if (pending) {
+                  commitRoute(pending, { replace: true });
+                } else {
+                  setActiveTab("landing");
+                }
+              }}
             />
           </Suspense>
         ) : activeTab === "admin" ? (
@@ -582,6 +677,53 @@ export default function App() {
               toggleDarkMode={toggleDarkMode}
             />
           </Suspense>
+        ) : activeTab === "learning" &&
+          route.learningView === "quiz" &&
+          Boolean(route.quizModuleId) ? (
+          <RouteErrorBoundary
+            key={`learning-quiz:${route.quizModuleId}`}
+            onBackToDashboard={() => setActiveTab("learning")}
+          >
+            <Suspense
+              fallback={
+                <div className="min-h-screen bg-slate-50 dark:bg-[#080808] flex items-center justify-center text-xs text-slate-500">
+                  Memuat Halaman Evaluasi Kuis...
+                </div>
+              }
+            >
+              <UserLearningPage
+                defaultOpenAi={false}
+                learningView={route.learningView}
+                initialLessonSlug={route.lessonSlug}
+                initialQuizModuleId={route.quizModuleId}
+                returnLessonSlug={route.returnLessonSlug || null}
+                darkMode={darkMode}
+                onToggleDarkMode={toggleDarkMode}
+                onOpenFullAiChat={() => setActiveTab("ai")}
+                onLearningRouteChange={({ view, lessonSlug, quizModuleId }, options) =>
+                  commitRoute(
+                    (prev) => ({
+                      ...prev,
+                      tab: "learning",
+                      learningView:
+                        view ||
+                        (quizModuleId
+                          ? "quiz"
+                          : lessonSlug
+                            ? "lesson"
+                            : "auto"),
+                      lessonSlug: lessonSlug || null,
+                      quizModuleId: quizModuleId || null,
+                      returnLessonSlug: quizModuleId
+                        ? prev.lessonSlug || prev.returnLessonSlug || null
+                        : null,
+                    }),
+                    options
+                  )
+                }
+              />
+            </Suspense>
+          </RouteErrorBoundary>
         ) : (
           <>
             {/* Header Utama Aplikasi Sesuai 9 Menu PRD + Pintasan Portal Admin */}
@@ -700,19 +842,14 @@ export default function App() {
                 )}
 
                 {activeTab === "portofolio" && (
-                  <PlaceholderView
-                    title="Portfolio"
-                    description="Pelacak portofolio berbasis lot bursa, kalkulasi weighted average price, dan audit risiko akan diimplementasikan pada sprint mendatang."
-                    onBackToDashboard={() => setActiveTab("dashboard")}
+                  <VirtualPortfolioPage
+                    onSelectStock={handleSelectFromAnywhere}
+                    onOpenSimulation={() => setActiveTab("simulasi")}
                   />
                 )}
 
                 {(activeTab === "simulasi" || activeTab === "dca") && (
-                  <PlaceholderView
-                    title="Simulasi"
-                    description="Modul simulasi investasi pasar modal (termasuk DCA Simulator mode lot realistis) akan diimplementasikan pada sprint mendatang."
-                    onBackToDashboard={() => setActiveTab("dashboard")}
-                  />
+                  <VirtualTradingPage onSelectStock={handleSelectFromAnywhere} />
                 )}
 
                 {activeTab === "learning" && (
@@ -720,15 +857,28 @@ export default function App() {
                     defaultOpenAi={false}
                     learningView={route.learningView}
                     initialLessonSlug={route.lessonSlug}
+                    initialQuizModuleId={route.quizModuleId}
+                    returnLessonSlug={route.returnLessonSlug || null}
+                    darkMode={darkMode}
+                    onToggleDarkMode={toggleDarkMode}
                     onOpenFullAiChat={() => setActiveTab("ai")}
-                    onLearningRouteChange={({ view, lessonSlug }, options) =>
+                    onLearningRouteChange={({ view, lessonSlug, quizModuleId }, options) =>
                       commitRoute(
                         (prev) => ({
                           ...prev,
                           tab: "learning",
                           learningView:
-                            view || (lessonSlug ? "lesson" : "landing"),
+                            view ||
+                            (quizModuleId
+                              ? "quiz"
+                              : lessonSlug
+                                ? "lesson"
+                                : "landing"),
                           lessonSlug: lessonSlug || null,
+                          quizModuleId: quizModuleId || null,
+                          returnLessonSlug: quizModuleId
+                            ? prev.lessonSlug || prev.returnLessonSlug || null
+                            : null,
                         }),
                         options
                       )
@@ -744,6 +894,7 @@ export default function App() {
                         tab: "learning",
                         learningView: slug ? "lesson" : "auto",
                         lessonSlug: slug || null,
+                        quizModuleId: null,
                       }))
                     }
                   />
@@ -753,9 +904,6 @@ export default function App() {
             </main>
           </>
         )}
-
-        {/* Modal Login & Registrasi Terpadu (Investor & Admin) */}
-        <AuthModal onNavigateToAdmin={() => setActiveTab("admin")} />
 
         {/* TradingView Style Search Modal */}
         <SearchModal

@@ -492,7 +492,12 @@ Pada strategi **DCA**, investor menginvestasikan nominal dana tetap secara berka
 ];
 
 async function main() {
-  console.log("🌱 Memulai Seeding Basis Data...");
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "DILARANG menjalankan seed.js pada environment production demi keamanan kredensial akun."
+    );
+  }
+  console.log("Memulai Seeding Basis Data...");
 
   // 1. Akun Pengguna Demo (Admin + Investor Pemula & Berpengalaman)
   const adminPasswordHash = await bcrypt.hash("password", 10);

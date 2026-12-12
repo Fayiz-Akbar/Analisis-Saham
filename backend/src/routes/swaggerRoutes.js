@@ -447,7 +447,21 @@ export const openApiSpec = {
                 type: "object",
                 required: ["question"],
                 properties: {
-                  question: { type: "string", example: "Bagaimana cara menghitung ROE dan artinya?" },
+                  question: {
+                    type: "string",
+                    minLength: 3,
+                    maxLength: 1000,
+                    example: "Apa maksud dari rasio DER 1.5x pada emiten manufaktur?",
+                  },
+                  current_module_slug: {
+                    type: "string",
+                    example: "valuasi-per-pbv-dan-solvabilitas-der",
+                  },
+                  context_text: {
+                    type: "string",
+                    maxLength: 2000,
+                    example: "Ringkasan materi atau kutipan rasio yang sedang dibaca pengguna.",
+                  },
                   lessonId: { type: "string" },
                   lessonSlug: { type: "string" },
                 },
@@ -455,7 +469,14 @@ export const openApiSpec = {
             },
           },
         },
-        responses: { 200: { description: "Penjelasan edukatif terstruktur dengan sumber materi" } },
+        responses: {
+          200: {
+            description:
+              "Penjelasan edukatif terstruktur 5 tahap (Definisi, Konsep & Rumus, Contoh Kasus Nyata, Cara Membaca, Catatan Risiko) beserta sumber materi dan disclaimer non-finansial.",
+          },
+          400: { description: "Payload pertanyaan tidak valid (kurang dari 3 karakter atau melebihi batas)." },
+          429: { description: "Melebihi batas rate limit permintaan AI Investment Tutor." },
+        },
       },
     },
     "/api/stocks/market-sentiment": {
@@ -507,6 +528,43 @@ export const openApiSpec = {
           200: { description: "Sintesis sentimen terstruktur (Positif/Netral/Negatif, ringkasan, dan faktor utama)" },
           400: { description: "Input fokus melebihi batas atau tidak valid" },
           429: { description: "Melebihi batas permintaan (rate limit)" },
+        },
+      },
+    },
+    "/api/portfolio/summary": {
+      get: {
+        tags: ["Virtual Portfolio"],
+        summary: "Ringkasan nilai portofolio virtual (Kas, Nilai Saham, Total Vt, Realized & Unrealized P/L, Alokasi Sektor & Aset)",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: "Ringkasan portofolio virtual lengkap berhasil dimuat" },
+          401: { description: "Token JWT diperlukan" },
+        },
+      },
+    },
+    "/api/portfolio/holdings": {
+      get: {
+        tags: ["Virtual Portfolio"],
+        summary: "Daftar kepemilikan saham virtual aktif lengkap dengan weighted average price, floating P/L, dan bobot aset",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: "Daftar kepemilikan aktif berhasil dimuat" },
+        },
+      },
+    },
+    "/api/portfolio/history": {
+      get: {
+        tags: ["Virtual Portfolio"],
+        summary: "Riwayat transaksi virtual kronologis dengan filter tipe (ALL/BUY/SELL), ticker, dan paginasi",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "type", in: "query", required: false, schema: { type: "string", enum: ["ALL", "BUY", "SELL"], default: "ALL" } },
+          { name: "symbol", in: "query", required: false, schema: { type: "string" } },
+          { name: "page", in: "query", required: false, schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 15 } },
+        ],
+        responses: {
+          200: { description: "Riwayat transaksi kronologis berhasil dimuat" },
         },
       },
     },

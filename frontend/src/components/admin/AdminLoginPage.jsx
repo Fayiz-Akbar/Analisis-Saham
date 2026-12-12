@@ -339,10 +339,25 @@ function HalftoneWaveCanvas() {
   );
 }
 
-export default function AdminLoginPage({ onLoginSuccess, onBackToDashboard }) {
+export default function AdminLoginPage({
+  onLoginSuccess,
+  onBackToDashboard,
+  initialMode = "login",
+  onModeChange = null,
+}) {
   const { login, register, authModalMode, closeAuthModal } = useAuth();
 
-  const [mode, setMode] = useState("login"); // "login" | "register"
+  const [localMode, setLocalMode] = useState(
+    initialMode === "register" ? "register" : "login"
+  );
+  const mode = onModeChange
+    ? initialMode === "register"
+      ? "register"
+      : "login"
+    : authModalMode === "register"
+      ? "register"
+      : localMode;
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -351,12 +366,6 @@ export default function AdminLoginPage({ onLoginSuccess, onBackToDashboard }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (authModalMode === "register" || authModalMode === "login") {
-      setMode(authModalMode);
-    }
-  }, [authModalMode]);
 
   const validateForm = () => {
     const errors = {};
@@ -374,6 +383,12 @@ export default function AdminLoginPage({ onLoginSuccess, onBackToDashboard }) {
 
     if (!password) {
       errors.password = "Password wajib diisi.";
+    } else if (mode === "register") {
+      if (password.length < 8) {
+        errors.password = "Password minimal 8 karakter.";
+      } else if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+        errors.password = "Password wajib mengandung minimal 1 huruf dan 1 angka.";
+      }
     } else if (password.length < 6) {
       errors.password = "Password minimal 6 karakter.";
     }
@@ -600,7 +615,11 @@ export default function AdminLoginPage({ onLoginSuccess, onBackToDashboard }) {
                     disabled={isSubmitting}
                     value={password}
                     onChange={handlePasswordChange}
-                    placeholder="Password"
+                    placeholder={
+                      mode === "register"
+                        ? "Min. 8 karakter (huruf & angka)"
+                        : "Password"
+                    }
                     aria-invalid={Boolean(fieldErrors.password)}
                     aria-describedby={fieldErrors.password ? "admin-password-error" : undefined}
                     className={`w-full h-11 pl-4 pr-10 rounded-xl text-sm bg-slate-100 dark:bg-[#18181b] border text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 transition-colors focus-visible:outline-none disabled:opacity-50 ${
@@ -678,7 +697,9 @@ export default function AdminLoginPage({ onLoginSuccess, onBackToDashboard }) {
                 <button
                   type="button"
                   onClick={() => {
-                    setMode((prev) => (prev === "login" ? "register" : "login"));
+                    const nextMode = mode === "login" ? "register" : "login";
+                    setLocalMode(nextMode);
+                    if (onModeChange) onModeChange(nextMode);
                     setFieldErrors({});
                     setErrorMessage("");
                   }}

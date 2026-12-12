@@ -18,49 +18,20 @@ const getInitialCachedUser = () => {
   }
 };
 
-export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const urlToken = params.get("token") || params.get("admin_token");
-      if (urlToken) return urlToken;
-    }
-    return getStoredToken();
-  });
+export function AuthProvider({ children, onRequireAuth = null }) {
+  const [token, setToken] = useState(() => getStoredToken());
   const [user, setUser] = useState(() => getInitialCachedUser());
-  const [isLoading, setIsLoading] = useState(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("token") || params.get("admin_token")) return true;
-    }
-    return Boolean(getStoredToken());
-  });
+  const [isLoading, setIsLoading] = useState(() => Boolean(getStoredToken()));
   const [authModalMode, setAuthModalMode] = useState(null); // "login" | "register" | null
 
-  // Sinkronisasi sesi dari token tersimpan atau token URL saat aplikasi dimuat
+  // Sinkronisasi sesi dari token tersimpan di localStorage saat aplikasi dimuat
   useEffect(() => {
-    let isMounted = true;
-    let urlToken = null;
-
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      urlToken = params.get("token") || params.get("admin_token");
-      if (urlToken) {
-        // Bersihkan token dari query string URL agar tetap bersih dan aman
-        params.delete("token");
-        params.delete("admin_token");
-        const remaining = params.toString();
-        const cleanUrl = window.location.pathname + (remaining ? `?${remaining}` : "") + window.location.hash;
-        window.history.replaceState({}, "", cleanUrl);
-      }
-    }
-
-    const activeToken = urlToken || getStoredToken();
-
+    const activeToken = getStoredToken();
     if (!activeToken) {
-      setIsLoading(false);
       return undefined;
     }
+
+    let isMounted = true;
 
     async function verifySession() {
       try {
@@ -71,7 +42,7 @@ export function AuthProvider({ children }) {
           setToken(activeToken);
           setStoredSession(activeToken, res.data.user);
         }
-      } catch (err) {
+      } catch {
         if (isMounted) {
           clearStoredSession();
           setToken(null);
@@ -130,9 +101,16 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
-  const openAuthModal = useCallback((mode = "login") => {
-    setAuthModalMode(mode);
-  }, []);
+  const openAuthModal = useCallback(
+    (mode = "login", options = null) => {
+      if (typeof onRequireAuth === "function") {
+        onRequireAuth(mode, options);
+        return;
+      }
+      setAuthModalMode(mode);
+    },
+    [onRequireAuth]
+  );
 
   const closeAuthModal = useCallback(() => {
     setAuthModalMode(null);

@@ -6,10 +6,20 @@ import {
 } from "../../utils/aiChatHelpers";
 import AiChatMessageItem from "./AiChatMessageItem";
 
-const QUICK_PROMPTS = [
-  "Ringkas poin paling penting materi ini.",
-  "Berikan contoh penerapannya di saham BEI.",
-];
+const buildContextualPrompts = (lessonTitle) => {
+  if (lessonTitle) {
+    return [
+      `Jelaskan konsep inti dan rumus dari materi "${lessonTitle}".`,
+      "Berikan contoh kasus nyata penerapannya pada saham BEI.",
+      "Apa risiko utama yang perlu diperhatikan dari konsep ini?",
+    ];
+  }
+  return [
+    "Ringkas poin paling penting materi ini beserta rumusnya.",
+    "Berikan contoh penerapannya di saham BEI dan cara membacanya.",
+    "Apa risiko yang harus diwaspadai investor pemula?",
+  ];
+};
 
 export default function AiTutorDrawer({
   expanded = false,
@@ -52,14 +62,26 @@ export default function AiTutorDrawer({
         moduleId: lessonDetail?.moduleId || null,
         lessonId: lessonDetail?.id || null,
         lessonSlug: lessonDetail?.slug || null,
+        contextText: lessonDetail?.summary || activeCourse?.description || null,
       });
 
       setMessages((prev) => [...prev, replyMsg]);
       setIsAsking(false);
       setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: "smooth" }), 60);
     },
-    [activeCourse?.slug, input, isAsking, lessonDetail?.id, lessonDetail?.moduleId, lessonDetail?.slug]
+    [
+      activeCourse?.description,
+      activeCourse?.slug,
+      input,
+      isAsking,
+      lessonDetail?.id,
+      lessonDetail?.moduleId,
+      lessonDetail?.slug,
+      lessonDetail?.summary,
+    ]
   );
+
+  const quickPrompts = buildContextualPrompts(lessonDetail?.title);
 
   if (!expanded) return null;
 
@@ -125,7 +147,7 @@ export default function AiTutorDrawer({
                 </p>
               </div>
               <div className="space-y-2">
-                {QUICK_PROMPTS.map((prompt, idx) => (
+                {quickPrompts.map((prompt, idx) => (
                   <button
                     key={idx}
                     type="button"

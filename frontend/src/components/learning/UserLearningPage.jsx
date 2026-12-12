@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Lock } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useLearningCurriculum } from "../../hooks/useLearningCurriculum";
@@ -9,12 +9,16 @@ import LearningGuestLandingView from "./LearningGuestLandingView";
 import LearningLessonReader from "./LearningLessonReader";
 import LearningSidebar from "./LearningSidebar";
 import LearningWorkspaceView from "./LearningWorkspaceView";
-import ModuleQuizModal from "./ModuleQuizModal";
+import ModuleQuizPage from "./quiz/ModuleQuizPage";
 
 export default function UserLearningPage({
   defaultOpenAi = false,
   learningView = "auto",
   initialLessonSlug = null,
+  initialQuizModuleId = null,
+  returnLessonSlug = null,
+  darkMode = true,
+  onToggleDarkMode = null,
   onLearningRouteChange = null,
   onLessonSlugChange = null,
   onOpenFullAiChat = null,
@@ -23,18 +27,28 @@ export default function UserLearningPage({
     useAuth();
 
   const [internalState, setInternalState] = useState({
-    view: initialLessonSlug ? "lesson" : learningView || "auto",
+    view: initialQuizModuleId
+      ? "quiz"
+      : initialLessonSlug
+        ? "lesson"
+        : learningView || "auto",
     lessonSlug: initialLessonSlug || null,
+    quizModuleId: initialQuizModuleId || null,
   });
 
   const activeLessonSlug =
     onLearningRouteChange || onLessonSlugChange
       ? initialLessonSlug || null
       : internalState.lessonSlug;
+  const activeQuizModuleId = onLearningRouteChange
+    ? initialQuizModuleId || null
+    : internalState.quizModuleId;
   const requestedView = onLearningRouteChange ? learningView : internalState.view;
 
   let activeView = "catalog";
-  if (activeLessonSlug) {
+  if (requestedView === "quiz" && activeQuizModuleId) {
+    activeView = "quiz";
+  } else if (activeLessonSlug) {
     activeView = "lesson";
   } else if (requestedView === "catalog") {
     activeView = "catalog";
@@ -46,34 +60,43 @@ export default function UserLearningPage({
     activeView = isAuthenticated ? "dashboard" : "catalog";
   }
 
-  const pendingTargetRef = useRef(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [tutorOpen, setTutorOpen] = useState(Boolean(defaultOpenAi));
 
-  // State modal kuis evaluasi modul
-  const [quizModalOpen, setQuizModalOpen] = useState(false);
-  const [quizModuleId, setQuizModuleId] = useState(null);
+  // State halaman kuis evaluasi modul penuh
   const [quizData, setQuizData] = useState(null);
   const [quizAnswers, setQuizAnswers] = useState({});
   const [quizResult, setQuizResult] = useState(null);
   const [quizAttempts, setQuizAttempts] = useState([]);
   const [quizSessionSeq, setQuizSessionSeq] = useState(0);
+  const [quizReloadSeq, setQuizReloadSeq] = useState(0);
   const [isLoadingQuiz, setIsLoadingQuiz] = useState(false);
   const [isSubmittingQuiz, setIsSubmittingQuiz] = useState(false);
   const [quizError, setQuizError] = useState(null);
+  const [quizErrorCode, setQuizErrorCode] = useState(null);
+  const [quizLockDetails, setQuizLockDetails] = useState(null);
   const [quizValidationError, setQuizValidationError] = useState(null);
 
   const navigateLearning = useCallback(
-    ({ view = "landing", lessonSlug = null }) => {
-      const nextSlug = lessonSlug || null;
-      const nextView = nextSlug ? "lesson" : view;
+    ({ view = "landing", lessonSlug = null, quizModuleId = null }) => {
+      const nextQuizId = quizModuleId || null;
+      const nextSlug = nextQuizId ? null : lessonSlug || null;
+      const nextView = nextQuizId ? "quiz" : nextSlug ? "lesson" : view;
 
       if (onLearningRouteChange) {
-        onLearningRouteChange({ view: nextView, lessonSlug: nextSlug });
+        onLearningRouteChange({
+          view: nextView,
+          lessonSlug: nextSlug,
+          quizModuleId: nextQuizId,
+        });
       } else if (onLessonSlugChange) {
         onLessonSlugChange(nextSlug);
       } else {
-        setInternalState({ view: nextView, lessonSlug: nextSlug });
+        setInternalState({
+          view: nextView,
+          lessonSlug: nextSlug,
+          quizModuleId: nextQuizId,
+        });
       }
 
       if (typeof window !== "undefined") {
@@ -83,41 +106,45 @@ export default function UserLearningPage({
     [onLearningRouteChange, onLessonSlugChange]
   );
 
-  // Arahkan otomatis ke materi atau dashboard yang tadi diklik setelah user berhasil login
-  useEffect(() => {
-    if (isAuthenticated && pendingTargetRef.current) {
-      const target = pendingTargetRef.current;
-      pendingTargetRef.current = null;
-      navigateLearning(target);
-    }
-  }, [isAuthenticated, navigateLearning]);
-
   const handleOpenLesson = useCallback(
     (slug) => {
       if (!slug) {
         navigateLearning({
           view: isAuthenticated ? "dashboard" : "landing",
           lessonSlug: null,
+          quizModuleId: null,
         });
         return;
       }
       if (!isAuthenticated) {
-        pendingTargetRef.current = { view: "lesson", lessonSlug: slug };
-        openAuthModal("login");
+        openAuthModal("login", {
+          returnRoute: {
+            tab: "learning",
+            learningView: "lesson",
+            lessonSlug: slug,
+            quizModuleId: null,
+          },
+        });
         return;
       }
-      navigateLearning({ view: "lesson", lessonSlug: slug });
+      navigateLearning({ view: "lesson", lessonSlug: slug, quizModuleId: null });
     },
     [isAuthenticated, navigateLearning, openAuthModal]
   );
 
   const handleOpenWorkspace = useCallback(() => {
     if (!isAuthenticated) {
-      pendingTargetRef.current = { view: "auto", lessonSlug: null };
-      openAuthModal("login");
+      openAuthModal("login", {
+        returnRoute: {
+          tab: "learning",
+          learningView: "dashboard",
+          lessonSlug: null,
+          quizModuleId: null,
+        },
+      });
       return;
     }
-    navigateLearning({ view: "auto", lessonSlug: null });
+    navigateLearning({ view: "auto", lessonSlug: null, quizModuleId: null });
   }, [isAuthenticated, navigateLearning, openAuthModal]);
 
   const {
@@ -171,16 +198,38 @@ export default function UserLearningPage({
   );
 
   const handleOpenQuiz = useCallback(
-    async (moduleId) => {
+    (moduleId) => {
       if (!moduleId) return;
       if (!isAuthenticated) {
-        openAuthModal("login");
+        openAuthModal("login", {
+          returnRoute: {
+            tab: "learning",
+            learningView: "quiz",
+            lessonSlug: null,
+            quizModuleId: moduleId,
+          },
+        });
         return;
       }
-      setQuizModuleId(moduleId);
-      setQuizModalOpen(true);
+      setTutorOpen(false);
+      navigateLearning({ view: "quiz", lessonSlug: null, quizModuleId: moduleId });
+    },
+    [isAuthenticated, navigateLearning, openAuthModal]
+  );
+
+  // Muat instrumen kuis & riwayat percobaan saat berada di rute halaman kuis penuh
+  useEffect(() => {
+    if (activeView !== "quiz" || !activeQuizModuleId || !isAuthenticated) {
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    async function fetchQuizSession() {
       setIsLoadingQuiz(true);
       setQuizError(null);
+      setQuizErrorCode(null);
+      setQuizLockDetails(null);
       setQuizValidationError(null);
       setQuizResult(null);
       setQuizAnswers({});
@@ -188,9 +237,11 @@ export default function UserLearningPage({
 
       try {
         const [quizRes, attemptsRes] = await Promise.allSettled([
-          learningApi.getModuleQuiz(moduleId, { shuffle: true }),
-          learningApi.getModuleQuizAttempts(moduleId, 10),
+          learningApi.getModuleQuiz(activeQuizModuleId, { shuffle: true }),
+          learningApi.getModuleQuizAttempts(activeQuizModuleId, 10),
         ]);
+
+        if (cancelled) return;
 
         if (quizRes.status === "fulfilled") {
           setQuizData(quizRes.value?.data || null);
@@ -204,13 +255,71 @@ export default function UserLearningPage({
           setQuizAttempts([]);
         }
       } catch (err) {
-        setQuizError(err.message || "Gagal memuat instrumen kuis modul.");
+        if (cancelled) return;
+        setQuizData(null);
+        setQuizError(err?.message || "Gagal memuat instrumen kuis modul.");
+        setQuizErrorCode(err?.code || null);
+        setQuizLockDetails(
+          err?.payload?.error?.details ||
+            (err?.details && !Array.isArray(err.details) ? err.details : null)
+        );
       } finally {
-        setIsLoadingQuiz(false);
+        if (!cancelled) {
+          setIsLoadingQuiz(false);
+        }
       }
-    },
-    [isAuthenticated, openAuthModal]
-  );
+    }
+
+    fetchQuizSession();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeView, activeQuizModuleId, isAuthenticated, quizReloadSeq]);
+
+  const handleReloadQuiz = useCallback(() => {
+    setQuizReloadSeq((prev) => prev + 1);
+  }, []);
+
+  const quizReturnLessonSlug = (() => {
+    if (!activeQuizModuleId) return null;
+    const allModules = courses.flatMap((c) => c.modules || []);
+    const matchedMod = allModules.find((m) => m.id === activeQuizModuleId);
+    if (returnLessonSlug) {
+      if (!matchedMod) return returnLessonSlug;
+      const belongsToModule = (matchedMod.lessons || []).some(
+        (l) => l.slug === returnLessonSlug
+      );
+      if (belongsToModule) return returnLessonSlug;
+    }
+    if (matchedMod && matchedMod.isUnlocked !== false) {
+      return matchedMod.lessons?.[0]?.slug || null;
+    }
+    return null;
+  })();
+
+  const activeQuizCourseLevel = (() => {
+    if (!activeQuizModuleId) return null;
+    for (const course of courses) {
+      const matched = (course.modules || []).find((m) => m.id === activeQuizModuleId);
+      if (matched) {
+        return matched.level || course.learningLevel || course.level || null;
+      }
+    }
+    return null;
+  })();
+
+  const handleExitQuiz = useCallback(() => {
+    if (quizReturnLessonSlug) {
+      navigateLearning({
+        view: "lesson",
+        lessonSlug: quizReturnLessonSlug,
+        quizModuleId: null,
+      });
+      return;
+    }
+    navigateLearning({ view: "auto", lessonSlug: null, quizModuleId: null });
+  }, [navigateLearning, quizReturnLessonSlug]);
 
   const handleSubmitQuiz = useCallback(async () => {
     if (!quizData?.module?.id || !isAuthenticated) return;
@@ -237,6 +346,9 @@ export default function UserLearningPage({
         formattedAnswers
       );
       setQuizResult(res?.data || null);
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
       try {
         const attRes = await learningApi.getModuleQuizAttempts(quizData.module.id, 10);
         setQuizAttempts(attRes?.data?.attempts || []);
@@ -250,6 +362,140 @@ export default function UserLearningPage({
       setIsSubmittingQuiz(false);
     }
   }, [isAuthenticated, quizAnswers, quizData, reloadCatalog]);
+
+  if (activeView === "quiz") {
+    if (isAuthLoading) {
+      return (
+        <div
+          className="min-h-screen bg-slate-50 dark:bg-[#080808] flex items-center justify-center px-4"
+          aria-busy="true"
+          aria-label="Memeriksa sesi login"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-8 space-y-4 animate-pulse">
+            <div className="h-6 w-48 rounded bg-slate-200 dark:bg-[#222222] mx-auto" />
+            <div className="h-24 rounded-xl bg-slate-100 dark:bg-[#181818]" />
+          </div>
+        </div>
+      );
+    }
+
+    if (!isAuthenticated) {
+      const quizReturnRoute = {
+        tab: "learning",
+        learningView: "quiz",
+        lessonSlug: null,
+        quizModuleId: activeQuizModuleId,
+      };
+      return (
+        <div className="min-h-screen bg-slate-50 dark:bg-[#080808] text-slate-900 dark:text-slate-100 flex items-center justify-center px-4 py-12">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222] p-6 sm:p-8 space-y-5 text-center">
+            <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-[#181818] border border-slate-200 dark:border-[#272727] flex items-center justify-center mx-auto">
+              <Lock
+                className="w-5 h-5 text-slate-700 dark:text-slate-300"
+                aria-hidden="true"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <h1 className="text-lg font-bold text-slate-900 dark:text-white">
+                Masuk untuk Mengerjakan Evaluasi
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                Skor evaluasi, pembahasan resmi, dan pembukaan modul berikutnya tercatat langsung pada akun belajar Anda.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => openAuthModal("login", { returnRoute: quizReturnRoute })}
+                className="min-h-[44px] px-5 rounded-xl bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold cursor-pointer"
+              >
+                Masuk Akun
+              </button>
+              <button
+                type="button"
+                onClick={() => openAuthModal("register", { returnRoute: quizReturnRoute })}
+                className="min-h-[44px] px-5 rounded-xl border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#141414] hover:bg-slate-50 dark:hover:bg-[#1a1a1a] text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+              >
+                Daftar Akun
+              </button>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 dark:border-[#1c1c1c]">
+              <a
+                href="/learn/catalog"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateLearning({ view: "catalog", lessonSlug: null, quizModuleId: null });
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Kembali ke Katalog Edukasi</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <ModuleQuizPage
+        key={`${activeQuizModuleId}:${quizSessionSeq}`}
+        quizData={quizData}
+        quizAnswers={quizAnswers}
+        onSelectAnswer={(qId, letter) => {
+          setQuizValidationError(null);
+          setQuizAnswers((prev) => ({ ...prev, [qId]: letter }));
+        }}
+        quizResult={quizResult}
+        quizAttempts={quizAttempts}
+        isLoadingQuiz={isLoadingQuiz}
+        isSubmittingQuiz={isSubmittingQuiz}
+        quizError={quizError}
+        quizErrorCode={quizErrorCode}
+        quizLockDetails={quizLockDetails}
+        quizValidationError={quizValidationError}
+        onRetryLoadQuiz={handleReloadQuiz}
+        onSubmitQuiz={handleSubmitQuiz}
+        onResetQuiz={handleReloadQuiz}
+        onExitQuiz={handleExitQuiz}
+        backLabel={quizReturnLessonSlug ? "Kembali ke Materi" : "Kembali ke Dashboard"}
+        moduleLevel={activeQuizCourseLevel}
+        darkMode={darkMode}
+        onToggleDarkMode={onToggleDarkMode}
+        onOpenPrerequisiteModule={(slug) => {
+          if (slug) handleOpenLesson(slug);
+        }}
+        onSelectRecommendedModule={(slug) => {
+          if (!slug) {
+            handleExitQuiz();
+            return;
+          }
+          const targetMod = courses
+            .flatMap((c) => c.modules || [])
+            .find(
+              (m) =>
+                m.slug === slug || (m.lessons || []).some((l) => l.slug === slug)
+            );
+          if (targetMod && isAuthenticated && targetMod.isUnlocked === false) {
+            return;
+          }
+          const targetSlug =
+            targetMod?.slug === slug
+              ? targetMod.lessons?.[0]?.slug || slug
+              : slug;
+          handleOpenLesson(targetSlug);
+        }}
+        onContinueNextModule={(nextMod) => {
+          const targetSlug = nextMod?.firstLessonSlug || nextMod?.slug;
+          if (!targetSlug) return;
+          handleOpenLesson(targetSlug);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-[#080808] text-slate-900 dark:text-slate-100">
@@ -471,59 +717,13 @@ export default function UserLearningPage({
       )}
 
       {isAuthenticated && (
-        <>
-          <AiTutorDrawer
-            expanded={tutorOpen}
-            onExpandedChange={setTutorOpen}
-            onOpenFullAiChat={onOpenFullAiChat}
-            activeCourse={activeCourse}
-            lessonDetail={lessonDetail}
-          />
-
-          <ModuleQuizModal
-            open={quizModalOpen}
-            onClose={() => setQuizModalOpen(false)}
-            quizData={quizData}
-            quizAnswers={quizAnswers}
-            onSelectAnswer={(qId, letter) => {
-              setQuizValidationError(null);
-              setQuizAnswers((prev) => ({ ...prev, [qId]: letter }));
-            }}
-            quizResult={quizResult}
-            quizAttempts={quizAttempts}
-            quizSessionSeq={quizSessionSeq}
-            isLoadingQuiz={isLoadingQuiz}
-            isSubmittingQuiz={isSubmittingQuiz}
-            quizError={quizError}
-            quizValidationError={quizValidationError}
-            onRetryLoadQuiz={() => handleOpenQuiz(quizModuleId)}
-            onSubmitQuiz={handleSubmitQuiz}
-            onResetQuiz={() => handleOpenQuiz(quizModuleId)}
-            onSelectRecommendedModule={(slug) => {
-              if (!slug) {
-                setQuizModalOpen(false);
-                return;
-              }
-              const targetMod = courses
-                .flatMap((c) => c.modules || [])
-                .find(
-                  (m) =>
-                    m.slug === slug || (m.lessons || []).some((l) => l.slug === slug)
-                );
-              if (targetMod && isAuthenticated && targetMod.isUnlocked === false) {
-                return;
-              }
-              setQuizModalOpen(false);
-              handleOpenLesson(slug);
-            }}
-            onContinueNextModule={(nextMod) => {
-              const targetSlug = nextMod?.firstLessonSlug || nextMod?.slug;
-              if (!targetSlug) return;
-              setQuizModalOpen(false);
-              handleOpenLesson(targetSlug);
-            }}
-          />
-        </>
+        <AiTutorDrawer
+          expanded={tutorOpen}
+          onExpandedChange={setTutorOpen}
+          onOpenFullAiChat={onOpenFullAiChat}
+          activeCourse={activeCourse}
+          lessonDetail={lessonDetail}
+        />
       )}
     </div>
   );

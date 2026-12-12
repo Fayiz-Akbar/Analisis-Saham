@@ -1302,7 +1302,7 @@ export {
 } from "./quizEvaluationService.js";
 
 // ============================================================================
-// LLM KNOWLEDGE RETRIEVAL & AI INVESTMENT TUTOR (Section 8.8 & Section 10.5)
+// LLM KNOWLEDGE RETRIEVAL & AI INVESTMENT TUTOR (Strangler Fig -> aiTutorService.js)
 // Hanya mengakses konten PUBLISHED
 // ============================================================================
 
