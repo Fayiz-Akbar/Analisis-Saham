@@ -50,6 +50,17 @@ router.post(
 );
 
 /**
+ * POST /api/ai/assistant
+ * AI Financial Assistant berbasis 4 Pilar Context Data Bucket (News, Fundamentals, Price Dynamics, Market)
+ */
+router.post(
+  "/assistant",
+  optionalAuthenticateToken,
+  aiTutorRateLimiter,
+  aiController.askFinancialAssistant
+);
+
+/**
  * POST /api/ai/market-analysis
  * Sintesis Sentimen Makroekonomi Pasar Harian (IHSG, Bursa Global, Komoditas & Berita)
  */

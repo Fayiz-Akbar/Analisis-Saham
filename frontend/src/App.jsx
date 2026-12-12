@@ -22,7 +22,7 @@ const PlaceholderView = lazy(() => import("./components/views/PlaceholderView"))
 const AdminDashboardPage = lazy(() => import("./components/admin/AdminDashboardPage"));
 const AdminLoginPage = lazy(() => import("./components/admin/AdminLoginPage"));
 const UserLearningPage = lazy(() => import("./components/learning/UserLearningPage"));
-const AiAssistantChatPage = lazy(() => import("./components/learning/AiAssistantChatPage"));
+const AiFinancialAssistantPage = lazy(() => import("./components/ai-assistant/AiFinancialAssistantPage"));
 const VirtualTradingPage = lazy(() => import("./components/virtual-trading/VirtualTradingPage"));
 const VirtualPortfolioPage = lazy(() => import("./components/portfolio/VirtualPortfolioPage"));
 
@@ -740,8 +740,14 @@ export default function App() {
             {/* Running Ticker Tape IDX80 Lebar Penuh dari Ujung Kiri sampai Kanan Tepat di Bawah Header */}
             <Idx80TickerTapeBar className="w-full" />
 
-            {/* Konten Halaman */}
-            <main className="flex-1 max-w-full sm:max-w-[98%] mx-auto w-full px-3 sm:px-4 lg:px-6 py-4 sm:py-6">
+            {/* Konten Halaman (khusus halaman AI Assistant dibuat full-bleed mentok tepi layar) */}
+            <main
+              className={
+                activeTab === "ai"
+                  ? "flex-1 w-full max-w-full p-0"
+                  : "flex-1 max-w-full sm:max-w-[98%] mx-auto w-full px-3 sm:px-4 lg:px-6 py-4 sm:py-6"
+              }
+            >
               <RouteErrorBoundary
                 key={`${activeTab}:${selectedSymbol}`}
                 onBackToDashboard={() => setActiveTab("dashboard")}
@@ -890,16 +896,8 @@ export default function App() {
                 )}
 
                 {activeTab === "ai" && (
-                  <AiAssistantChatPage
-                    onOpenLesson={(slug) =>
-                      commitRoute((prev) => ({
-                        ...prev,
-                        tab: "learning",
-                        learningView: slug ? "lesson" : "auto",
-                        lessonSlug: slug || null,
-                        quizModuleId: null,
-                      }))
-                    }
+                  <AiFinancialAssistantPage
+                    onSelectStock={handleSelectFromAnywhere}
                   />
                 )}
                 </Suspense>

@@ -1,0 +1,417 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Menu } from "lucide-react";
+import { fetchIdx80Catalog } from "@/lib/api";
+import { aiTutorApi, stocksApi } from "@/services/apiClient";
+import { createChatMessage } from "@/utils/aiChatHelpers";
+import PromptComposer from "@/components/ui/prompt-composer";
+import AiChatMessageItem from "@/components/learning/AiChatMessageItem";
+import AiAssistantSidebar from "./AiAssistantSidebar";
+
+const ASSISTANT_STORAGE_KEY = "investpedia_ai_financial_assistant_threads_v1";
+
+const ASSISTANT_PLATFORMS = [
+  { label: "Analisis Lengkap", icon: "spark" },
+  { label: "Fundamental", icon: "bars" },
+  { label: "Dinamika Harga", icon: "rocket" },
+  { label: "Sentimen & Pasar", icon: "eye" },
+];
+
+const ASSISTANT_MODELS = ["Ringkas", "Seimbang", "Mendalam"];
+const ASSISTANT_MODEL_NOTES = [
+  "Padat & langsung ke inti",
+  "Seimbang lintas 4 pilar",
+  "Analisis detail & risiko",
+];
+
+const ASSISTANT_PROMPTS = [
+  "Bedah fundamental BMRI (Bank Mandiri) dari valuasi, profitabilitas, dan utang...",
+  "Bagaimana kondisi IHSG dan sentimen berita pasar hari ini?",
+  "Bandingkan kinerja fundamental BBCA dan BMRI secara objektif...",
+  "Jelaskan dinamika harga dan volatilitas TLKM dalam 3 bulan terakhir...",
+];
+
+const createAssistantThread = (contextSymbols = []) => ({
+  id: `aifa-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+  title: "New chat",
+  contextSymbols: Array.isArray(contextSymbols) ? contextSymbols : [],
+  messages: [],
+  updatedAt: new Date().toISOString(),
+});
+
+const loadAssistantThreads = () => {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(ASSISTANT_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed)
+      ? parsed.slice(0, 30).map((t) => ({
+          ...t,
+          contextSymbols: Array.isArray(t.contextSymbols) ? t.contextSymbols : [],
+          messages: Array.isArray(t.messages) ? t.messages : [],
+        }))
+      : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveAssistantThreads = (threads = []) => {
+  if (typeof window === "undefined") return;
+  try {
+    const bounded = (threads || []).slice(0, 30).map((t) => ({
+      ...t,
+      messages: Array.isArray(t.messages) ? t.messages.slice(-60) : [],
+    }));
+    localStorage.setItem(ASSISTANT_STORAGE_KEY, JSON.stringify(bounded));
+  } catch {
+    // Abaikan jika kuota penyimpanan penuh
+  }
+};
+
+export default function AiFinancialAssistantPage({ onSelectStock = null }) {
+  const [threads, setThreads] = useState(() => {
+    const stored = loadAssistantThreads();
+    return stored.length > 0 ? stored : [createAssistantThread()];
+  });
+  const [activeThreadId, setActiveThreadId] = useState(() => threads[0]?.id || null);
+  const [stocksCatalog, setStocksCatalog] = useState([]);
+  const [isAsking, setIsAsking] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const chatEndRef = useRef(null);
+
+  useEffect(() => {
+    saveAssistantThreads(threads);
+  }, [threads]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchIdx80Catalog({ signal: controller.signal })
+      .then((list) => {
+        if (!controller.signal.aborted && Array.isArray(list)) {
+          setStocksCatalog(
+            list.map((s) => ({
+              symbol: s.symbol,
+              companyName: s.companyName,
+              sector: s.sector,
+              logoUrl: s.logoUrl || null,
+              price: s.dailyPrice?.closePrice ?? null,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  const handleSearchStocksRemote = useCallback(async (q) => {
+    const res = await stocksApi.searchStocks(q, { includeAll: true });
+    if (!res?.success || !Array.isArray(res.data)) return [];
+    return res.data.map((s) => ({
+      symbol: s.symbol,
+      companyName: s.companyName,
+      sector: s.sector,
+      logoUrl: s.logoUrl || null,
+    }));
+  }, []);
+
+  const activeThread = useMemo(
+    () => threads.find((t) => t.id === activeThreadId) || threads[0],
+    [threads, activeThreadId]
+  );
+
+  const activeThreadKey = activeThread?.id || null;
+
+  const activeContextSymbols = useMemo(
+    () =>
+      Array.isArray(activeThread?.contextSymbols)
+        ? activeThread.contextSymbols
+        : [],
+    [activeThread]
+  );
+
+  const handleCreateThread = useCallback(() => {
+    const fresh = createAssistantThread([]);
+    setThreads((prev) => [fresh, ...prev].slice(0, 30));
+    setActiveThreadId(fresh.id);
+  }, []);
+
+  const handleDeleteThread = useCallback(
+    (targetId) => {
+      setThreads((prev) => {
+        const remaining = prev.filter((t) => t.id !== targetId);
+        if (remaining.length === 0) {
+          const fresh = createAssistantThread([]);
+          setActiveThreadId(fresh.id);
+          return [fresh];
+        }
+        if (activeThreadId === targetId) setActiveThreadId(remaining[0].id);
+        return remaining;
+      });
+    },
+    [activeThreadId]
+  );
+
+  const handleAddSymbol = useCallback(
+    (symbol) => {
+      const sym = String(symbol || "").trim().toUpperCase();
+      if (!sym || !activeThreadKey) return;
+      setThreads((prev) =>
+        prev.map((t) => {
+          if (t.id !== activeThreadKey) return t;
+          const cur = Array.isArray(t.contextSymbols) ? t.contextSymbols : [];
+          if (cur.includes(sym) || cur.length >= 4) return t;
+          return { ...t, contextSymbols: [...cur, sym] };
+        })
+      );
+    },
+    [activeThreadKey]
+  );
+
+  const handleRemoveSymbol = useCallback(
+    (symbol) => {
+      const sym = String(symbol || "").trim().toUpperCase();
+      if (!sym || !activeThreadKey) return;
+      setThreads((prev) =>
+        prev.map((t) => {
+          if (t.id !== activeThreadKey) return t;
+          const cur = Array.isArray(t.contextSymbols) ? t.contextSymbols : [];
+          return {
+            ...t,
+            contextSymbols: cur.filter((item) => item !== sym),
+          };
+        })
+      );
+    },
+    [activeThreadKey]
+  );
+
+  const handleSubmitPrompt = useCallback(
+    async ({ prompt, platform, model, symbols }) => {
+      const q = String(prompt || "").trim();
+      if (!q || isAsking || !activeThread) return;
+
+      const threadId = activeThread.id;
+      const userMsg = createChatMessage({ role: "user", text: q });
+
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === threadId
+            ? {
+                ...t,
+                title: t.messages.length === 0 ? q.slice(0, 56) : t.title,
+                messages: [...t.messages, userMsg],
+                updatedAt: userMsg.createdAt,
+              }
+            : t
+        )
+      );
+
+      setIsAsking(true);
+      try {
+        const res = await aiTutorApi.askAssistant({
+          question: q,
+          symbols: Array.isArray(symbols) ? symbols : activeContextSymbols,
+          focusMode: platform || null,
+          responseStyle: model || null,
+        });
+        const data = res?.data;
+        const pillars = Array.isArray(data?.context?.activePillars)
+          ? data.context.activePillars.map((p) => ({ heading: p }))
+          : [];
+        const stocksAnalyzed = Array.isArray(data?.context?.stocksAnalyzed)
+          ? data.context.stocksAnalyzed
+          : [];
+
+        const replyMsg = createChatMessage({
+          role: "assistant",
+          text:
+            data?.answer ||
+            "Analisis berhasil disusun berdasarkan Context Data Bucket Investpedia.",
+          sources: pillars,
+          stocksAnalyzed,
+          disclaimer: data?.disclaimer || null,
+          source: data?.source || null,
+          model: data?.model || null,
+          guardrailTriggered: Boolean(data?.guardrailTriggered),
+        });
+
+        const resolvedTickers = stocksAnalyzed
+          .map((s) => s.symbol)
+          .filter(Boolean);
+
+        setThreads((prev) =>
+          prev.map((t) => {
+            if (t.id !== threadId) return t;
+            const mergedSyms = [...(t.contextSymbols || [])];
+            for (const sym of resolvedTickers) {
+              if (!mergedSyms.includes(sym) && mergedSyms.length < 4) {
+                mergedSyms.push(sym);
+              }
+            }
+            return {
+              ...t,
+              contextSymbols: mergedSyms,
+              messages: [...t.messages, replyMsg],
+              updatedAt: replyMsg.createdAt,
+            };
+          })
+        );
+      } catch (err) {
+        const errMsg = createChatMessage({
+          role: "assistant",
+          text:
+            err?.message ||
+            "Terjadi kendala saat menghubungi AI Financial Assistant. Silakan coba lagi.",
+        });
+        setThreads((prev) =>
+          prev.map((t) =>
+            t.id === threadId
+              ? {
+                  ...t,
+                  messages: [...t.messages, errMsg],
+                  updatedAt: errMsg.createdAt,
+                }
+              : t
+          )
+        );
+      } finally {
+        setIsAsking(false);
+        window.setTimeout(
+          () => chatEndRef.current?.scrollIntoView({ behavior: "smooth" }),
+          60
+        );
+      }
+    },
+    [activeContextSymbols, activeThread, isAsking]
+  );
+
+  const messages = activeThread?.messages || [];
+  const hasMessages = messages.length > 0;
+
+  return (
+    <div className="w-full h-[calc(100vh-6.75rem)] min-h-[540px] flex bg-white dark:bg-[#0a0b0e] overflow-hidden">
+      {/* Panel Kiri: New chat & Riwayat Chat (scroll independen) */}
+      <AiAssistantSidebar
+        threads={threads}
+        activeThreadId={activeThread?.id}
+        onSelectThread={setActiveThreadId}
+        onCreateThread={handleCreateThread}
+        onDeleteThread={handleDeleteThread}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+      />
+
+      {/* Area Konten Kanan: Full-bleed ke ujung layar, teks terpusat rapi */}
+      <section
+        aria-label="Ruang percakapan AI Financial Assistant"
+        className="relative flex-1 min-w-0 h-full flex flex-col bg-white dark:bg-[#0a0b0e] overflow-hidden"
+      >
+        {/* Tombol buka sidebar khusus mobile */}
+        <div className="lg:hidden px-4 pt-3 shrink-0 flex items-center">
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Buka riwayat chat"
+            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-white/[0.1] text-xs font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Menu className="w-4 h-4" aria-hidden="true" />
+            <span>Riwayat Chat</span>
+          </button>
+        </div>
+
+        {!hasMessages ? (
+          /* State Kosong: Bersih & Fokus Langsung ke Kotak Prompt */
+          <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 sm:px-6 py-8">
+            <div className="w-full max-w-[840px] mx-auto space-y-6">
+              <div className="text-center space-y-1.5">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+                  {activeContextSymbols.length > 0
+                    ? `Analisis ${activeContextSymbols.join(" · ")}`
+                    : "Mau analisis saham apa hari ini?"}
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
+                  Berbasis data aktual berita, fundamental, dinamika harga, dan kondisi pasar IDX.
+                </p>
+              </div>
+
+              <PromptComposer
+                prompts={ASSISTANT_PROMPTS}
+                placeholder={
+                  activeContextSymbols.length > 0
+                    ? `Tanyakan analisis ${activeContextSymbols.join(", ")}...`
+                    : "Tulis nama emiten (mis. Mandiri) atau klik + Emiten di bawah..."
+                }
+                platforms={ASSISTANT_PLATFORMS}
+                models={ASSISTANT_MODELS}
+                modelNotes={ASSISTANT_MODEL_NOTES}
+                stocks={stocksCatalog}
+                selectedSymbols={activeContextSymbols}
+                onAddSymbol={handleAddSymbol}
+                onRemoveSymbol={handleRemoveSymbol}
+                onSearchStocks={handleSearchStocksRemote}
+                disabled={isAsking}
+                accent="ice"
+                hintText="Analisis data aktual, bukan sinyal beli/jual"
+                onSubmit={handleSubmitPrompt}
+              />
+            </div>
+          </div>
+        ) : (
+          /* State Aktif: Pesan scroll independen di tengah + PromptComposer di bawah */
+          <>
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+                {messages.map((msg) => (
+                  <AiChatMessageItem
+                    key={msg.id}
+                    message={msg}
+                    onSelectStock={onSelectStock}
+                  />
+                ))}
+
+                {isAsking && (
+                  <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-zinc-400">
+                    <div className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-mono text-[11px] font-bold flex items-center justify-center shrink-0">
+                      AI
+                    </div>
+                    <div className="inline-flex items-center gap-2">
+                      <Loader2
+                        className="w-3.5 h-3.5 animate-spin text-sky-500"
+                        aria-hidden="true"
+                      />
+                      <span>Menghimpun 4 pilar data & menyusun analisis...</span>
+                    </div>
+                  </div>
+                )}
+                <div ref={chatEndRef} />
+              </div>
+            </div>
+
+            <div className="shrink-0 px-4 sm:px-6 pb-4 pt-2 bg-gradient-to-t from-white via-white to-transparent dark:from-[#0a0b0e] dark:via-[#0a0b0e]">
+              <PromptComposer
+                prompts={ASSISTANT_PROMPTS}
+                placeholder={
+                  activeContextSymbols.length > 0
+                    ? `Lanjutkan pembahasan ${activeContextSymbols.join(", ")}...`
+                    : "Tanyakan lanjutan atau tambah emiten lewat + Emiten..."
+                }
+                platforms={ASSISTANT_PLATFORMS}
+                models={ASSISTANT_MODELS}
+                modelNotes={ASSISTANT_MODEL_NOTES}
+                stocks={stocksCatalog}
+                selectedSymbols={activeContextSymbols}
+                onAddSymbol={handleAddSymbol}
+                onRemoveSymbol={handleRemoveSymbol}
+                onSearchStocks={handleSearchStocksRemote}
+                disabled={isAsking}
+                accent="ice"
+                hintText="Analisis data aktual, bukan sinyal beli/jual"
+                onSubmit={handleSubmitPrompt}
+              />
+            </div>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

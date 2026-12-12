@@ -1,18 +1,43 @@
 import { aiTutorApi } from "../services/apiClient";
 
-export const AI_CHAT_STORAGE_KEY = "investpedia_ai_chat_threads_v1";
+export const AI_CHAT_STORAGE_KEY = "investpedia_ai_chat_threads_v2";
 
 export const STARTER_PROMPTS = [
-  "Bagaimana cara menghitung modal beli 3 lot saham di BEI?",
-  "Apa perbedaan PER dan PBV saat menilai valuasi saham?",
-  "Kapan rasio ROE dan DER dinilai sehat pada emiten non-keuangan?",
-  "Bagaimana cara kerja cash rollover pada strategi DCA berbasis lot?",
+  "Analisis fundamental BMRI (Bank Mandiri) dari sisi valuasi, profitabilitas, dan utang",
+  "Bagaimana kondisi IHSG dan sentimen berita pasar hari ini?",
+  "Apa perbedaan PER dan PBV saat menilai kewajaran harga saham?",
+  "Bagaimana cara menghitung modal beli 3 lot saham dan strategi DCA?",
 ];
+
+export const buildSmartStarters = (contextSymbols = []) => {
+  const syms = Array.isArray(contextSymbols) ? contextSymbols.filter(Boolean) : [];
+  if (syms.length === 1) {
+    const sym = syms[0];
+    return [
+      `Bedah 4 pilar fundamental ${sym} (valuasi, profitabilitas, utang, pertumbuhan)`,
+      `Bagaimana sentimen berita terbaru dan posisi harga ${sym} saat ini?`,
+      `Apa risiko utama yang perlu diperhatikan investor pemula pada ${sym}?`,
+      `Apakah valuasi PER & PBV ${sym} tergolong konservatif di sektornya?`,
+    ];
+  }
+  if (syms.length >= 2) {
+    const joined = syms.join(" vs ");
+    return [
+      `Bandingkan valuasi, profitabilitas, dan solvabilitas ${joined}`,
+      `Emiten mana yang lebih efisien mencetak laba di antara ${joined}?`,
+      `Bagaimana sentimen berita dan pertumbuhan pendapatan terbaru ${joined}?`,
+      `Faktor risiko utama saat memilih di antara ${joined}`,
+    ];
+  }
+  return STARTER_PROMPTS;
+};
 
 export const createChatMessage = ({
   role,
   text,
   sources = [],
+  stocksAnalyzed = [],
+  attachments = [],
   disclaimer = null,
   source = null,
   model = null,
@@ -22,6 +47,8 @@ export const createChatMessage = ({
   role,
   text,
   sources,
+  stocksAnalyzed,
+  attachments,
   disclaimer,
   source,
   model,
@@ -31,6 +58,9 @@ export const createChatMessage = ({
 
 export const fetchFormattedTutorReply = async ({
   question,
+  symbols = [],
+  focusMode = null,
+  responseStyle = null,
   courseSlug = null,
   moduleId = null,
   lessonId = null,
@@ -40,6 +70,9 @@ export const fetchFormattedTutorReply = async ({
   try {
     const res = await aiTutorApi.askTutor({
       question,
+      symbols,
+      focusMode,
+      responseStyle,
       courseSlug,
       moduleId,
       lessonId,
@@ -49,14 +82,18 @@ export const fetchFormattedTutorReply = async ({
     });
     const data = res?.data;
     const chunksUsed = data?.context?.chunksUsed || data?.sources || [];
+    const stocksAnalyzed = Array.isArray(data?.context?.stocksAnalyzed)
+      ? data.context.stocksAnalyzed
+      : [];
     return createChatMessage({
       role: "assistant",
       text:
         data?.answer ||
-        "Berikut penjelasan konseptual berdasarkan kurikulum Investpedia.",
+        "Berikut penjelasan konseptual berdasarkan data dan kurikulum Investpedia.",
       sources: chunksUsed.map((c) => ({
         heading: c.sectionTitle || c.heading || c.lessonTitle || "Materi Terkait",
       })),
+      stocksAnalyzed,
       disclaimer: data?.disclaimer || null,
       source: data?.source || null,
       model: data?.model || null,
@@ -67,18 +104,20 @@ export const fetchFormattedTutorReply = async ({
       role: "assistant",
       text:
         err?.message ||
-        "Terjadi kendala saat menghubungi Tutor Pembelajaran. Silakan coba lagi.",
+        "Terjadi kendala saat menghubungi AI Investment Assistant. Silakan coba lagi.",
     });
   }
 };
 
 export const createNewThread = ({
+  contextSymbols = [],
   contextSlug = null,
   contextTitle = null,
   contextLessonId = null,
 } = {}) => ({
   id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
   title: "Percakapan Baru",
+  contextSymbols: Array.isArray(contextSymbols) ? contextSymbols : [],
   contextSlug,
   contextTitle,
   contextLessonId,
@@ -89,9 +128,16 @@ export const createNewThread = ({
 export const loadStoredThreads = () => {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(AI_CHAT_STORAGE_KEY);
+    const raw =
+      localStorage.getItem(AI_CHAT_STORAGE_KEY) ||
+      localStorage.getItem("investpedia_ai_chat_threads_v1");
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.slice(0, 20) : [];
+    return Array.isArray(parsed)
+      ? parsed.slice(0, 20).map((t) => ({
+          ...t,
+          contextSymbols: Array.isArray(t.contextSymbols) ? t.contextSymbols : [],
+        }))
+      : [];
   } catch {
     return [];
   }

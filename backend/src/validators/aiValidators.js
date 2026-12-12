@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ValidationError } from "../utils/appError.js";
 
 const SAFE_SLUG_OR_ID_REGEX = /^[a-zA-Z0-9_-]{1,140}$/;
+const TICKER_REGEX = /^[A-Z0-9]{2,10}$/;
 
 const optionalTrimmedString = (maxLength) =>
   z.preprocess(
@@ -12,6 +13,25 @@ const optionalTrimmedString = (maxLength) =>
     },
     z.string().max(maxLength).optional()
   );
+
+const optionalSymbolsArray = z.preprocess((val) => {
+  if (!val) return [];
+  const rawList = Array.isArray(val) ? val : [val];
+  const seen = new Set();
+  const out = [];
+  for (const item of rawList) {
+    const cleaned = String(item ?? "")
+      .trim()
+      .toUpperCase()
+      .replace(/\.JK$/i, "");
+    if (cleaned && TICKER_REGEX.test(cleaned) && !seen.has(cleaned)) {
+      seen.add(cleaned);
+      out.push(cleaned);
+      if (out.length >= 4) break;
+    }
+  }
+  return out;
+}, z.array(z.string().regex(TICKER_REGEX)).max(4).default([]));
 
 export const knowledgeLessonParamSchema = z.object({
   lessonId: z
@@ -39,6 +59,12 @@ export const askTutorBodySchema = z
   .object({
     question: optionalTrimmedString(1000),
     prompt: optionalTrimmedString(1000),
+    symbols: optionalSymbolsArray,
+    symbol: optionalTrimmedString(16),
+    focusMode: optionalTrimmedString(60),
+    platform: optionalTrimmedString(60),
+    responseStyle: optionalTrimmedString(40),
+    model: optionalTrimmedString(40),
     lessonId: optionalTrimmedString(140),
     lesson_id: optionalTrimmedString(140),
     lessonSlug: optionalTrimmedString(140),
@@ -49,15 +75,27 @@ export const askTutorBodySchema = z
     context_text: optionalTrimmedString(2000),
     contextText: optionalTrimmedString(2000),
   })
-  .transform((body) => ({
-    question: body.question || body.prompt || "",
-    lessonId: body.lessonId || body.lesson_id || null,
-    lessonSlug:
-      body.lessonSlug || body.current_module_slug || body.module_slug || null,
-    courseSlug: body.courseSlug || null,
-    moduleId: body.moduleId || null,
-    contextText: body.context_text || body.contextText || null,
-  }))
+  .transform((body) => {
+    const mergedSymbols = [...(body.symbols || [])];
+    if (body.symbol) {
+      const single = body.symbol.toUpperCase().replace(/\.JK$/i, "");
+      if (TICKER_REGEX.test(single) && !mergedSymbols.includes(single)) {
+        mergedSymbols.unshift(single);
+      }
+    }
+    return {
+      question: body.question || body.prompt || "",
+      symbols: mergedSymbols.slice(0, 4),
+      focusMode: body.focusMode || body.platform || null,
+      responseStyle: body.responseStyle || body.model || null,
+      lessonId: body.lessonId || body.lesson_id || null,
+      lessonSlug:
+        body.lessonSlug || body.current_module_slug || body.module_slug || null,
+      courseSlug: body.courseSlug || null,
+      moduleId: body.moduleId || null,
+      contextText: body.context_text || body.contextText || null,
+    };
+  })
   .superRefine((data, ctx) => {
     if (!data.question || data.question.length < 3) {
       ctx.addIssue({

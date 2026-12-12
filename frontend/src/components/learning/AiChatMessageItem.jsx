@@ -37,7 +37,7 @@ function InlineMarkdownText({ text }) {
   );
 }
 
-export default function AiChatMessageItem({ message }) {
+export default function AiChatMessageItem({ message, onSelectStock = null }) {
   const [copied, setCopied] = useState(false);
 
   if (!message) return null;
@@ -58,8 +58,20 @@ export default function AiChatMessageItem({ message }) {
   if (isUser) {
     return (
       <div className="flex flex-col items-end gap-1">
-        <div className="max-w-[85%] sm:max-w-[74%] rounded-2xl rounded-br-sm bg-slate-950 text-white dark:bg-white dark:text-slate-950 px-4 py-2.5 text-xs sm:text-sm leading-relaxed whitespace-pre-line">
-          {message.text}
+        <div className="max-w-[85%] sm:max-w-[74%] rounded-2xl rounded-br-sm bg-slate-950 text-white dark:bg-white dark:text-slate-950 px-4 py-2.5 text-xs sm:text-sm leading-relaxed whitespace-pre-line space-y-1.5">
+          <div>{message.text}</div>
+          {attachments.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-1 border-t border-white/15 dark:border-black/15">
+              {attachments.map((file, i) => (
+                <span
+                  key={`${file}-${i}`}
+                  className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-white/15 dark:bg-black/10"
+                >
+                  {file}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         {timeLabel && (
           <span className="text-[10px] font-mono tabular-nums text-slate-400 dark:text-slate-500 px-1">
@@ -72,6 +84,8 @@ export default function AiChatMessageItem({ message }) {
 
   const blocks = parseMarkdownBlocks(message.text);
   const sources = Array.isArray(message.sources) ? message.sources : [];
+  const stocksAnalyzed = Array.isArray(message.stocksAnalyzed) ? message.stocksAnalyzed : [];
+  const attachments = Array.isArray(message.attachments) ? message.attachments : [];
   const sourceBadge =
     message.source === "GEMINI_LLM"
       ? {
@@ -203,8 +217,19 @@ export default function AiChatMessageItem({ message }) {
           })}
         </div>
 
-        {sources.length > 0 && (
+        {(stocksAnalyzed.length > 0 || sources.length > 0) && (
           <div className="pt-1 flex flex-wrap items-center gap-1.5">
+            {stocksAnalyzed.map((st) => (
+              <button
+                key={st.symbol}
+                type="button"
+                onClick={() => onSelectStock?.(st.symbol)}
+                disabled={!onSelectStock}
+                className="px-2 py-0.5 rounded bg-slate-900 text-white dark:bg-white dark:text-slate-950 text-[11px] font-mono font-semibold cursor-pointer disabled:cursor-default"
+              >
+                Data Aktual: {st.symbol}
+              </button>
+            ))}
             {sources.map((src, idx) => (
               <span
                 key={idx}

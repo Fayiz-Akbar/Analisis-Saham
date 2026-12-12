@@ -193,7 +193,7 @@ export default function QuickSearchAddBar({
             }
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Cari & tambah emiten ke watchlist (misal: BBCA, TLKM, Bank Mandiri)..."
+          placeholder="Cari & tambah emiten ke watchlist "
           aria-label="Cari dan tambah emiten ke watchlist"
           aria-expanded={isOpen}
           aria-controls="watchlist-quick-add-list"

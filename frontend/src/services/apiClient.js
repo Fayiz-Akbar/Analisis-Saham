@@ -232,6 +232,7 @@ export const aiTutorApi = {
   searchKnowledge: (query) =>
     apiRequest(`/ai/knowledge/search?q=${encodeURIComponent(query || "")}`),
   askTutor: (data) => apiRequest("/ai/tutor", { method: "POST", body: data }),
+  askAssistant: (data) => apiRequest("/ai/assistant", { method: "POST", body: data }),
 };
 
 // ==========================================
