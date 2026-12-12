@@ -5,7 +5,7 @@ import { aiTutorApi, stocksApi } from "@/services/apiClient";
 import { createChatMessage } from "@/utils/aiChatHelpers";
 import PromptComposer from "@/components/ui/prompt-composer";
 import AiChatMessageItem from "@/components/learning/AiChatMessageItem";
-import AiAssistantSidebar from "./AiAssistantSidebar";
+import AiAssistantSidebar, { AssistantStockLogo } from "./AiAssistantSidebar";
 
 const ASSISTANT_STORAGE_KEY = "investpedia_ai_financial_assistant_threads_v1";
 
@@ -33,6 +33,7 @@ const ASSISTANT_PROMPTS = [
 const createAssistantThread = (contextSymbols = []) => ({
   id: `aifa-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
   title: "New chat",
+  isPinned: false,
   contextSymbols: Array.isArray(contextSymbols) ? contextSymbols : [],
   messages: [],
   updatedAt: new Date().toISOString(),
@@ -46,6 +47,7 @@ const loadAssistantThreads = () => {
     return Array.isArray(parsed)
       ? parsed.slice(0, 30).map((t) => ({
           ...t,
+          isPinned: Boolean(t.isPinned),
           contextSymbols: Array.isArray(t.contextSymbols) ? t.contextSymbols : [],
           messages: Array.isArray(t.messages) ? t.messages : [],
         }))
@@ -106,13 +108,43 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
   const handleSearchStocksRemote = useCallback(async (q) => {
     const res = await stocksApi.searchStocks(q, { includeAll: true });
     if (!res?.success || !Array.isArray(res.data)) return [];
-    return res.data.map((s) => ({
+    const mapped = res.data.map((s) => ({
       symbol: s.symbol,
       companyName: s.companyName,
       sector: s.sector,
       logoUrl: s.logoUrl || null,
     }));
+    setStocksCatalog((prev) => {
+      const seen = new Set(prev.map((item) => item.symbol));
+      const additions = mapped.filter((item) => item.symbol && !seen.has(item.symbol));
+      return additions.length > 0 ? [...prev, ...additions] : prev;
+    });
+    return mapped;
   }, []);
+
+  const stockLogoMap = useMemo(() => {
+    const map = {};
+    for (const s of stocksCatalog) {
+      if (s?.symbol) {
+        map[s.symbol.toUpperCase()] = {
+          symbol: s.symbol.toUpperCase(),
+          companyName: s.companyName || null,
+          logoUrl: s.logoUrl || null,
+        };
+      }
+    }
+    return map;
+  }, [stocksCatalog]);
+
+  const sortedThreads = useMemo(() => {
+    const pinned = [];
+    const others = [];
+    for (const t of threads) {
+      if (t.isPinned) pinned.push(t);
+      else others.push(t);
+    }
+    return [...pinned, ...others];
+  }, [threads]);
 
   const activeThread = useMemo(
     () => threads.find((t) => t.id === activeThreadId) || threads[0],
@@ -150,6 +182,20 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
     },
     [activeThreadId]
   );
+
+  const handleRenameThread = useCallback((targetId, nextTitle) => {
+    const cleaned = String(nextTitle || "").trim().slice(0, 80);
+    if (!cleaned) return;
+    setThreads((prev) =>
+      prev.map((t) => (t.id === targetId ? { ...t, title: cleaned } : t))
+    );
+  }, []);
+
+  const handleTogglePinThread = useCallback((targetId) => {
+    setThreads((prev) =>
+      prev.map((t) => (t.id === targetId ? { ...t, isPinned: !t.isPinned } : t))
+    );
+  }, []);
 
   const handleAddSymbol = useCallback(
     (symbol) => {
@@ -292,11 +338,14 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
     <div className="w-full h-[calc(100vh-6.75rem)] min-h-[540px] flex bg-white dark:bg-[#0a0b0e] overflow-hidden">
       {/* Panel Kiri: New chat & Riwayat Chat (scroll independen) */}
       <AiAssistantSidebar
-        threads={threads}
+        threads={sortedThreads}
         activeThreadId={activeThread?.id}
+        stockLogoMap={stockLogoMap}
         onSelectThread={setActiveThreadId}
         onCreateThread={handleCreateThread}
         onDeleteThread={handleDeleteThread}
+        onRenameThread={handleRenameThread}
+        onTogglePinThread={handleTogglePinThread}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
@@ -323,12 +372,39 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
           /* State Kosong: Bersih & Fokus Langsung ke Kotak Prompt */
           <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 sm:px-6 py-8">
             <div className="w-full max-w-[840px] mx-auto space-y-6">
-              <div className="text-center space-y-1.5">
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                  {activeContextSymbols.length > 0
-                    ? `Analisis ${activeContextSymbols.join(" · ")}`
-                    : "Mau analisis saham apa hari ini?"}
-                </h1>
+              <div className="text-center space-y-2.5">
+                {activeContextSymbols.length > 0 ? (
+                  <>
+                    <h1 className="sr-only">
+                      {`Analisis ${activeContextSymbols.join(", ")}`}
+                    </h1>
+                    <div
+                      className="flex items-center justify-center flex-wrap gap-2.5"
+                      aria-label={`Emiten dipilih: ${activeContextSymbols.join(", ")}`}
+                    >
+                      {activeContextSymbols.map((sym) => {
+                        const meta = stockLogoMap[sym];
+                        return (
+                          <AssistantStockLogo
+                            key={sym}
+                            symbol={sym}
+                            logoUrl={meta?.logoUrl || null}
+                            title={
+                              meta?.companyName
+                                ? `${sym} - ${meta.companyName}`
+                                : sym
+                            }
+                            sizeClass="w-12 h-12 rounded-2xl p-1.5 shadow-sm"
+                          />
+                        );
+                      })}
+                    </div>
+                  </>
+                ) : (
+                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    Mau analisis saham apa hari ini?
+                  </h1>
+                )}
                 <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
                   Berbasis data aktual berita, fundamental, dinamika harga, dan kondisi pasar IDX.
                 </p>

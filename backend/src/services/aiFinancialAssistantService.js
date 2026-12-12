@@ -704,6 +704,7 @@ export async function askAiFinancialAssistant(
 
   // Cek cepat guardrail kepatuhan & out-of-scope sebelum memanggil DB/API/LLM
   if (SPECULATIVE_REQUEST_PATTERN.test(cleanQuestion)) {
+    const totalMs = Date.now() - startTime;
     return {
       answer: [
         "### Batasan Kepatuhan AI Financial Assistant",
@@ -712,9 +713,32 @@ export async function askAiFinancialAssistant(
       source: "GUARDRAIL_REFUSAL",
       model: null,
       guardrailTriggered: true,
-      latencyMs: Date.now() - startTime,
-      validation: { factualConsistencyScore: 100, hallucinationFlag: false },
-      context: { activePillars: [], stocksAnalyzed: [], marketSummary: null },
+      latencyMs: totalMs,
+      timing: {
+        contextBuilderMs: 0,
+        llmLatencyMs: 0,
+        llmLatencySec: 0,
+        totalMs,
+        totalSec: Number((totalMs / 1000).toFixed(3)),
+      },
+      validation: {
+        factualConsistencyScore: 100,
+        hallucinationFlag: false,
+        supportedByContext: true,
+        reason: null,
+      },
+      context: {
+        activePillars: [],
+        stocksAnalyzed: [],
+        marketSummary: null,
+        contextDataBucket: {
+          newsSummary: [],
+          fundamentalsSummary: [],
+          priceDynamicsSummary: [],
+          marketSummary: null,
+        },
+        groundedContextText: null,
+      },
       disclaimer: AI_ASSISTANT_DISCLAIMER,
     };
   }
@@ -724,6 +748,7 @@ export async function askAiFinancialAssistant(
     OUT_OF_SCOPE_PATTERN.test(cleanQuestion) &&
     !FINANCE_DOMAIN_PATTERN.test(cleanQuestion)
   ) {
+    const totalMs = Date.now() - startTime;
     return {
       answer: [
         "### Di Luar Cakupan AI Financial Assistant",
@@ -733,14 +758,38 @@ export async function askAiFinancialAssistant(
       source: "OUT_OF_SCOPE_REFUSAL",
       model: null,
       guardrailTriggered: true,
-      latencyMs: Date.now() - startTime,
-      validation: { factualConsistencyScore: 100, hallucinationFlag: false },
-      context: { activePillars: [], stocksAnalyzed: [], marketSummary: null },
+      latencyMs: totalMs,
+      timing: {
+        contextBuilderMs: 0,
+        llmLatencyMs: 0,
+        llmLatencySec: 0,
+        totalMs,
+        totalSec: Number((totalMs / 1000).toFixed(3)),
+      },
+      validation: {
+        factualConsistencyScore: 100,
+        hallucinationFlag: false,
+        supportedByContext: true,
+        reason: null,
+      },
+      context: {
+        activePillars: [],
+        stocksAnalyzed: [],
+        marketSummary: null,
+        contextDataBucket: {
+          newsSummary: [],
+          fundamentalsSummary: [],
+          priceDynamicsSummary: [],
+          marketSummary: null,
+        },
+        groundedContextText: null,
+      },
       disclaimer: AI_ASSISTANT_DISCLAIMER,
     };
   }
 
-  // Tahap 1-4: Himpun Context Data Bucket lintas 4 pilar secara paralel
+  // Tahap 1-4: Himpun Context Data Bucket lintas 4 pilar secara paralel (Context Builder)
+  const contextBuilderStart = Date.now();
   const [resolvedStocks, cachedMarketBucket] = await Promise.all([
     resolveAndFetchStockContexts(symbols, cleanQuestion, { db }).catch(() => []),
     getMarketContextBucket().catch(() => null),
@@ -836,10 +885,14 @@ export async function askAiFinancialAssistant(
 
   // Tahap 5: Context-Grounded AI Analysis + Scope Guardrail + Response Validation
   const scopedBucket = selectStructuredContextByFocus(contextDataBucket, focusMode);
+  const groundedContextText = buildContextBucketPromptText(scopedBucket) || null;
+  const contextBuilderMs = Date.now() - contextBuilderStart;
+
   let answer = "";
   let source = "DATA_BUCKET_FALLBACK";
   let modelUsed = null;
   let guardrailTriggered = false;
+  let llmLatencyMs = 0;
   let validation = {
     valid: true,
     supportedByContext: true,
@@ -896,7 +949,7 @@ export async function askAiFinancialAssistant(
           ? [primaryModel]
           : [primaryModel, FALLBACK_GEMINI_MODEL];
 
-      const bucketText = buildContextBucketPromptText(scopedBucket);
+      const bucketText = groundedContextText;
       const maxTokens =
         responseStyle === "Ringkas" ? 650 : responseStyle === "Mendalam" ? 1200 : 900;
 
@@ -911,6 +964,7 @@ export async function askAiFinancialAssistant(
         "</user_query>",
       ].join("\n");
 
+      const llmStart = Date.now();
       for (const model of modelsToTry) {
         try {
           const response = await fetchImpl(
@@ -941,6 +995,7 @@ export async function askAiFinancialAssistant(
           const json = await response.json();
           const candidate = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
           if (candidate) {
+            llmLatencyMs = Date.now() - llmStart;
             const check = validateAssistantResponse(candidate, contextDataBucket);
             if (check.guardrailViolation) {
               guardrailTriggered = true;
@@ -974,6 +1029,9 @@ export async function askAiFinancialAssistant(
           // Lanjut ke model cadangan atau fallback deterministik
         }
       }
+      if (llmLatencyMs === 0) {
+        llmLatencyMs = Date.now() - llmStart;
+      }
     }
 
     if (!answer) {
@@ -985,7 +1043,14 @@ export async function askAiFinancialAssistant(
     }
   }
 
-  const latencyMs = Date.now() - startTime;
+  const totalMs = Date.now() - startTime;
+  const timing = {
+    contextBuilderMs,
+    llmLatencyMs,
+    llmLatencySec: Number((llmLatencyMs / 1000).toFixed(3)),
+    totalMs,
+    totalSec: Number((totalMs / 1000).toFixed(3)),
+  };
 
   if (db?.aiAnalysisLog && typeof db.aiAnalysisLog.create === "function") {
     try {
@@ -996,11 +1061,14 @@ export async function askAiFinancialAssistant(
           investorProfile:
             investorProfile === "EXPERIENCED" ? "EXPERIENCED" : "BEGINNER",
           userQuestion: cleanQuestion,
-          groundedContext: contextDataBucket,
+          groundedContext: {
+            ...contextDataBucket,
+            _timing: timing,
+          },
           aiResponse: answer,
           factualConsistencyScore: validation.score,
           hallucinationFlag: validation.hallucinationFlag,
-          latencyMs,
+          latencyMs: totalMs,
         },
       });
     } catch {
@@ -1019,7 +1087,8 @@ export async function askAiFinancialAssistant(
     source,
     model: modelUsed,
     guardrailTriggered,
-    latencyMs,
+    latencyMs: totalMs,
+    timing,
     validation: {
       factualConsistencyScore: validation.score,
       hallucinationFlag: validation.hallucinationFlag,
@@ -1040,6 +1109,8 @@ export async function askAiFinancialAssistant(
         der: f.der,
       })),
       marketSummary,
+      contextDataBucket,
+      groundedContextText,
     },
     disclaimer: AI_ASSISTANT_DISCLAIMER,
   };

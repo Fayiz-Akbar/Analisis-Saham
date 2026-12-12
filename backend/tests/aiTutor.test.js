@@ -102,6 +102,17 @@ describe("POST /api/ai/assistant 4-pillar Context Data Bucket tests", () => {
     assert.ok(json.data.context.activePillars.includes("Price Dynamics"));
     assert.ok(json.data.context.activePillars.includes("Progressive News"));
     assert.equal(typeof json.data.validation.factualConsistencyScore, "number");
+    assert.equal(typeof json.data.timing.contextBuilderMs, "number");
+    assert.equal(typeof json.data.timing.llmLatencyMs, "number");
+    assert.equal(typeof json.data.timing.llmLatencySec, "number");
+    assert.equal(typeof json.data.timing.totalMs, "number");
+    assert.equal(typeof json.data.timing.totalSec, "number");
+    assert.ok(json.data.context.contextDataBucket);
+    assert.ok(Array.isArray(json.data.context.contextDataBucket.fundamentalsSummary));
+    assert.ok(Array.isArray(json.data.context.contextDataBucket.priceDynamicsSummary));
+    assert.ok(Array.isArray(json.data.context.contextDataBucket.newsSummary));
+    assert.equal(typeof json.data.context.groundedContextText, "string");
+    assert.ok(json.data.context.groundedContextText.includes("BMRI"));
   });
 
   it("menolak rekomendasi beli/jual di /api/ai/assistant dengan guardrail", async () => {
