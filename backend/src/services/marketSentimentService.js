@@ -19,8 +19,8 @@ import { AppError } from "../utils/appError.js";
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
-const GLOBAL_INDICES_CACHE_KEY = "market_global_indices_v2";
-const COMMODITIES_CACHE_KEY = "market_commodities_v3";
+const GLOBAL_INDICES_CACHE_KEY = "market_global_indices_v3";
+const COMMODITIES_CACHE_KEY = "market_commodities_v4";
 const IDX80_HISTORY_CACHE_KEY = "idx80_historical_6mo_v1";
 const IDX80_SECTOR_ROTATION_CACHE_KEY = "idx80_sector_rotation_horizons_v1";
 export const MARKET_CONTEXT_BUCKET_KEY = "context_bucket_market_economic_summary";
@@ -267,19 +267,33 @@ async function fetchYahooQuoteSnapshot(ticker, { fetchImpl = fetch, timeoutMs = 
             ? Number(meta.chartPreviousClose)
             : latestPrice;
 
-  const change = Number((latestPrice - prevDailyClose).toFixed(4));
-  const changePercent =
-    prevDailyClose > 0 ? Number(((change / prevDailyClose) * 100).toFixed(2)) : 0;
+  const change1d = Number((latestPrice - prevDailyClose).toFixed(4));
+  const changePercent1d =
+    prevDailyClose > 0 ? Number(((change1d / prevDailyClose) * 100).toFixed(2)) : 0;
+
+  // Gunakan baseline 5 hari bursa (awal jendela grafik 5 hari) agar angka % perubahan, warna, dan grafik 5 hari selaras.
+  const prev5dClose =
+    Number.isFinite(Number(meta.chartPreviousClose)) && Number(meta.chartPreviousClose) > 0
+      ? Number(meta.chartPreviousClose)
+      : closes.length >= 2 && closes[0] > 0
+        ? closes[0]
+        : prevDailyClose;
+
+  const change5d = Number((latestPrice - prev5dClose).toFixed(4));
+  const changePercent5d =
+    prev5dClose > 0 ? Number(((change5d / prev5dClose) * 100).toFixed(2)) : 0;
 
   const sparkline =
-    closes.length >= 2 ? downsampleSeries(closes, 48) : [prevDailyClose, latestPrice];
+    closes.length >= 2 ? downsampleSeries(closes, 48) : [prev5dClose, latestPrice];
   const sparklineWindowLabel = closes.length < 3 ? "1H" : sparklineWindow;
 
   return {
     value: latestPrice,
-    previousClose: prevDailyClose,
-    change,
-    changePercent,
+    previousClose: prev5dClose,
+    change: change5d,
+    changePercent: changePercent5d,
+    change1d,
+    changePercent1d,
     dayHigh: Number.isFinite(Number(meta.regularMarketDayHigh))
       ? Number(meta.regularMarketDayHigh)
       : Math.max(...sparkline),
@@ -1840,7 +1854,7 @@ export async function getMarketSentimentDashboard({
 } = {}) {
   const targetDomestic =
     index === "IHSG" || index === "^JKSE" ? "^JKSE" : "IDX80";
-  const dashboardCacheKey = `market_sentiment_dashboard_v6:${targetDomestic}:${period}`;
+  const dashboardCacheKey = `market_sentiment_dashboard_v7:${targetDomestic}:${period}`;
 
   // Langkah 2A: Cek cache dasbor terpadu (hanya kembalikan cache bila snapshot sebelumnya lengkap)
   if (!forceRefresh) {

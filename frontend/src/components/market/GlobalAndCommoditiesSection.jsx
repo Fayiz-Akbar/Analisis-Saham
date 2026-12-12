@@ -129,10 +129,10 @@ function GlobalIndexCell({ item }) {
           <p className="text-[15px] font-bold text-slate-950 dark:text-white">
             {formatMarketNumber(item.value, item.decimals ?? 2)}
           </p>
-          <p className={`text-xs font-semibold ${tone.text}`} title="Perubahan 1 hari terakhir">
+          <p className={`text-xs font-semibold ${tone.text}`} title="Perubahan 5 hari terakhir">
             {formatSignedPct(item.changePercent)}
             <span className="ml-1 font-sans text-[11px] font-normal text-slate-500 dark:text-slate-400">
-              1 hari
+              5 hari
             </span>
           </p>
         </div>
@@ -212,10 +212,10 @@ function CommodityCell({ item, onSelectStock }) {
             {pricePrefix}
             {formatMarketNumber(item.price, item.decimals ?? 2)}
           </p>
-          <p className={`text-xs font-semibold ${tone.text}`} title="Perubahan 1 hari terakhir">
+          <p className={`text-xs font-semibold ${tone.text}`} title="Perubahan 5 hari terakhir">
             {formatSignedPct(item.changePercent)}
             <span className="ml-1 font-sans text-[11px] font-normal text-slate-500 dark:text-slate-400">
-              1 hari
+              5 hari
             </span>
           </p>
         </div>
@@ -280,14 +280,14 @@ export default function GlobalAndCommoditiesSection({
           Bursa global dan komoditas
         </h2>
         <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-          Perubahan 1 hari (vs penutupan sesi sebelumnya) dengan grafik pergerakan 5 hari terakhir
+          Perubahan 5 hari terakhir dengan grafik pergerakan 5 hari
         </p>
       </div>
 
       <div className="mt-3">
         <BlockHeader
           title="Indeks bursa global"
-          note="Amerika Serikat & Asia Pasifik (perubahan 1 hari, grafik 5 hari)"
+          note="Amerika Serikat & Asia Pasifik (5 hari)"
           partial={sectionStatus?.globalIndices?.available === false}
         />
         {globalIndices.length === 0 ? (
@@ -310,7 +310,7 @@ export default function GlobalAndCommoditiesSection({
       <div className={`border-t ${HAIRLINE}`}>
         <BlockHeader
           title="Komoditas dan nilai tukar"
-          note="Perubahan 1 hari & emiten IDX yang paling terpengaruh"
+          note="Perubahan 5 hari & emiten IDX yang paling terpengaruh"
           partial={sectionStatus?.commodities?.available === false}
         />
         {commodities.length === 0 ? (
