@@ -5,6 +5,9 @@ import prisma from "../src/lib/prisma.js";
 import {
   askAiFinancialAssistant,
   assessContextAvailability,
+  computeSimpleMovingAverage,
+  computeTechnicalSignalsFromCandles,
+  computeWilderRsi,
   validateAssistantResponse,
 } from "../src/services/aiFinancialAssistantService.js";
 
@@ -113,6 +116,12 @@ describe("POST /api/ai/assistant 4-pillar Context Data Bucket tests", () => {
     assert.ok(Array.isArray(json.data.context.contextDataBucket.newsSummary));
     assert.equal(typeof json.data.context.groundedContextText, "string");
     assert.ok(json.data.context.groundedContextText.includes("BMRI"));
+    const priceDyn = json.data.context.contextDataBucket.priceDynamicsSummary.find((p) => p.symbol === "BMRI");
+    assert.ok(priceDyn);
+    if (priceDyn.ma20 !== null) {
+      assert.ok(json.data.context.groundedContextText.includes("MA20="));
+      assert.ok(json.data.context.groundedContextText.includes("RSI-14="));
+    }
   });
 
   it("menolak rekomendasi beli/jual di /api/ai/assistant dengan guardrail", async () => {
@@ -264,5 +273,52 @@ describe("POST /api/ai/assistant 4-pillar Context Data Bucket tests", () => {
     assert.equal(check.supportedByContext, true);
     assert.equal(check.hallucinationFlag, false);
     assert.equal(check.reason, null);
+  });
+
+  it("Batasan #13: menghitung MA20, MA50, RSI-14, dan tren volume ke Pilar 3 Context Data Bucket", () => {
+    // 70 hari harga naik stabil + lonjakan volume pada hari terakhir
+    const uptrendCandles = Array.from({ length: 70 }, (_, idx) => {
+      const close = 4000 + idx * 25;
+      return {
+        open: close - 10,
+        high: close + 20,
+        low: close - 20,
+        close,
+        volume: idx === 69 ? 40000000 : 15000000,
+      };
+    });
+
+    const ma20 = computeSimpleMovingAverage(
+      uptrendCandles.map((c) => c.close),
+      20
+    );
+    const rsi14 = computeWilderRsi(
+      uptrendCandles.map((c) => c.close),
+      14
+    );
+    assert.ok(ma20 > 5000);
+    assert.ok(rsi14 >= 70);
+
+    const signals = computeTechnicalSignalsFromCandles(uptrendCandles, 5725, 0.44);
+    assert.ok(signals.ma20 !== null);
+    assert.ok(signals.ma50 !== null);
+    assert.ok(signals.ma20 > signals.ma50);
+    assert.match(signals.maAlignment, /Bullish Alignment/i);
+    assert.match(signals.rsiSignal, /Overbought/i);
+    assert.ok(signals.volumeRatio20d >= 1.5);
+    assert.match(signals.volumeTrend, /Lonjakan Volume/i);
+    assert.match(signals.technicalNarrative, /RSI-14/i);
+
+    const techCheck = validateAssistantResponse(
+      `BMRI menunjukkan posisi harga di atas MA20 (${signals.ma20}) dan MA50 (${signals.ma50}) dengan RSI-14 ${signals.rsi14}.`,
+      {
+        fundamentalsSummary: [],
+        priceDynamicsSummary: [{ symbol: "BMRI", ...signals }],
+        newsSummary: [],
+        marketSummary: null,
+      }
+    );
+    assert.equal(techCheck.supportedByContext, true);
+    assert.equal(techCheck.hallucinationFlag, false);
   });
 });

@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Menu } from "lucide-react";
+import { Loader2, MoreVertical } from "lucide-react";
 import { fetchIdx80Catalog } from "@/lib/api";
 import { aiTutorApi, stocksApi } from "@/services/apiClient";
 import { createChatMessage } from "@/utils/aiChatHelpers";
 import PromptComposer from "@/components/ui/prompt-composer";
 import AiChatMessageItem from "@/components/learning/AiChatMessageItem";
 import AiAssistantSidebar, { AssistantStockLogo } from "./AiAssistantSidebar";
+import AiAssistantHeroShowcase from "./AiAssistantHeroShowcase";
 
 const ASSISTANT_STORAGE_KEY = "investpedia_ai_financial_assistant_threads_v1";
 
@@ -355,16 +356,15 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
         aria-label="Ruang percakapan AI Financial Assistant"
         className="relative flex-1 min-w-0 h-full flex flex-col bg-white dark:bg-[#0a0b0e] overflow-hidden"
       >
-        {/* Tombol buka sidebar khusus mobile */}
-        <div className="lg:hidden px-4 pt-3 shrink-0 flex items-center">
+        {/* Tombol buka sidebar khusus mobile (titik tiga polos tanpa container) */}
+        <div className="lg:hidden px-3 pt-2.5 shrink-0 flex items-center">
           <button
             type="button"
             onClick={() => setMobileSidebarOpen(true)}
             aria-label="Buka riwayat chat"
-            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-white/[0.1] text-xs font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
+            className="p-1.5 text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
           >
-            <Menu className="w-4 h-4" aria-hidden="true" />
-            <span>Riwayat Chat</span>
+            <MoreVertical className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -372,7 +372,7 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
           /* State Kosong: Bersih & Fokus Langsung ke Kotak Prompt */
           <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 sm:px-6 py-8">
             <div className="w-full max-w-[840px] mx-auto space-y-6">
-              <div className="text-center space-y-2.5">
+              <div className="text-center space-y-3">
                 {activeContextSymbols.length > 0 ? (
                   <>
                     <h1 className="sr-only">
@@ -401,9 +401,15 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
                     </div>
                   </>
                 ) : (
-                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                    Mau analisis saham apa hari ini?
-                  </h1>
+                  <>
+                    <AiAssistantHeroShowcase
+                      stockLogoMap={stockLogoMap}
+                      onSelectSymbol={handleAddSymbol}
+                    />
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+                      Mau analisis saham apa hari ini?
+                    </h1>
+                  </>
                 )}
                 <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
                   Berbasis data aktual berita, fundamental, dinamika harga, dan kondisi pasar IDX.
