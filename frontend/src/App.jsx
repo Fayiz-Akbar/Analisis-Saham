@@ -1,6 +1,7 @@
 import React, { Component, useState, useEffect, useCallback, useRef, Suspense, lazy } from "react";
-// Context Autentikasi & RBAC
+// Context Autentikasi & RBAC + Watchlist Personal
 import { AuthProvider } from "./context/AuthContext";
+import { WatchlistProvider } from "./context/WatchlistContext";
 
 // Layout Components
 import AppHeader from "./components/layout/AppHeader";
@@ -587,11 +588,12 @@ export default function App() {
 
   return (
     <AuthProvider onRequireAuth={handleRequireAuth}>
-      <div
-        className={`min-h-screen overflow-x-clip ${
-          darkMode ? "dark bg-[#080808] text-[#F5F5F5]" : "bg-white text-slate-900"
-        } transition-colors duration-200 flex flex-col`}
-      >
+      <WatchlistProvider>
+        <div
+          className={`min-h-screen overflow-x-clip ${
+            darkMode ? "dark bg-[#080808] text-[#F5F5F5]" : "bg-white text-slate-900"
+          } transition-colors duration-200 flex flex-col`}
+        >
         {activeTab === "landing" ? (
           <LandingPage
             onNavigateTab={setActiveTab}
@@ -804,6 +806,7 @@ export default function App() {
                   <WatchlistView
                     onSelectStock={handleSelectFromAnywhere}
                     onBrowseCatalog={() => handleOpenCategoryTable("ALL")}
+                    onCompareStocks={handleCompareStocks}
                   />
                 )}
 
@@ -912,7 +915,8 @@ export default function App() {
           onSelectStock={handleSelectFromAnywhere}
           darkMode={darkMode}
         />
-      </div>
+        </div>
+      </WatchlistProvider>
     </AuthProvider>
   );
 }

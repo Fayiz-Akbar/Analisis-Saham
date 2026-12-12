@@ -568,6 +568,58 @@ export const openApiSpec = {
         },
       },
     },
+    "/api/watchlist": {
+      get: {
+        tags: ["Watchlist"],
+        summary: "Ambil daftar saham pantauan personal milik pengguna terautentikasi beserta harga, perubahan harian, PE, dan PBV",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: "Daftar watchlist personal berhasil dimuat" },
+          401: { description: "Token JWT diperlukan" },
+        },
+      },
+      post: {
+        tags: ["Watchlist"],
+        summary: "Tambahkan emiten saham IDX ke daftar watchlist personal pengguna",
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["symbol"],
+                properties: {
+                  symbol: { type: "string", example: "BBCA" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: "Emiten berhasil ditambahkan ke watchlist" },
+          400: { description: "Format simbol saham tidak valid" },
+          401: { description: "Token JWT diperlukan" },
+          404: { description: "Emiten tidak terdaftar di master saham" },
+          409: { description: "Emiten sudah ada di watchlist pengguna" },
+        },
+      },
+    },
+    "/api/watchlist/{symbol}": {
+      delete: {
+        tags: ["Watchlist"],
+        summary: "Hapus emiten saham dari daftar watchlist personal pengguna",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "symbol", in: "path", required: true, schema: { type: "string", example: "BBCA" } },
+        ],
+        responses: {
+          200: { description: "Emiten berhasil dihapus dari watchlist" },
+          401: { description: "Token JWT diperlukan" },
+          404: { description: "Emiten tidak ditemukan pada watchlist pengguna" },
+        },
+      },
+    },
   },
 };
 

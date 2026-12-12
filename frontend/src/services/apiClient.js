@@ -304,6 +304,20 @@ export const portfolioApi = {
   },
 };
 
+export const watchlistApi = {
+  getAll: (options = {}) =>
+    apiRequest("/watchlist", { signal: options.signal }),
+  add: (symbol) =>
+    apiRequest("/watchlist", {
+      method: "POST",
+      body: { symbol },
+    }),
+  remove: (symbol) =>
+    apiRequest(`/watchlist/${encodeURIComponent(symbol)}`, {
+      method: "DELETE",
+    }),
+};
+
 export const stocksApi = {
   listStocks: (params = {}, options = {}) => {
     const qs = new URLSearchParams();
@@ -313,10 +327,21 @@ export const stocksApi = {
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
     return apiRequest(`/stocks${suffix}`, { signal: options.signal });
   },
-  getHistory: (symbol, range = "1mo", options = {}) =>
-    apiRequest(
-      `/stocks/${encodeURIComponent(symbol)}/history?range=${encodeURIComponent(range)}`,
+  searchStocks: (query = "", options = {}) => {
+    const qs = new URLSearchParams();
+    if (query && String(query).trim()) qs.set("q", String(query).trim());
+    if (options.includeAll) qs.set("includeAll", "true");
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiRequest(`/stocks/search${suffix}`, { signal: options.signal });
+  },
+  getHistory: (symbol, range = "1mo", options = {}) => {
+    const qs = new URLSearchParams();
+    if (range) qs.set("range", range);
+    if (options.interval) qs.set("interval", options.interval);
+    return apiRequest(
+      `/stocks/${encodeURIComponent(symbol)}/history?${qs.toString()}`,
       { signal: options.signal }
-    ),
+    );
+  },
 };
 
