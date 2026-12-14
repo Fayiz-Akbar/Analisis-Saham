@@ -1,4 +1,4 @@
-# Design System: Investpedia EduSim (Glassmorphism & Modern FinTech)
+tanpa # Design System: Investpedia EduSim (Glassmorphism & Modern FinTech)
 
 **Scope:** Khusus Modul Edukasi (`/learn/catalog`, `/learning`, `/learning/:slug`, `/learning/quiz/:id`) dan Modul Simulasi (`/simulasi`, `/simulasi/dca`, `/simulasi/historis`, `/portofolio`, `/portfolio/health`).
 

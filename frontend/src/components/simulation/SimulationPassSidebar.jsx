@@ -28,10 +28,10 @@ export default function SimulationPassSidebar({
   mobileOpen = false,
   onCloseMobile = null,
 }) {
-  const { user, openAuthModal } = useAuth();
+  const { user } = useAuth();
 
   const navItems = [
-    { id: "simulasi", label: "Simulasi Trading", Icon: CandlestickChart },
+    { id: "simulasi", label: "Simulasi Investasi", Icon: CandlestickChart },
     { id: "simulasi-dca", label: "Simulasi DCA", Icon: BarChart3 },
     { id: "simulasi-historis", label: "Backtest Historis", Icon: History },
     { id: "portofolio", label: "Portofolio", Icon: Briefcase },
@@ -54,14 +54,6 @@ export default function SimulationPassSidebar({
       activeNavId={activeTab}
       onSelectNav={(tabId) => onNavigateTab?.(tabId)}
       userName={user?.name || "Investor Tamu"}
-      statusLabel="SIMULASI"
-      footerAction={
-        !user
-          ? { label: "Masuk Akun", onClick: () => openAuthModal?.("login") }
-          : onNavigateTab
-            ? { label: "Materi Edukasi", onClick: () => onNavigateTab("learning") }
-            : null
-      }
       mobileOpen={mobileOpen}
       onCloseMobile={onCloseMobile}
     />

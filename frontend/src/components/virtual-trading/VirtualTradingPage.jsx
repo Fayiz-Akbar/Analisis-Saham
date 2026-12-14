@@ -169,14 +169,14 @@ export default function VirtualTradingPage({ onSelectStock = null, onNavigateTab
       <div className="max-w-lg mx-auto py-14 px-4">
         <div className="edusim-paper p-7 sm:p-8 text-center space-y-5">
           <div className="flex justify-center">
-            <InvestMascotIllustration variant="trader" className="w-24 h-24" />
+            <InvestMascotIllustration variant="investor" className="w-24 h-24" />
           </div>
           <div className="space-y-2">
             <span className="edusim-mono text-[11px] font-bold uppercase tracking-widest text-[#1D4ED8] dark:text-[#FF555E]">
               SIMULASI MODAL VIRTUAL BEI
             </span>
             <h1 className="edusim-display text-xl sm:text-2xl font-extrabold text-[#182436] dark:text-white">
-              Masuk untuk Mulai Trading Virtual
+              Masuk untuk Mulai Simulasi Investasi
             </h1>
             <p className="text-xs sm:text-sm text-[#52627A] dark:text-[#A1A1AA] leading-relaxed">
               Setiap akun investor memperoleh modal virtual awal Rp 10.000.000 untuk berlatih transaksi saham BEI berbasis satuan lot.

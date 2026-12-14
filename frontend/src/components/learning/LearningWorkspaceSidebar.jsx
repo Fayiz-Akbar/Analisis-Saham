@@ -11,7 +11,6 @@ import InvestorPassCard from "../edusim/InvestorPassCard";
 export default function LearningWorkspaceSidebar({
   activeSection,
   onSelectSection,
-  onBackToLanding = null,
   userName,
   currentLevelLabel = "Level Pemula",
   overallPercent = 0,
@@ -21,7 +20,6 @@ export default function LearningWorkspaceSidebar({
   allNotesCount = 0,
   mobileOpen = false,
   onCloseMobile,
-  onOpenTutor = null,
 }) {
   const navItems = [
     { id: "beranda", label: "Dasbor Belajar", Icon: Home },
@@ -55,14 +53,6 @@ export default function LearningWorkspaceSidebar({
       activeNavId={activeSection}
       onSelectNav={onSelectSection}
       userName={userName || "Investor"}
-      statusLabel="AKTIF"
-      footerAction={
-        onOpenTutor
-          ? { label: "Tanya Tutor AI", onClick: onOpenTutor }
-          : onBackToLanding
-            ? { label: "Katalog", onClick: onBackToLanding }
-            : null
-      }
       mobileOpen={mobileOpen}
       onCloseMobile={onCloseMobile}
     />

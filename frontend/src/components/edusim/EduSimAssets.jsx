@@ -81,7 +81,9 @@ export function LanyardClipRibbon({ className = "" }) {
 
 /**
  * Ilustrasi Vektor Modern Halus: Skyline SCBD / Menara Bursa Efek Indonesia (IDX)
- * + kurva tren naik lembut + awan & pepohonan bulat minimalis (meniru referensi).
+ * + kurva tren naik lembut + awan & pepohonan bulat minimalis.
+ * Light: kaca biru langit & tren zamrud lembut.
+ * Dark : kaca obsidian-perak bergaya malam Jakarta, cahaya jendela lembut, suar merah halus & kurva pertumbuhan zamrud.
  */
 export function IdxSkylineIllustration({ className = "w-56 sm:w-64 h-auto" }) {
   return (
@@ -93,6 +95,7 @@ export function IdxSkylineIllustration({ className = "w-56 sm:w-64 h-auto" }) {
       aria-label="Ilustrasi skyline modern Bursa Efek Indonesia"
     >
       <defs>
+        {/* Light Gradients */}
         <linearGradient id="esSkyTowerL" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#93C5FD" />
           <stop offset="100%" stopColor="#DBEAFE" />
@@ -101,37 +104,56 @@ export function IdxSkylineIllustration({ className = "w-56 sm:w-64 h-auto" }) {
           <stop offset="0%" stopColor="#7DD3FC" />
           <stop offset="100%" stopColor="#E0F2FE" />
         </linearGradient>
-        <linearGradient id="esSkyTowerD" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#26262A" />
-          <stop offset="100%" stopColor="#121214" />
-        </linearGradient>
         <linearGradient id="esTrendL" x1="20" y1="95" x2="295" y2="18" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#34D399" stopOpacity="0.35" />
           <stop offset="100%" stopColor="#10B981" stopOpacity="0.95" />
         </linearGradient>
-        <linearGradient id="esTrendD" x1="20" y1="95" x2="295" y2="18" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#E3252F" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="#FF3B47" stopOpacity="0.98" />
+
+        {/* Dark Gradients (Obsidian Glass + Soft Silver Reflection + Subtle Emerald Trend) */}
+        <linearGradient id="esSkyTowerD" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#2B2D35" />
+          <stop offset="55%" stopColor="#1A1B20" />
+          <stop offset="100%" stopColor="#111114" />
+        </linearGradient>
+        <linearGradient id="esSkyTowerD2" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#343742" />
+          <stop offset="50%" stopColor="#1D1F26" />
+          <stop offset="100%" stopColor="#111216" />
+        </linearGradient>
+        <linearGradient id="esTrendD" x1="20" y1="96" x2="275" y2="18" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.18" />
+          <stop offset="48%" stopColor="#94A3B8" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="#34D399" stopOpacity="0.95" />
+        </linearGradient>
+        <linearGradient id="esTrendAreaD" x1="0" y1="18" x2="0" y2="108" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#34D399" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="#34D399" stopOpacity="0" />
         </linearGradient>
       </defs>
 
-      {/* Awan bulat lembut */}
-      <g className="fill-white/90 dark:fill-white/[0.06] stroke-slate-300/70 dark:stroke-white/15" strokeWidth="1.2">
+      {/* Pendaran halus di balik kurva pada mode gelap */}
+      <path
+        d="M18 96 C 68 92, 92 70, 128 74 C 166 78, 224 42, 272 18 V 108 H 18 Z"
+        className="fill-transparent dark:fill-[url(#esTrendAreaD)]"
+      />
+
+      {/* Awan lembut */}
+      <g className="fill-white/90 dark:fill-white/[0.05] stroke-slate-300/70 dark:stroke-white/14" strokeWidth="1.2">
         <path d="M24 38c0-4.4 3.6-8 8-8 1.3 0 2.5.3 3.6.9C37.2 26.8 41.2 24 46 24c6 0 11 4.6 11.4 10.5 3.2.6 5.6 3.4 5.6 6.8 0 3.7-3 6.7-6.7 6.7H32c-4.4 0-8-3.6-8-8z" />
         <path d="M244 50c0-3.3 2.7-6 6-6 1 0 2 .3 2.8.8 1.2-3 4.1-5.2 7.6-5.2 4.4 0 8 3.4 8.4 7.7 2.4.5 4.2 2.6 4.2 5.1 0 2.9-2.3 5.2-5.2 5.2H250c-3.3 0-6-2.7-6-6v-1.6z" />
       </g>
 
-      {/* Panah tren pasar melengkung halus di belakang gedung */}
+      {/* Kurva tren pasar melengkung halus */}
       <path
         d="M18 96 C 68 92, 92 70, 128 74 C 166 78, 224 42, 272 18"
         className="stroke-[url(#esTrendL)] dark:stroke-[url(#esTrendD)]"
-        strokeWidth="3.2"
+        strokeWidth="2.8"
         strokeLinecap="round"
       />
       <path
         d="M261 17 L 274 17 L 270 29"
-        className="stroke-[#10B981] dark:stroke-[#E3252F]"
-        strokeWidth="3"
+        className="stroke-[#10B981] dark:stroke-[#34D399]"
+        strokeWidth="2.8"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -143,32 +165,40 @@ export function IdxSkylineIllustration({ className = "w-56 sm:w-64 h-auto" }) {
           y="50"
           width="36"
           height="58"
-          rx="4"
-          className="fill-white dark:fill-[url(#esSkyTowerD)] stroke-slate-400/75 dark:stroke-white/25"
-          strokeWidth="1.4"
+          rx="5"
+          className="fill-white dark:fill-[url(#esSkyTowerD)] stroke-slate-400/75 dark:stroke-white/22"
+          strokeWidth="1.3"
         />
-        <rect x="64" y="58" width="24" height="3" rx="1.5" className="fill-sky-200 dark:fill-white/20" />
-        <rect x="64" y="66" width="24" height="3" rx="1.5" className="fill-sky-200 dark:fill-white/20" />
-        <rect x="64" y="74" width="24" height="3" rx="1.5" className="fill-sky-200 dark:fill-[#E3252F]/60" />
-        <rect x="64" y="82" width="24" height="3" rx="1.5" className="fill-sky-200 dark:fill-white/20" />
+        {/* Kilau kaca diagonal halus di dark mode */}
+        <path d="M62 51 H76 L62 76 Z" className="fill-transparent dark:fill-white/[0.04]" />
+        <rect x="64" y="59" width="24" height="2.6" rx="1.3" className="fill-sky-200 dark:fill-white/22" />
+        <rect x="64" y="67" width="16" height="2.6" rx="1.3" className="fill-sky-200 dark:fill-white/45" />
+        <rect x="64" y="75" width="24" height="2.6" rx="1.3" className="fill-sky-200 dark:fill-white/16" />
+        <rect x="64" y="83" width="20" height="2.6" rx="1.3" className="fill-sky-200 dark:fill-white/28" />
       </g>
 
       {/* Menara Tengah Tinggi (SCBD Glass Spire) */}
       <g>
         <path
-          d="M112 28 C 112 24, 122 18, 130 18 C 138 18, 148 24, 148 28 V 108 H 112 Z"
-          className="fill-[url(#esSkyTowerL)] dark:fill-[url(#esSkyTowerD)] stroke-slate-500/65 dark:stroke-white/35"
-          strokeWidth="1.4"
+          d="M112 28 C 112 23, 122 18, 130 18 C 138 18, 148 23, 148 28 V 108 H 112 Z"
+          className="fill-[url(#esSkyTowerL)] dark:fill-[url(#esSkyTowerD2)] stroke-slate-500/65 dark:stroke-white/30"
+          strokeWidth="1.3"
         />
-        <line x1="130" y1="10" x2="130" y2="18" className="stroke-slate-400 dark:stroke-[#E3252F]" strokeWidth="1.8" strokeLinecap="round" />
-        {[34, 44, 54, 64, 74, 84, 94].map((y) => (
+        <line x1="130" y1="11" x2="130" y2="18" className="stroke-slate-400 dark:stroke-white/50" strokeWidth="1.6" strokeLinecap="round" />
+        {/* Titik suar merah lembut di puncak menara */}
+        <circle cx="130" cy="10" r="2.2" className="fill-transparent dark:fill-[#F43F5E]" />
+        {[34, 44, 54, 64, 74, 84, 94].map((y, idx) => (
           <line
             key={`m1-${y}`}
             x1="118"
             y1={y}
-            x2="142"
+            x2={idx % 3 === 1 ? "136" : "142"}
             y2={y}
-            className="stroke-white/85 dark:stroke-white/20"
+            className={
+              idx === 1 || idx === 4
+                ? "stroke-white/90 dark:stroke-white/50"
+                : "stroke-white/80 dark:stroke-white/18"
+            }
             strokeWidth="2"
             strokeLinecap="round"
           />
@@ -179,10 +209,11 @@ export function IdxSkylineIllustration({ className = "w-56 sm:w-64 h-auto" }) {
       <g>
         <path
           d="M178 36 C 178 24, 196 14, 214 14 V 108 H 178 Z"
-          className="fill-[url(#esSkyTowerL2)] dark:fill-[#16161A] stroke-slate-500/65 dark:stroke-white/35"
-          strokeWidth="1.4"
+          className="fill-[url(#esSkyTowerL2)] dark:fill-[url(#esSkyTowerD2)] stroke-slate-500/65 dark:stroke-white/32"
+          strokeWidth="1.3"
         />
-        <line x1="214" y1="8" x2="214" y2="14" className="stroke-slate-500 dark:stroke-white/60" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M180 36 C180 26 194 17 208 16 L180 64 Z" className="fill-transparent dark:fill-white/[0.05]" />
+        <line x1="214" y1="8" x2="214" y2="14" className="stroke-slate-500 dark:stroke-white/55" strokeWidth="1.5" strokeLinecap="round" />
         {[32, 42, 52, 62, 72, 82, 92].map((y, i) => (
           <line
             key={`m2-${y}`}
@@ -190,8 +221,14 @@ export function IdxSkylineIllustration({ className = "w-56 sm:w-64 h-auto" }) {
             y1={y}
             x2="208"
             y2={y}
-            className={i === 1 ? "stroke-emerald-500/75 dark:stroke-[#E3252F]" : "stroke-white/85 dark:stroke-white/20"}
-            strokeWidth="2.2"
+            className={
+              i === 1
+                ? "stroke-emerald-500/75 dark:stroke-[#34D399]/80"
+                : i === 3
+                  ? "stroke-white/90 dark:stroke-white/45"
+                  : "stroke-white/80 dark:stroke-white/18"
+            }
+            strokeWidth="2"
             strokeLinecap="round"
           />
         ))}
@@ -204,34 +241,34 @@ export function IdxSkylineIllustration({ className = "w-56 sm:w-64 h-auto" }) {
           y="58"
           width="34"
           height="50"
-          rx="4"
-          className="fill-white/95 dark:fill-[#141417] stroke-slate-400/70 dark:stroke-white/25"
-          strokeWidth="1.4"
+          rx="5"
+          className="fill-white/95 dark:fill-[url(#esSkyTowerD)] stroke-slate-400/70 dark:stroke-white/22"
+          strokeWidth="1.3"
         />
         <path
           d="M150 96 C 150 86, 174 86, 174 96 V 108 H 150 Z"
-          className="fill-emerald-100/90 dark:fill-[#E3252F]/20 stroke-slate-400/70 dark:stroke-white/25"
-          strokeWidth="1.3"
+          className="fill-emerald-100/90 dark:fill-white/[0.06] stroke-slate-400/70 dark:stroke-white/22"
+          strokeWidth="1.2"
         />
-        <rect x="234" y="66" width="22" height="3" rx="1.5" className="fill-sky-200 dark:fill-white/20" />
-        <rect x="234" y="74" width="22" height="3" rx="1.5" className="fill-sky-200 dark:fill-[#E3252F]/70" />
-        <rect x="234" y="82" width="22" height="3" rx="1.5" className="fill-sky-200 dark:fill-white/20" />
+        <rect x="234" y="67" width="22" height="2.6" rx="1.3" className="fill-sky-200 dark:fill-white/20" />
+        <rect x="234" y="75" width="14" height="2.6" rx="1.3" className="fill-sky-200 dark:fill-white/45" />
+        <rect x="234" y="83" width="22" height="2.6" rx="1.3" className="fill-sky-200 dark:fill-white/16" />
       </g>
 
       {/* Pohon bulat lembut di dasar skyline */}
       <g>
-        <circle cx="44" cy="96" r="9" className="fill-emerald-200 dark:fill-white/15 stroke-emerald-500/40 dark:stroke-white/25" strokeWidth="1.2" />
-        <line x1="44" y1="101" x2="44" y2="108" className="stroke-slate-400 dark:stroke-white/30" strokeWidth="1.6" />
-        <circle cx="102" cy="98" r="7" className="fill-teal-200 dark:fill-[#E3252F]/35 stroke-teal-500/40 dark:stroke-[#E3252F]/60" strokeWidth="1.2" />
-        <line x1="102" y1="102" x2="102" y2="108" className="stroke-slate-400 dark:stroke-white/30" strokeWidth="1.5" />
-        <circle cx="276" cy="96" r="8" className="fill-amber-200/90 dark:fill-[#E3252F]/40 stroke-amber-500/40 dark:stroke-white/25" strokeWidth="1.2" />
-        <line x1="276" y1="101" x2="276" y2="108" className="stroke-slate-400 dark:stroke-white/30" strokeWidth="1.6" />
-        <circle cx="290" cy="99" r="6" className="fill-emerald-200 dark:fill-white/15 stroke-emerald-500/40 dark:stroke-white/25" strokeWidth="1.2" />
-        <line x1="290" y1="103" x2="290" y2="108" className="stroke-slate-400 dark:stroke-white/30" strokeWidth="1.4" />
+        <circle cx="44" cy="96" r="8.5" className="fill-emerald-200 dark:fill-emerald-500/15 stroke-emerald-500/40 dark:stroke-emerald-400/35" strokeWidth="1.2" />
+        <line x1="44" y1="101" x2="44" y2="108" className="stroke-slate-400 dark:stroke-white/25" strokeWidth="1.5" />
+        <circle cx="102" cy="98" r="6.5" className="fill-teal-200 dark:fill-white/[0.08] stroke-teal-500/40 dark:stroke-white/22" strokeWidth="1.2" />
+        <line x1="102" y1="102" x2="102" y2="108" className="stroke-slate-400 dark:stroke-white/25" strokeWidth="1.4" />
+        <circle cx="276" cy="96" r="8" className="fill-amber-200/90 dark:fill-white/[0.08] stroke-amber-500/40 dark:stroke-white/22" strokeWidth="1.2" />
+        <line x1="276" y1="101" x2="276" y2="108" className="stroke-slate-400 dark:stroke-white/25" strokeWidth="1.5" />
+        <circle cx="290" cy="99" r="5.5" className="fill-emerald-200 dark:fill-emerald-500/15 stroke-emerald-500/40 dark:stroke-emerald-400/30" strokeWidth="1.2" />
+        <line x1="290" y1="103" x2="290" y2="108" className="stroke-slate-400 dark:stroke-white/25" strokeWidth="1.3" />
       </g>
 
       {/* Garis dasar tipis */}
-      <line x1="14" y1="108" x2="306" y2="108" className="stroke-slate-300/90 dark:stroke-white/20" strokeWidth="1.5" strokeLinecap="round" />
+      <line x1="14" y1="108" x2="306" y2="108" className="stroke-slate-300/90 dark:stroke-white/18" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   );
 }
@@ -354,7 +391,7 @@ export function LotMatrixVisual({ className = "w-36 h-36", showCaption = true })
 
 /**
  * Ilustrasi Spot Vektor Modern Halus (menggantikan gaya pixel/robot).
- * Mendukung 5 varian kontekstual: megaphone, scholar, trader, trophy, compass.
+ * Mendukung 5 varian kontekstual: megaphone, scholar, investor, trophy, compass.
  */
 export function InvestMascotIllustration({
   variant = "megaphone",
@@ -393,7 +430,7 @@ export function InvestMascotIllustration({
         </g>
       )}
 
-      {variant === "trader" && (
+      {(variant === "investor" || variant === "trader") && (
         <g>
           {/* Grafik lilin halus modern */}
           <rect x="22" y="26" width="56" height="48" rx="10" className="fill-white dark:fill-[#151518] stroke-slate-200 dark:stroke-white/20" strokeWidth="1.5" />

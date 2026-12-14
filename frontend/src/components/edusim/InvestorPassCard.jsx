@@ -20,8 +20,6 @@ export default function InvestorPassCard({
   activeNavId,
   onSelectNav,
   userName = "Investor",
-  statusLabel = "AKTIF",
-  footerAction = null,
   mobileOpen = false,
   onCloseMobile = null,
 }) {
@@ -170,38 +168,14 @@ export default function InvestorPassCard({
           </nav>
         )}
 
-        {/* Profil Ringkas */}
-        <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-slate-900 dark:bg-[#E3252F] text-white flex items-center justify-center text-[11px] font-bold shrink-0">
-              {initials}
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                {cleanName}
-              </p>
-              {footerAction ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    footerAction.onClick?.();
-                    onCloseMobile?.();
-                  }}
-                  className="text-[10px] font-semibold text-[#3B82F6] dark:text-[#FF555E] hover:underline cursor-pointer block truncate"
-                >
-                  {footerAction.label}
-                </button>
-              ) : (
-                <p className="text-[10px] text-slate-400 dark:text-[#71717A]">
-                  Investor Aktif
-                </p>
-              )}
-            </div>
+        {/* Profil Ringkas: Hanya Ikon Inisial & Nama Pengguna */}
+        <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-full bg-slate-900 dark:bg-[#E3252F] text-white flex items-center justify-center text-[11px] font-bold shrink-0">
+            {initials}
           </div>
-
-          <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-white/[0.08] border border-emerald-200/70 dark:border-white/15 text-[9.5px] font-bold tracking-wide text-emerald-700 dark:text-white shrink-0">
-            {statusLabel}
-          </span>
+          <p className="text-xs font-bold text-slate-900 dark:text-white truncate min-w-0">
+            {cleanName}
+          </p>
         </div>
       </div>
     </div>
