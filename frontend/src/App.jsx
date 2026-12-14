@@ -18,13 +18,13 @@ const StockTableView = lazy(() => import("./components/views/StockTableView"));
 const WatchlistView = lazy(() => import("./components/views/WatchlistView"));
 const ComparisonView = lazy(() => import("./components/views/ComparisonView"));
 const MarketSentimentPage = lazy(() => import("./components/market/MarketSentimentPage"));
-const PlaceholderView = lazy(() => import("./components/views/PlaceholderView"));
 const AdminDashboardPage = lazy(() => import("./components/admin/AdminDashboardPage"));
 const AdminLoginPage = lazy(() => import("./components/admin/AdminLoginPage"));
 const UserLearningPage = lazy(() => import("./components/learning/UserLearningPage"));
 const AiFinancialAssistantPage = lazy(() => import("./components/ai-assistant/AiFinancialAssistantPage"));
 const VirtualTradingPage = lazy(() => import("./components/virtual-trading/VirtualTradingPage"));
 const VirtualPortfolioPage = lazy(() => import("./components/portfolio/VirtualPortfolioPage"));
+const PortfolioHealthPage = lazy(() => import("./components/portfolio/PortfolioHealthPage"));
 
 const THEME_STORAGE_KEY = "investpedia_theme";
 const VALID_RANGES = new Set(["1d", "1mo", "3mo", "1y", "5y", "max"]);
@@ -39,6 +39,7 @@ const TAB_TO_PATH = {
   komparasi: "/komparasi",
   watchlist: "/watchlist",
   portofolio: "/portofolio",
+  "portfolio-health": "/portfolio/health",
   simulasi: "/simulasi",
   dca: "/simulasi",
   learning: "/learn",
@@ -126,7 +127,12 @@ const parseRouteFromLocation = () => {
       .slice(0, 4);
     return { ...fallback, tab: "komparasi", compareSymbols };
   }
-  if (lowerPath === "/portofolio") return { ...fallback, tab: "portofolio" };
+  if (lowerPath === "/portfolio/health" || lowerPath === "/portofolio/health") {
+    return { ...fallback, tab: "portfolio-health" };
+  }
+  if (lowerPath === "/portofolio" || lowerPath === "/portfolio") {
+    return { ...fallback, tab: "portofolio" };
+  }
   if (lowerPath === "/simulasi") return { ...fallback, tab: "simulasi" };
   if (lowerPath === "/learn/catalog" || lowerPath === "/learning/catalog") {
     return {
@@ -388,6 +394,7 @@ export default function App() {
       market: "Market & Sentiment | Investpedia",
       komparasi: "Stock Comparison | Investpedia",
       portofolio: "Portfolio | Investpedia",
+      "portfolio-health": "Portfolio Health Score | Investpedia",
       simulasi: "Simulasi | Investpedia",
       learning:
         route.learningView === "quiz" && route.quizModuleId
@@ -854,6 +861,13 @@ export default function App() {
                   <VirtualPortfolioPage
                     onSelectStock={handleSelectFromAnywhere}
                     onOpenSimulation={() => setActiveTab("simulasi")}
+                    onOpenHealthScore={() => setActiveTab("portfolio-health")}
+                  />
+                )}
+
+                {activeTab === "portfolio-health" && (
+                  <PortfolioHealthPage
+                    onBackToPortfolio={() => setActiveTab("portofolio")}
                   />
                 )}
 

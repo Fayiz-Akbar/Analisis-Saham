@@ -90,9 +90,10 @@ model User {
   watchlists            Watchlist[]
   aiAnalysisLogs        AiAnalysisLog[]
   portfolioTransactions PortfolioTransaction[]
-  virtualTransactions   VirtualTransaction[]
-  virtualHoldings       VirtualHolding[]
-  learningProgresses    LearningProgress[]
+  virtualTransactions     VirtualTransaction[]
+  virtualHoldings         VirtualHolding[]
+  portfolioDailySnapshots PortfolioDailySnapshot[]
+  learningProgresses      LearningProgress[]
   lessonProgresses      LearningLessonProgress[]
   learningNotes         LearningNote[]
   quizAttempts          QuizAttempt[]
@@ -319,6 +320,25 @@ model VirtualTransaction {
   @@index([userId, transactionDate])
   @@index([userId, symbol])
   @@map("virtual_transactions")
+}
+
+// Snapshot nilai total portofolio periodik untuk kalkulasi Portfolio Health Score (KF-13, KF-14)
+model PortfolioDailySnapshot {
+  id                  String   @id @default(uuid()) @db.Uuid
+  userId              String   @map("user_id") @db.Uuid
+  snapshotDate        DateTime @map("snapshot_date") @db.Date
+  totalPortfolioValue Decimal  @map("total_portfolio_value") @db.Decimal(18, 2)
+  cashBalance         Decimal  @map("cash_balance") @db.Decimal(18, 2)
+  stocksMarketValue   Decimal  @map("stocks_market_value") @db.Decimal(18, 2)
+  periodReturnPct     Decimal? @map("period_return_pct") @db.Decimal(10, 4)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, snapshotDate], map: "uq_portfolio_snapshot_user_date")
+  @@index([userId, snapshotDate])
+  @@map("portfolio_daily_snapshots")
 }
 
 // Course / Kelas Pembelajaran Terstruktur (CMS Hierarchy Level 1)

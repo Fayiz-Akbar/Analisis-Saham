@@ -11,6 +11,7 @@ import TransactionHistoryTable from "./TransactionHistoryTable";
 export default function VirtualPortfolioPage({
   onSelectStock = null,
   onOpenSimulation = null,
+  onOpenHealthScore = null,
 }) {
   const { isAuthenticated, isLoading: isAuthLoading, openAuthModal } = useAuth();
   const [summary, setSummary] = useState(null);
@@ -165,6 +166,7 @@ export default function VirtualPortfolioPage({
         isRefreshing={isLoadingSummary || isLoadingHistory}
         onRefresh={handleRefresh}
         onOpenSimulation={onOpenSimulation}
+        onOpenHealthScore={onOpenHealthScore}
       />
 
       {errorMsg && (

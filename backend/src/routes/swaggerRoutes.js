@@ -568,6 +568,28 @@ export const openApiSpec = {
         },
       },
     },
+    "/api/portfolio/health-score": {
+      get: {
+        tags: ["Virtual Portfolio"],
+        summary: "Evaluasi Portfolio Health Score (PHS) berbasis ROI (Rumus 2.1) dan Volatilitas Imbal Hasil s (Rumus 2.2 & 2.3) dengan syarat n >= 2",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: "Skor PHS atau status DATA_INSUFFICIENT beserta metrik mentah" },
+          401: { description: "Token JWT diperlukan" },
+        },
+      },
+    },
+    "/api/portfolio/snapshots/record": {
+      post: {
+        tags: ["Virtual Portfolio"],
+        summary: "Rekam snapshot harian nilai total portofolio virtual untuk kalkulasi volatilitas periodik",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          201: { description: "Snapshot harian portofolio berhasil direkam" },
+          401: { description: "Token JWT diperlukan" },
+        },
+      },
+    },
     "/api/watchlist": {
       get: {
         tags: ["Watchlist"],
