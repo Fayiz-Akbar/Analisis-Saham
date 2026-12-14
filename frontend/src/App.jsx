@@ -25,6 +25,8 @@ const AiFinancialAssistantPage = lazy(() => import("./components/ai-assistant/Ai
 const VirtualTradingPage = lazy(() => import("./components/virtual-trading/VirtualTradingPage"));
 const VirtualPortfolioPage = lazy(() => import("./components/portfolio/VirtualPortfolioPage"));
 const PortfolioHealthPage = lazy(() => import("./components/portfolio/PortfolioHealthPage"));
+const DcaSimulatorPage = lazy(() => import("./components/simulation/DcaSimulatorPage"));
+const HistoricalSimulatorPage = lazy(() => import("./components/simulation/HistoricalSimulatorPage"));
 
 const THEME_STORAGE_KEY = "investpedia_theme";
 const VALID_RANGES = new Set(["1d", "1mo", "3mo", "1y", "5y", "max"]);
@@ -41,7 +43,9 @@ const TAB_TO_PATH = {
   portofolio: "/portofolio",
   "portfolio-health": "/portfolio/health",
   simulasi: "/simulasi",
-  dca: "/simulasi",
+  "simulasi-dca": "/simulasi/dca",
+  "simulasi-historis": "/simulasi/historis",
+  dca: "/simulasi/dca",
   learning: "/learn",
   ai: "/ai",
   admin: "/admin",
@@ -133,6 +137,8 @@ const parseRouteFromLocation = () => {
   if (lowerPath === "/portofolio" || lowerPath === "/portfolio") {
     return { ...fallback, tab: "portofolio" };
   }
+  if (lowerPath === "/simulasi/dca") return { ...fallback, tab: "simulasi-dca" };
+  if (lowerPath === "/simulasi/historis") return { ...fallback, tab: "simulasi-historis" };
   if (lowerPath === "/simulasi") return { ...fallback, tab: "simulasi" };
   if (lowerPath === "/learn/catalog" || lowerPath === "/learning/catalog") {
     return {
@@ -396,6 +402,8 @@ export default function App() {
       portofolio: "Portfolio | Investpedia",
       "portfolio-health": "Portfolio Health Score | Investpedia",
       simulasi: "Simulasi | Investpedia",
+      "simulasi-dca": "Simulasi DCA | Investpedia",
+      "simulasi-historis": "Backtest Historis | Investpedia",
       learning:
         route.learningView === "quiz" && route.quizModuleId
           ? "Evaluasi Kuis | Investpedia"
@@ -871,8 +879,17 @@ export default function App() {
                   />
                 )}
 
-                {(activeTab === "simulasi" || activeTab === "dca") && (
-                  <VirtualTradingPage onSelectStock={handleSelectFromAnywhere} />
+                {activeTab === "simulasi" && (
+                  <VirtualTradingPage
+                    onSelectStock={handleSelectFromAnywhere}
+                    onNavigateTab={setActiveTab}
+                  />
+                )}
+                {(activeTab === "simulasi-dca" || activeTab === "dca") && (
+                  <DcaSimulatorPage onNavigateTab={setActiveTab} />
+                )}
+                {activeTab === "simulasi-historis" && (
+                  <HistoricalSimulatorPage onNavigateTab={setActiveTab} />
                 )}
 
                 {activeTab === "learning" && (

@@ -350,3 +350,18 @@ export const stocksApi = {
   },
 };
 
+export const simulationApi = {
+  runDca: (payload, options = {}) =>
+    apiRequest("/simulation/dca", {
+      method: "POST",
+      body: payload,
+      signal: options.signal,
+    }),
+  runHistorical: (payload, options = {}) =>
+    apiRequest("/simulation/historical", {
+      method: "POST",
+      body: payload,
+      signal: options.signal,
+    }),
+};
+

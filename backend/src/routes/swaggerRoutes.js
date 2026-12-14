@@ -642,6 +642,62 @@ export const openApiSpec = {
         },
       },
     },
+    "/api/simulation/dca": {
+      post: {
+        tags: ["Simulation"],
+        summary: "Simulasi Dollar Cost Averaging (DCA) historis berbasis aturan lot penuh BEI (terisolasi dari saldo virtual)",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["symbol", "monthlyAmount", "periodMonths"],
+                properties: {
+                  symbol: { type: "string", example: "BBCA" },
+                  monthlyAmount: { type: "number", example: 1000000 },
+                  periodMonths: { type: "integer", example: 12 },
+                  executionDay: { type: "integer", example: 1 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Hasil kalkulasi DCA, rollover kas, dan perbandingan Lump Sum" },
+          400: { description: "Parameter simulasi tidak valid" },
+          404: { description: "Data historis emiten tidak ditemukan" },
+        },
+      },
+    },
+    "/api/simulation/historical": {
+      post: {
+        tags: ["Simulation"],
+        summary: "Simulasi Backtesting Lump Sum historis berbasis aturan lot penuh BEI (terisolasi dari saldo virtual)",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["symbol", "initialCapital", "startDate", "endDate"],
+                properties: {
+                  symbol: { type: "string", example: "BBCA" },
+                  initialCapital: { type: "number", example: 10000000 },
+                  startDate: { type: "string", format: "date", example: "2024-01-02" },
+                  endDate: { type: "string", format: "date", example: "2025-01-02" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Hasil backtesting Lump Sum historis beserta timeline nilai portofolio" },
+          400: { description: "Parameter tanggal atau modal tidak valid" },
+          404: { description: "Data historis emiten tidak ditemukan" },
+        },
+      },
+    },
   },
 };
 
