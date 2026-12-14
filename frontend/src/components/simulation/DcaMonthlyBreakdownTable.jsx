@@ -8,7 +8,7 @@ const formatRp = (val) => `Rp ${Math.round(Number(val || 0)).toLocaleString("id-
  */
 export default function DcaMonthlyBreakdownTable({ breakdown = [] }) {
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#101010] overflow-hidden min-w-0">
+    <div className="edusim-paper overflow-hidden min-w-0">
       <div className="px-4 py-3 border-b border-slate-200 dark:border-white/[0.08] flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">
           Rincian Eksekusi Bulanan (Realistic Lot Mode)

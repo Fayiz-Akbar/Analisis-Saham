@@ -36,7 +36,7 @@ export default function PortfolioMetricStrip({
   return (
     <section
       aria-label="Ringkasan nilai portofolio virtual"
-      className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-5 sm:p-6 space-y-5"
+      className="edusim-paper p-5 sm:p-6 space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs">

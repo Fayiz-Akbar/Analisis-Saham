@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Lock } from "lucide-react";
+import { Menu } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { portfolioApi } from "../../services/apiClient";
+import { IdxSkylineIllustration, InvestMascotIllustration } from "../edusim/EduSimAssets";
+import SimulationPassSidebar from "../simulation/SimulationPassSidebar";
 import VirtualTradingModal from "../virtual-trading/VirtualTradingModal";
 import HoldingsTable from "./HoldingsTable";
 import PortfolioAllocationChart from "./PortfolioAllocationChart";
@@ -12,8 +14,10 @@ export default function VirtualPortfolioPage({
   onSelectStock = null,
   onOpenSimulation = null,
   onOpenHealthScore = null,
+  onNavigateTab = null,
 }) {
-  const { isAuthenticated, isLoading: isAuthLoading, openAuthModal } = useAuth();
+  const { user, isAuthenticated, isLoading: isAuthLoading, openAuthModal } = useAuth();
+  const [mobilePassOpen, setMobilePassOpen] = useState(false);
   const [summary, setSummary] = useState(null);
   const [historyData, setHistoryData] = useState({
     transactions: [],
@@ -112,35 +116,38 @@ export default function VirtualPortfolioPage({
 
   if (isAuthLoading) {
     return (
-      <div className="max-w-7xl mx-auto py-8 animate-pulse space-y-5">
-        <div className="h-36 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222]" />
-        <div className="h-72 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222]" />
+      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-pulse space-y-5">
+        <div className="h-36 edusim-paper" />
+        <div className="h-72 edusim-paper" />
       </div>
     );
   }
 
   if (!isAuthenticated) {
     return (
-      <div className="max-w-md mx-auto py-16 px-4">
-        <div className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-7 text-center space-y-5">
-          <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-[#181818] border border-slate-200 dark:border-[#2a2a2a] flex items-center justify-center mx-auto">
-            <Lock className="w-5 h-5 text-slate-700 dark:text-slate-300" aria-hidden="true" />
+      <div className="max-w-lg mx-auto py-14 px-4">
+        <div className="edusim-paper p-7 sm:p-8 text-center space-y-5">
+          <div className="flex justify-center">
+            <InvestMascotIllustration variant="compass" className="w-24 h-24" />
           </div>
           <div className="space-y-2">
-            <h1 className="text-lg font-bold text-slate-950 dark:text-white">
-              Masuk untuk Melihat Portofolio Virtual
+            <span className="edusim-mono text-[11px] font-bold uppercase tracking-widest text-[#1D4ED8] dark:text-[#FF555E]">
+              PORTOFOLIO VIRTUAL IDX80
+            </span>
+            <h1 className="edusim-display text-xl sm:text-2xl font-extrabold text-[#182436] dark:text-white">
+              Masuk untuk Melihat Portofolio
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#52627A] dark:text-[#A1A1AA] leading-relaxed">
               Pantau kepemilikan saham virtual, alokasi sektor, laba/rugi, dan seluruh riwayat transaksi Anda setelah masuk akun.
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-2.5 justify-center">
+          <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-1">
             <button
               type="button"
               onClick={() =>
                 openAuthModal("login", { returnRoute: { tab: "portofolio" } })
               }
-              className="min-h-[44px] px-5 rounded-xl bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold cursor-pointer"
+              className="edusim-btn-primary min-h-[44px] px-5 text-xs font-bold cursor-pointer"
             >
               Masuk Akun
             </button>
@@ -149,7 +156,7 @@ export default function VirtualPortfolioPage({
               onClick={() =>
                 openAuthModal("register", { returnRoute: { tab: "portofolio" } })
               }
-              className="min-h-[44px] px-5 rounded-xl border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#151515] text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+              className="edusim-btn-secondary min-h-[44px] px-5 text-xs font-bold cursor-pointer"
             >
               Daftar Akun Baru
             </button>
@@ -159,65 +166,108 @@ export default function VirtualPortfolioPage({
     );
   }
 
+  const firstName = String(user?.name || "Investor").trim().split(/\s+/)[0] || "Investor";
+
   return (
-    <div className="max-w-[1440px] mx-auto space-y-5 pb-16">
-      <PortfolioMetricStrip
-        summary={summary}
-        isRefreshing={isLoadingSummary || isLoadingHistory}
-        onRefresh={handleRefresh}
-        onOpenSimulation={onOpenSimulation}
-        onOpenHealthScore={onOpenHealthScore}
-      />
-
-      {errorMsg && (
-        <div
-          role="alert"
-          className="rounded-xl bg-rose-50 dark:bg-[#2a0e12] border border-rose-200 dark:border-[#4c151c] p-4 flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-[#f87171]"
+    <div className="max-w-[1380px] mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 pb-20">
+      {/* Bar Mobile untuk Simulasi Pass */}
+      <div className="lg:hidden mb-4 flex items-center justify-between gap-2 pb-3 border-b border-[#182436]/15 dark:border-white/15">
+        <button
+          type="button"
+          onClick={() => setMobilePassOpen(true)}
+          className="edusim-btn-secondary min-h-[42px] px-3 text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
         >
-          <span>{errorMsg}</span>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-semibold cursor-pointer"
-          >
-            Coba Lagi
-          </button>
-        </div>
-      )}
+          <Menu className="w-4 h-4" aria-hidden="true" />
+          <span>Simulasi Pass</span>
+        </button>
+        <span className="edusim-mono text-xs font-bold text-[#182436] dark:text-white">
+          Portofolio Virtual
+        </span>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-5 min-w-0">
-          <PortfolioAllocationChart
-            sectorAllocation={summary?.sectorAllocation || []}
-            assetAllocation={summary?.assetAllocation || []}
+      <div className="flex flex-col lg:flex-row items-start gap-6 lg:gap-7">
+        <SimulationPassSidebar
+          activeTab="portofolio"
+          onNavigateTab={onNavigateTab}
+          cashBalance={summary?.virtualBalance ?? null}
+          ticketTitle={`${summary?.holdings?.length ?? 0} Emiten Aktif`}
+          ticketMeta="Alokasi & Riwayat Order"
+          mobileOpen={mobilePassOpen}
+          onCloseMobile={() => setMobilePassOpen(false)}
+        />
+
+        <div className="flex-1 min-w-0 w-full space-y-5">
+          <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1">
+            <div className="space-y-1 min-w-0">
+              <h1 className="edusim-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white leading-tight">
+                Portofolio, {firstName}.
+              </h1>
+              <p className="text-sm text-slate-500 dark:text-[#A1A1AA]">
+                Alokasi sektor, posisi lot, dan riwayat transaksimu.
+              </p>
+            </div>
+            <IdxSkylineIllustration className="w-52 sm:w-60 h-auto self-end" />
+          </header>
+
+          <PortfolioMetricStrip
+            summary={summary}
+            isRefreshing={isLoadingSummary || isLoadingHistory}
+            onRefresh={handleRefresh}
+            onOpenSimulation={onOpenSimulation}
+            onOpenHealthScore={onOpenHealthScore}
           />
-        </div>
 
-        <div className="lg:col-span-7 min-w-0">
-          <HoldingsTable
-            holdings={summary?.holdings || []}
-            onQuickTrade={handleQuickTrade}
-            onSelectStock={onSelectStock}
+          {errorMsg && (
+            <div
+              role="alert"
+              className="edusim-paper border-rose-500/50 bg-rose-50 dark:bg-[#240b0f] p-4 flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-[#f87171]"
+            >
+              <span>{errorMsg}</span>
+              <button
+                type="button"
+                onClick={handleRefresh}
+                className="edusim-btn-primary px-3 py-1.5 font-bold cursor-pointer"
+              >
+                Coba Lagi
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <div className="xl:col-span-5 min-w-0">
+              <PortfolioAllocationChart
+                sectorAllocation={summary?.sectorAllocation || []}
+                assetAllocation={summary?.assetAllocation || []}
+              />
+            </div>
+
+            <div className="xl:col-span-7 min-w-0">
+              <HoldingsTable
+                holdings={summary?.holdings || []}
+                onQuickTrade={handleQuickTrade}
+                onSelectStock={onSelectStock}
+              />
+            </div>
+          </div>
+
+          <TransactionHistoryTable
+            transactions={historyData.transactions}
+            pagination={historyData.pagination}
+            typeFilter={typeFilter}
+            onChangeTypeFilter={(nextType) => {
+              setTypeFilter(nextType);
+              setPage(1);
+            }}
+            symbolFilter={symbolFilter}
+            onChangeSymbolFilter={(nextSym) => {
+              setSymbolFilter(nextSym);
+              setPage(1);
+            }}
+            onChangePage={setPage}
+            isLoading={isLoadingHistory}
           />
         </div>
       </div>
-
-      <TransactionHistoryTable
-        transactions={historyData.transactions}
-        pagination={historyData.pagination}
-        typeFilter={typeFilter}
-        onChangeTypeFilter={(nextType) => {
-          setTypeFilter(nextType);
-          setPage(1);
-        }}
-        symbolFilter={symbolFilter}
-        onChangeSymbolFilter={(nextSym) => {
-          setSymbolFilter(nextSym);
-          setPage(1);
-        }}
-        onChangePage={setPage}
-        isLoading={isLoadingHistory}
-      />
 
       <VirtualTradingModal
         open={tradeModal.open}

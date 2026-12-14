@@ -46,7 +46,7 @@ export default function MarketWatchlistRail({
   return (
     <aside
       aria-label="Daftar emiten IDX80 untuk simulasi"
-      className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] overflow-hidden flex flex-col lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6.5rem)]"
+      className="edusim-paper overflow-hidden flex flex-col xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6.5rem)]"
     >
       <div className="p-3.5 border-b border-slate-200 dark:border-[#202020] space-y-2.5">
         <div className="flex items-center justify-between gap-2">

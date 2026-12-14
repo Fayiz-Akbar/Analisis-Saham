@@ -43,7 +43,7 @@ export default function HealthScoreGauge({
   return (
     <section
       aria-label="Meteran Audit Portfolio Health Score"
-      className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-6 flex flex-col items-center text-center space-y-5"
+      className="edusim-paper p-6 flex flex-col items-center text-center space-y-5"
     >
       <div className="w-full flex items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-slate-950 dark:text-white">

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronUp, History, Loader2, Send } from "lucide-react";
+import { PixelTicketEmblem } from "../../edusim/EduSimAssets";
 
 const formatAttemptDate = (iso) => {
   if (!iso) return "";
@@ -38,7 +39,7 @@ export default function QuizNavigatorSidebar({
       className="space-y-4 lg:sticky lg:top-24"
     >
       {/* Kartu Peta Soal */}
-      <section className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-5 space-y-4">
+      <section className="edusim-paper p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Peta Soal
@@ -98,7 +99,15 @@ export default function QuizNavigatorSidebar({
       </section>
 
       {/* Kartu Ringkasan Sesi & Aksi Kirim */}
-      <section className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-5 space-y-4">
+      <section className="edusim-paper p-5 space-y-4">
+        <div className="edusim-ticket px-3.5 py-2.5 flex items-center gap-2.5">
+          <PixelTicketEmblem variant="quiz" className="w-7 h-7" />
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold text-slate-800 dark:text-white">
+              Syarat Lulus · Min. {passingThreshold}%
+            </p>
+          </div>
+        </div>
         <div className="space-y-2.5 text-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="text-slate-500 dark:text-slate-400">Syarat Kelulusan</span>
@@ -126,10 +135,10 @@ export default function QuizNavigatorSidebar({
           type="button"
           disabled={isSubmittingQuiz}
           onClick={onSubmitQuiz}
-          className={`w-full min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
+          className={`w-full min-h-[44px] px-4 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 ${
             remainingCount === 0
-              ? "bg-[#e3252f] hover:bg-[#c91f28] text-white"
-              : "bg-slate-900 hover:bg-slate-800 dark:bg-[#1e1e1e] dark:hover:bg-[#282828] text-white border border-slate-800 dark:border-[#323232]"
+              ? "edusim-btn-primary"
+              : "edusim-btn-secondary"
           }`}
         >
           {isSubmittingQuiz ? (

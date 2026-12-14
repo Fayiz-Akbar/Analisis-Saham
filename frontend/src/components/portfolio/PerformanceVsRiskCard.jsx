@@ -25,7 +25,7 @@ export default function PerformanceVsRiskCard({ health }) {
   return (
     <section
       aria-label="Perbandingan indikator performa ROI dan risiko volatilitas"
-      className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-5 sm:p-6 space-y-5"
+      className="edusim-paper p-5 sm:p-6 space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-[#1c1c1c]">
         <h2 className="text-sm font-bold text-slate-950 dark:text-white">

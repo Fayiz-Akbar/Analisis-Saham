@@ -54,7 +54,7 @@ export default function CatalogModuleCard({
   const topicKey = resolveModuleIllustrationKey(mod);
 
   return (
-    <div className="group rounded-xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] hover:border-slate-400 dark:hover:border-[#3c414f] transition-colors overflow-hidden">
+    <div className="group edusim-paper edusim-card-interactive overflow-hidden">
       <div className="p-4 sm:p-5 flex items-start gap-4">
         <div className="hidden sm:flex pt-0.5">
           <CatalogTopicIllustration topicKey={topicKey} level={mod.level} />
@@ -153,9 +153,9 @@ export default function CatalogModuleCard({
       {isExpanded && mod.displayLessons.length > 0 && (
         <div
           id={`syllabus-${mod.id}`}
-          className="border-t border-slate-200 dark:border-[#242424] bg-slate-50/80 dark:bg-[#0c0d11] px-4 sm:px-5 py-3"
+          className="border-t border-[#182436]/15 dark:border-white/15 bg-[#F6F9FE] dark:bg-[#0c0d11] px-4 sm:px-5 py-3"
         >
-          <div className="divide-y divide-slate-200/70 dark:divide-[#1f222a] rounded-lg border border-slate-200 dark:border-[#242834] bg-white dark:bg-[#101010] overflow-hidden">
+          <div className="divide-y divide-[#182436]/10 dark:divide-white/10 rounded-[6px] border border-[#182436]/20 dark:border-white/15 bg-[#FFFDF7] dark:bg-[#101010] overflow-hidden">
             {mod.displayLessons.map((les) => {
               const done =
                 isAuthenticated && les.effectiveStatus === "COMPLETED";

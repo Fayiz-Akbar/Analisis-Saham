@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { ArrowLeft, Play, ShieldCheck, TrendingUp, TrendingDown } from "lucide-react";
+import { Menu, Play, TrendingUp, TrendingDown } from "lucide-react";
 import { simulationApi, stocksApi } from "../../services/apiClient";
+import { IdxSkylineIllustration } from "../edusim/EduSimAssets";
+import SimulationPassSidebar from "./SimulationPassSidebar";
 import DcaAccumulationChart from "./DcaAccumulationChart";
 
 const formatRp = (val) => `Rp ${Math.round(Number(val || 0)).toLocaleString("id-ID")}`;
@@ -29,6 +31,7 @@ export default function HistoricalSimulatorPage({ onNavigateTab }) {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [mobilePassOpen, setMobilePassOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -76,211 +79,207 @@ export default function HistoricalSimulatorPage({ onNavigateTab }) {
   const isGain = (result?.totalReturnAmount ?? 0) >= 0;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1 min-w-0">
-          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-[#8E8E93]">
-            <button
-              type="button"
-              onClick={() => onNavigateTab?.("simulasi")}
-              className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              Transaksi Virtual
-            </button>
-            <span>/</span>
-            <span className="text-slate-900 dark:text-white font-medium">Backtest Historis</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Backtest Investasi Historis (Lump Sum)
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-medium">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            Terisolasi dari Kas Virtual
-          </span>
-          <div className="inline-flex rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-100 dark:bg-[#141416] p-1">
-            <button
-              type="button"
-              onClick={() => onNavigateTab?.("simulasi-dca")}
-              className="px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-[#A1A1AA] hover:text-slate-900 dark:hover:text-white cursor-pointer"
-            >
-              DCA Bulanan
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigateTab?.("simulasi-historis")}
-              className="px-3 py-1.5 rounded-md text-xs font-semibold bg-white dark:bg-[#27272A] text-slate-900 dark:text-white shadow-sm cursor-pointer"
-            >
-              Backtest Historis
-            </button>
-          </div>
-        </div>
+    <div className="max-w-[1380px] mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 pb-20">
+      {/* Bar Mobile untuk Simulasi Pass */}
+      <div className="lg:hidden mb-4 flex items-center justify-between gap-2 pb-3 border-b border-[#182436]/15 dark:border-white/15">
+        <button
+          type="button"
+          onClick={() => setMobilePassOpen(true)}
+          className="edusim-btn-secondary min-h-[42px] px-3 text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+        >
+          <Menu className="w-4 h-4" aria-hidden="true" />
+          <span>Simulasi Pass</span>
+        </button>
+        <span className="edusim-mono text-xs font-bold text-[#182436] dark:text-white">
+          Backtest Historis
+        </span>
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-600 dark:text-rose-400">
-          {error}
-        </div>
-      )}
+      <div className="flex flex-col lg:flex-row items-start gap-6 lg:gap-7">
+        <SimulationPassSidebar
+          activeTab="simulasi-historis"
+          onNavigateTab={onNavigateTab}
+          ticketTitle="Backtest Lump Sum"
+          ticketMeta="Terisolasi dari kas virtual"
+          mobileOpen={mobilePassOpen}
+          onCloseMobile={() => setMobilePassOpen(false)}
+        />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <form
-          onSubmit={handleSubmit}
-          className="lg:col-span-4 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#101010] p-4 sm:p-5 space-y-4 min-w-0"
-        >
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">
-            Parameter Backtest Lump Sum
-          </h2>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="hist-symbol"
-              className="block text-xs font-medium text-slate-600 dark:text-[#8E8E93]"
-            >
-              Kode Saham BEI
-            </label>
-            <input
-              id="hist-symbol"
-              type="text"
-              list="hist-idx-stocks"
-              value={symbol}
-              onChange={(e) => setSymbol(e.target.value.toUpperCase())}
-              className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#18181B] text-sm font-mono uppercase text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-            />
-            <datalist id="hist-idx-stocks">
-              {stocksList.map((item) => (
-                <option key={item.symbol} value={item.symbol}>
-                  {item.name || item.symbol}
-                </option>
-              ))}
-            </datalist>
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="hist-capital"
-              className="block text-xs font-medium text-slate-600 dark:text-[#8E8E93]"
-            >
-              Modal Awal (Rp)
-            </label>
-            <input
-              id="hist-capital"
-              type="number"
-              min={100000}
-              step={100000}
-              value={initialCapital}
-              onChange={(e) => setInitialCapital(Number(e.target.value) || 0)}
-              className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#18181B] text-sm font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="hist-start"
-                className="block text-xs font-medium text-slate-600 dark:text-[#8E8E93]"
-              >
-                Tanggal Mulai
-              </label>
-              <input
-                id="hist-start"
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#18181B] text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-              />
+        <div className="flex-1 min-w-0 w-full space-y-6">
+          <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1">
+            <div className="space-y-1 min-w-0">
+              <h1 className="edusim-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white leading-tight">
+                Backtest Historis.
+              </h1>
+              <p className="text-sm text-slate-500 dark:text-[#A1A1AA]">
+                Uji imbal hasil Lump Sum berbasis data historis BEI.
+              </p>
             </div>
+            <IdxSkylineIllustration className="w-52 sm:w-60 h-auto self-end" />
+          </header>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="hist-end"
-                className="block text-xs font-medium text-slate-600 dark:text-[#8E8E93]"
-              >
-                Tanggal Akhir
-              </label>
-              <input
-                id="hist-end"
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#18181B] text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full h-11 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <Play className="w-4 h-4" />
-            {loading ? "Menghitung Backtest..." : "Jalankan Backtest"}
-          </button>
-        </form>
-
-        <div className="lg:col-span-8 space-y-5 min-w-0">
-          {result && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#101010] p-3.5 min-w-0">
-                <p className="text-[11px] text-slate-500 dark:text-[#8E8E93]">Modal Awal</p>
-                <p className="text-sm sm:text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1 truncate">
-                  {formatRp(result.initialCapital)}
-                </p>
-                <p className="text-[11px] font-mono text-slate-500 dark:text-[#8E8E93] mt-0.5">
-                  Sisa kas: {formatRp(result.remainingCash)}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#101010] p-3.5 min-w-0">
-                <p className="text-[11px] text-slate-500 dark:text-[#8E8E93]">Nilai Akhir</p>
-                <p className="text-sm sm:text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1 truncate">
-                  {formatRp(result.endingTotalValue)}
-                </p>
-                <p
-                  className={`text-[11px] font-mono tabular-nums font-medium mt-0.5 inline-flex items-center gap-1 ${
-                    isGain ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
-                  }`}
-                >
-                  {isGain ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                  {isGain ? "+" : ""}
-                  {result.totalReturnPct}%
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#101010] p-3.5 min-w-0">
-                <p className="text-[11px] text-slate-500 dark:text-[#8E8E93]">Lot Dibeli</p>
-                <p className="text-sm sm:text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
-                  {result.lotsPurchased} Lot
-                </p>
-                <p className="text-[11px] font-mono text-slate-500 dark:text-[#8E8E93] mt-0.5">
-                  {result.sharesPurchased?.toLocaleString("id-ID")} lbr
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#101010] p-3.5 min-w-0">
-                <p className="text-[11px] text-slate-500 dark:text-[#8E8E93]">Harga Entry -&gt; Exit</p>
-                <p className="text-sm sm:text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1 truncate">
-                  {formatRp(result.entryPrice)} -&gt; {formatRp(result.exitPrice)}
-                </p>
-                <p className="text-[11px] font-mono text-slate-500 dark:text-[#8E8E93] mt-0.5">
-                  {result.actualEntryDate} s/d {result.actualExitDate}
-                </p>
-              </div>
+          {error && (
+            <div className="edusim-paper border-rose-500/50 bg-rose-50 dark:bg-[#240b0f] px-4 py-3 text-xs text-rose-700 dark:text-rose-300">
+              {error}
             </div>
           )}
 
-          <DcaAccumulationChart
-            data={result?.timeline || []}
-            title={`Performa Backtest ${result?.symbol || symbol} (${result?.actualEntryDate || startDate} s/d ${result?.actualExitDate || endDate})`}
-            dateKey="date"
-            depositedKey="investedModal"
-            portfolioKey="portfolioValue"
-            accentColor="#3B82F6"
-          />
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <form
+              onSubmit={handleSubmit}
+              className="xl:col-span-4 edusim-paper p-4 sm:p-5 space-y-4 min-w-0"
+            >
+              <h2 className="edusim-heading text-sm font-bold text-[#182436] dark:text-white tracking-tight">
+                Parameter Backtest Lump Sum
+              </h2>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="hist-symbol"
+                  className="block text-xs font-medium text-[#52627A] dark:text-[#A1A1AA]"
+                >
+                  Kode Saham BEI
+                </label>
+                <input
+                  id="hist-symbol"
+                  type="text"
+                  list="hist-idx-stocks"
+                  value={symbol}
+                  onChange={(e) => setSymbol(e.target.value.toUpperCase())}
+                  className="w-full h-10 px-3 rounded-[6px] border-[1.5px] border-[#182436]/25 dark:border-white/20 bg-white dark:bg-[#161616] text-sm edusim-mono uppercase text-[#182436] dark:text-white focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#E3252F]"
+                />
+                <datalist id="hist-idx-stocks">
+                  {stocksList.map((item) => (
+                    <option key={item.symbol} value={item.symbol}>
+                      {item.name || item.symbol}
+                    </option>
+                  ))}
+                </datalist>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="hist-capital"
+                  className="block text-xs font-medium text-[#52627A] dark:text-[#A1A1AA]"
+                >
+                  Modal Awal (Rp)
+                </label>
+                <input
+                  id="hist-capital"
+                  type="number"
+                  min={100000}
+                  step={100000}
+                  value={initialCapital}
+                  onChange={(e) => setInitialCapital(Number(e.target.value) || 0)}
+                  className="w-full h-10 px-3 rounded-[6px] border-[1.5px] border-[#182436]/25 dark:border-white/20 bg-white dark:bg-[#161616] text-sm edusim-mono tabular-nums text-[#182436] dark:text-white focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#E3252F]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="hist-start"
+                    className="block text-xs font-medium text-[#52627A] dark:text-[#A1A1AA]"
+                  >
+                    Tanggal Mulai
+                  </label>
+                  <input
+                    id="hist-start"
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="w-full h-10 px-3 rounded-[6px] border-[1.5px] border-[#182436]/25 dark:border-white/20 bg-white dark:bg-[#161616] text-xs edusim-mono text-[#182436] dark:text-white focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#E3252F]"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="hist-end"
+                    className="block text-xs font-medium text-[#52627A] dark:text-[#A1A1AA]"
+                  >
+                    Tanggal Akhir
+                  </label>
+                  <input
+                    id="hist-end"
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="w-full h-10 px-3 rounded-[6px] border-[1.5px] border-[#182436]/25 dark:border-white/20 bg-white dark:bg-[#161616] text-xs edusim-mono text-[#182436] dark:text-white focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#E3252F]"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="edusim-btn-primary w-full h-11 disabled:opacity-60 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Play className="w-4 h-4" />
+                {loading ? "Menghitung Backtest..." : "Jalankan Backtest"}
+              </button>
+            </form>
+
+            <div className="xl:col-span-8 space-y-5 min-w-0">
+              {result && (
+                <div className="edusim-stagger grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="edusim-paper p-3.5 min-w-0">
+                    <p className="text-[11px] text-[#52627A] dark:text-[#A1A1AA]">Modal Awal</p>
+                    <p className="text-sm sm:text-base font-bold edusim-mono tabular-nums text-[#182436] dark:text-white mt-1 truncate">
+                      {formatRp(result.initialCapital)}
+                    </p>
+                    <p className="text-[11px] edusim-mono text-[#52627A] dark:text-[#A1A1AA] mt-0.5 truncate">
+                      Sisa kas: {formatRp(result.remainingCash)}
+                    </p>
+                  </div>
+
+                  <div className="edusim-paper p-3.5 min-w-0">
+                    <p className="text-[11px] text-[#52627A] dark:text-[#A1A1AA]">Nilai Akhir</p>
+                    <p className="text-sm sm:text-base font-bold edusim-mono tabular-nums text-[#182436] dark:text-white mt-1 truncate">
+                      {formatRp(result.endingTotalValue)}
+                    </p>
+                    <p
+                      className={`text-[11px] edusim-mono tabular-nums font-bold mt-0.5 inline-flex items-center gap-1 ${
+                        isGain ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"
+                      }`}
+                    >
+                      {isGain ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                      {isGain ? "+" : ""}
+                      {result.totalReturnPct}%
+                    </p>
+                  </div>
+
+                  <div className="edusim-paper p-3.5 min-w-0">
+                    <p className="text-[11px] text-[#52627A] dark:text-[#A1A1AA]">Lot Dibeli</p>
+                    <p className="text-sm sm:text-base font-bold edusim-mono tabular-nums text-[#182436] dark:text-white mt-1">
+                      {result.lotsPurchased} Lot
+                    </p>
+                    <p className="text-[11px] edusim-mono text-[#52627A] dark:text-[#A1A1AA] mt-0.5">
+                      {result.sharesPurchased?.toLocaleString("id-ID")} lbr
+                    </p>
+                  </div>
+
+                  <div className="edusim-paper p-3.5 min-w-0">
+                    <p className="text-[11px] text-[#52627A] dark:text-[#A1A1AA]">Harga Entry -&gt; Exit</p>
+                    <p className="text-sm sm:text-base font-bold edusim-mono tabular-nums text-[#182436] dark:text-white mt-1 truncate">
+                      {formatRp(result.entryPrice)} -&gt; {formatRp(result.exitPrice)}
+                    </p>
+                    <p className="text-[11px] edusim-mono text-[#52627A] dark:text-[#A1A1AA] mt-0.5 truncate">
+                      {result.actualEntryDate} s/d {result.actualExitDate}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <DcaAccumulationChart
+                data={result?.timeline || []}
+                title={`Performa Backtest ${result?.symbol || symbol} (${result?.actualEntryDate || startDate} s/d ${result?.actualExitDate || endDate})`}
+                dateKey="date"
+                depositedKey="investedModal"
+                portfolioKey="portfolioValue"
+                accentColor="#3B82F6"
+              />
+            </div>
+          </div>
         </div>
       </div>
     </div>

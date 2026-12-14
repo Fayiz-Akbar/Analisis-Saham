@@ -15,17 +15,17 @@ function OptionButton({ option, isSelected, onSelect }) {
       role="radio"
       aria-checked={isSelected}
       onClick={() => onSelect(option.key)}
-      className={`group w-full min-h-[64px] px-4 sm:px-5 py-4 rounded-xl border text-left flex items-start gap-4 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
+      className={`group w-full min-h-[64px] px-4 sm:px-5 py-4 rounded-2xl border text-left flex items-start gap-4 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F06055] dark:focus-visible:ring-[#E3252F] ${
         isSelected
-          ? "bg-slate-950/[0.04] dark:bg-white/[0.06] border-slate-950 dark:border-white text-slate-950 dark:text-white"
-          : "bg-white dark:bg-[#121212] border-slate-200 dark:border-[#242424] text-slate-800 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-50/70 dark:hover:bg-[#171717]"
+          ? "bg-sky-50/80 dark:bg-[#E3252F]/15 border-[#3B82F6] dark:border-[#E3252F] text-slate-900 dark:text-white shadow-xs"
+          : "bg-white/80 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-[#E4E4E7] hover:border-slate-300 dark:hover:border-white/25"
       }`}
     >
       <span
-        className={`w-9 h-9 rounded-lg border text-sm font-mono font-bold flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+        className={`w-9 h-9 rounded-xl border text-sm edusim-mono font-bold flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
           isSelected
-            ? "bg-[#e3252f] border-[#e3252f] text-white"
-            : "bg-slate-50 dark:bg-[#191919] border-slate-200 dark:border-[#2d2d2d] text-slate-700 dark:text-slate-300 group-hover:border-slate-400 dark:group-hover:border-slate-500"
+            ? "bg-[#3B82F6] dark:bg-[#E3252F] border-transparent text-white"
+            : "bg-slate-50 dark:bg-white/[0.05] border-slate-200 dark:border-white/12 text-slate-700 dark:text-slate-300"
         }`}
       >
         {option.key}
@@ -130,7 +130,7 @@ export default function QuizQuestionCanvas({
       {/* Kanvas soal utama */}
       <article
         id={`quiz-question-${activeQuestion.id}`}
-        className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-5 sm:p-8 lg:p-10 space-y-7"
+        className="edusim-paper p-5 sm:p-8 lg:p-10 space-y-7"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-slate-100 dark:border-[#1d1d1d]">
           <div className="flex items-center gap-3">

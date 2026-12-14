@@ -214,9 +214,9 @@ export default function LearningLessonReader({
       lessonContext?.nextModule?.isUnlocked !== false);
 
   return (
-    <article className="flex-1 min-w-0 rounded-xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222]">
+    <article className="flex-1 min-w-0 edusim-paper">
       {/* Top Bar Lengket dengan Akses Cepat Tanya Tutor */}
-      <div className="sticky top-14 lg:top-16 z-20 rounded-t-xl px-5 sm:px-8 py-3 border-b border-slate-200/90 dark:border-[#22242d] bg-white/95 dark:bg-[#0e0e0e]/95 backdrop-blur-xs flex items-center justify-between gap-3">
+      <div className="sticky top-14 lg:top-16 z-20 rounded-t-[10px] px-5 sm:px-8 py-3 border-b border-[#182436]/15 dark:border-white/15 bg-[#FFFDF7]/95 dark:bg-[#101010]/95 backdrop-blur-xs flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -261,7 +261,7 @@ export default function LearningLessonReader({
             <button
               type="button"
               onClick={onOpenTutor}
-              className="min-h-[36px] px-3.5 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white font-sans text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+              className="edusim-btn-primary min-h-[36px] px-3.5 font-sans text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Tanya Tutor</span>
@@ -272,8 +272,8 @@ export default function LearningLessonReader({
 
       {/* Isi Artikel */}
       <div className="p-5 sm:p-8 space-y-6">
-        <header className="space-y-3 pb-5 border-b border-slate-100 dark:border-[#1c1c1c]">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
+        <header className="space-y-3 pb-5 border-b border-[#182436]/15 dark:border-white/15">
+          <h1 className="edusim-display text-xl sm:text-2xl font-extrabold text-[#182436] dark:text-white leading-snug">
             {displayTitle}
           </h1>
 

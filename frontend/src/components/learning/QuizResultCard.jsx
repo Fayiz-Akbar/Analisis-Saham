@@ -1,5 +1,6 @@
 import React from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock, RotateCcw } from "lucide-react";
+import { InvestMascotIllustration } from "../edusim/EduSimAssets";
 
 const formatDuration = (seconds = 0) => {
   const safe = Math.max(0, Number(seconds) || 0);
@@ -27,14 +28,19 @@ export default function QuizResultCard({
   return (
     <section
       aria-label="Hasil skor evaluasi deterministik"
-      className={`rounded-2xl border p-5 sm:p-7 space-y-5 ${
+      className={`edusim-paper p-5 sm:p-7 space-y-5 ${
         passed
-          ? "bg-emerald-50/70 dark:bg-[#062c19]/45 border-emerald-200 dark:border-[#0e4429]"
-          : "bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60"
+          ? "border-emerald-600/60 dark:border-emerald-500/40"
+          : "border-amber-600/60 dark:border-[#E3252F]/50"
       }`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4 min-w-0">
+          <InvestMascotIllustration
+            variant={passed ? "trophy" : "scholar"}
+            className="w-20 h-20 sm:w-24 sm:h-24"
+          />
+          <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border text-[11px] font-semibold ${
@@ -52,9 +58,10 @@ export default function QuizResultCard({
             </span>
           </div>
 
-          <h2 className="text-lg sm:text-xl font-bold text-slate-950 dark:text-white tracking-tight">
+          <h2 className="edusim-display text-lg sm:text-xl font-extrabold text-[#182436] dark:text-white tracking-tight">
             Skor Evaluasi Sistem
           </h2>
+          </div>
         </div>
 
         <div className="text-right">

@@ -28,7 +28,7 @@ export default function DcaParametersForm({
   return (
     <form
       onSubmit={handleFormSubmit}
-      className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#101010] p-4 sm:p-5 space-y-4"
+      className="edusim-paper p-4 sm:p-5 space-y-4"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">
@@ -112,8 +112,8 @@ export default function DcaParametersForm({
               onClick={() => onMonthlyAmountChange(preset)}
               className={`px-2 py-1 rounded text-[11px] font-mono tabular-nums transition-colors ${
                 Number(monthlyAmount) === preset
-                  ? "bg-blue-600 text-white"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-[#A1A1AA] dark:hover:bg-white/[0.12]"
+                  ? "bg-[#3B82F6] dark:bg-[#E3252F] text-white font-semibold"
+                  : "bg-slate-100/90 text-slate-600 hover:bg-slate-200/80 dark:bg-white/[0.06] dark:text-[#A1A1AA] dark:hover:bg-white/[0.12]"
               }`}
             >
               Rp {(preset / 1000000 >= 1 ? `${preset / 1000000} Jt` : `${preset / 1000} Rb`)}
@@ -176,18 +176,15 @@ export default function DcaParametersForm({
             onChange={(e) =>
               onExecutionDayChange(Math.min(28, Math.max(1, Number(e.target.value) || 1)))
             }
-            className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#18181B] text-sm font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/[0.1] bg-slate-50/80 dark:bg-[#18181B] text-sm font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
           />
-          <p className="text-[11px] text-slate-500 dark:text-[#8E8E93]">
-            Hari libur bursa otomatis bergeser ke hari bursa berikutnya.
-          </p>
         </div>
       </div>
 
       <button
         type="submit"
         disabled={loading}
-        className="w-full h-11 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+        className="edusim-btn-primary w-full h-11 disabled:opacity-60 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
       >
         <Play className="w-4 h-4" />
         {loading ? "Menjalankan Simulasi..." : "Jalankan Simulasi DCA"}
