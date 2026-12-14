@@ -3,9 +3,27 @@ import { Menu, Play, TrendingUp, TrendingDown } from "lucide-react";
 import { simulationApi, stocksApi } from "../../services/apiClient";
 import { IdxSkylineIllustration } from "../edusim/EduSimAssets";
 import SimulationPassSidebar from "./SimulationPassSidebar";
+import StockSymbolCombobox from "./StockSymbolCombobox";
 import DcaAccumulationChart from "./DcaAccumulationChart";
 
-const formatRp = (val) => `Rp ${Math.round(Number(val || 0)).toLocaleString("id-ID")}`;
+const formatRp = (val) => {
+  const num = Math.round(Number(val || 0));
+  const sign = num < 0 ? "-" : "";
+  return `${sign}Rp ${Math.abs(num).toLocaleString("id-ID")}`;
+};
+
+const formatDateId = (iso) => {
+  if (!iso) return "-";
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }).format(new Date(`${String(iso).slice(0, 10)}T00:00:00`));
+  } catch {
+    return String(iso).slice(0, 10);
+  }
+};
 
 const defaultDates = () => {
   const end = new Date();
@@ -140,21 +158,13 @@ export default function HistoricalSimulatorPage({ onNavigateTab }) {
                 >
                   Kode Saham BEI
                 </label>
-                <input
+                <StockSymbolCombobox
                   id="hist-symbol"
-                  type="text"
-                  list="hist-idx-stocks"
-                  value={symbol}
-                  onChange={(e) => setSymbol(e.target.value.toUpperCase())}
-                  className="w-full h-10 px-3 rounded-[6px] border-[1.5px] border-[#182436]/25 dark:border-white/20 bg-white dark:bg-[#161616] text-sm edusim-mono uppercase text-[#182436] dark:text-white focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#E3252F]"
+                  symbol={symbol}
+                  onSelectSymbol={setSymbol}
+                  stocksList={stocksList}
+                  placeholder="Cari kode atau nama emiten BEI..."
                 />
-                <datalist id="hist-idx-stocks">
-                  {stocksList.map((item) => (
-                    <option key={item.symbol} value={item.symbol}>
-                      {item.name || item.symbol}
-                    </option>
-                  ))}
-                </datalist>
               </div>
 
               <div className="space-y-1.5">
@@ -221,50 +231,74 @@ export default function HistoricalSimulatorPage({ onNavigateTab }) {
 
             <div className="xl:col-span-8 space-y-5 min-w-0">
               {result && (
-                <div className="edusim-stagger grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="edusim-paper p-3.5 min-w-0">
-                    <p className="text-[11px] text-[#52627A] dark:text-[#A1A1AA]">Modal Awal</p>
-                    <p className="text-sm sm:text-base font-bold edusim-mono tabular-nums text-[#182436] dark:text-white mt-1 truncate">
+                <div className="edusim-stagger grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="edusim-paper p-4 min-w-0 space-y-1">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-[#A1A1AA]">
+                      Modal Awal
+                    </p>
+                    <p className="text-lg font-extrabold edusim-mono tabular-nums text-slate-900 dark:text-white leading-tight">
                       {formatRp(result.initialCapital)}
                     </p>
-                    <p className="text-[11px] edusim-mono text-[#52627A] dark:text-[#A1A1AA] mt-0.5 truncate">
+                    <p className="text-xs edusim-mono tabular-nums text-slate-500 dark:text-[#A1A1AA]">
                       Sisa kas: {formatRp(result.remainingCash)}
                     </p>
                   </div>
 
-                  <div className="edusim-paper p-3.5 min-w-0">
-                    <p className="text-[11px] text-[#52627A] dark:text-[#A1A1AA]">Nilai Akhir</p>
-                    <p className="text-sm sm:text-base font-bold edusim-mono tabular-nums text-[#182436] dark:text-white mt-1 truncate">
-                      {formatRp(result.endingTotalValue)}
+                  <div className="edusim-paper p-4 min-w-0 space-y-1">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-[#A1A1AA]">
+                      Nilai Akhir
                     </p>
-                    <p
-                      className={`text-[11px] edusim-mono tabular-nums font-bold mt-0.5 inline-flex items-center gap-1 ${
-                        isGain ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"
-                      }`}
-                    >
-                      {isGain ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                      {isGain ? "+" : ""}
-                      {result.totalReturnPct}%
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <p className="text-lg font-extrabold edusim-mono tabular-nums text-slate-900 dark:text-white leading-tight">
+                        {formatRp(result.endingTotalValue)}
+                      </p>
+                      <span
+                        className={`text-xs edusim-mono tabular-nums font-bold inline-flex items-center gap-1 ${
+                          isGain
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {isGain ? (
+                          <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        {isGain ? "+" : ""}
+                        {result.totalReturnPct}%
+                      </span>
+                    </div>
+                    <p className="text-xs edusim-mono tabular-nums text-slate-500 dark:text-[#A1A1AA]">
+                      Selisih: {result.totalReturnAmount > 0 ? "+" : ""}
+                      {formatRp(result.totalReturnAmount)}
                     </p>
                   </div>
 
-                  <div className="edusim-paper p-3.5 min-w-0">
-                    <p className="text-[11px] text-[#52627A] dark:text-[#A1A1AA]">Lot Dibeli</p>
-                    <p className="text-sm sm:text-base font-bold edusim-mono tabular-nums text-[#182436] dark:text-white mt-1">
+                  <div className="edusim-paper p-4 min-w-0 space-y-1">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-[#A1A1AA]">
+                      Lot Dibeli
+                    </p>
+                    <p className="text-lg font-extrabold edusim-mono tabular-nums text-slate-900 dark:text-white leading-tight">
                       {result.lotsPurchased} Lot
                     </p>
-                    <p className="text-[11px] edusim-mono text-[#52627A] dark:text-[#A1A1AA] mt-0.5">
-                      {result.sharesPurchased?.toLocaleString("id-ID")} lbr
+                    <p className="text-xs edusim-mono tabular-nums text-slate-500 dark:text-[#A1A1AA]">
+                      {result.sharesPurchased?.toLocaleString("id-ID")} lembar saham
                     </p>
                   </div>
 
-                  <div className="edusim-paper p-3.5 min-w-0">
-                    <p className="text-[11px] text-[#52627A] dark:text-[#A1A1AA]">Harga Entry -&gt; Exit</p>
-                    <p className="text-sm sm:text-base font-bold edusim-mono tabular-nums text-[#182436] dark:text-white mt-1 truncate">
-                      {formatRp(result.entryPrice)} -&gt; {formatRp(result.exitPrice)}
+                  <div className="edusim-paper p-4 min-w-0 space-y-1">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-[#A1A1AA]">
+                      Harga Entry → Exit
                     </p>
-                    <p className="text-[11px] edusim-mono text-[#52627A] dark:text-[#A1A1AA] mt-0.5 truncate">
-                      {result.actualEntryDate} s/d {result.actualExitDate}
+                    <p className="text-lg font-extrabold edusim-mono tabular-nums text-slate-900 dark:text-white leading-tight flex flex-wrap items-center gap-1.5">
+                      <span>{formatRp(result.entryPrice)}</span>
+                      <span className="text-slate-400 dark:text-[#71717A]" aria-hidden="true">
+                        →
+                      </span>
+                      <span>{formatRp(result.exitPrice)}</span>
+                    </p>
+                    <p className="text-xs edusim-mono tabular-nums text-slate-500 dark:text-[#A1A1AA]">
+                      {formatDateId(result.actualEntryDate)} – {formatDateId(result.actualExitDate)}
                     </p>
                   </div>
                 </div>

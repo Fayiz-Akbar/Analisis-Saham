@@ -7,7 +7,11 @@ import DcaParametersForm from "./DcaParametersForm";
 import DcaAccumulationChart from "./DcaAccumulationChart";
 import DcaMonthlyBreakdownTable from "./DcaMonthlyBreakdownTable";
 
-const formatRp = (val) => `Rp ${Math.round(Number(val || 0)).toLocaleString("id-ID")}`;
+const formatRp = (val) => {
+  const num = Math.round(Number(val || 0));
+  const sign = num < 0 ? "-" : "";
+  return `${sign}Rp ${Math.abs(num).toLocaleString("id-ID")}`;
+};
 
 /**
  * Halaman Simulasi Dollar Cost Averaging (DCA) berbasis data historis BEI.
@@ -133,56 +137,76 @@ export default function DcaSimulatorPage({ onNavigateTab }) {
             <div className="xl:col-span-8 space-y-5 min-w-0">
               {/* KPI Summary Strip */}
               {summary && (
-                <div className="edusim-stagger grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="edusim-paper p-3.5 min-w-0">
-                    <p className="text-[11px] text-[#52627A] dark:text-[#A1A1AA]">Total Modal Disetor</p>
-                    <p className="text-sm sm:text-base font-bold edusim-mono tabular-nums text-[#182436] dark:text-white mt-1 truncate">
+                <div className="edusim-stagger grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="edusim-paper p-4 min-w-0 space-y-1">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-[#A1A1AA]">
+                      Total Modal Disetor
+                    </p>
+                    <p className="text-lg font-extrabold edusim-mono tabular-nums text-slate-900 dark:text-white leading-tight">
                       {formatRp(summary.totalDeposited)}
                     </p>
-                    <p className="text-[11px] edusim-mono text-[#52627A] dark:text-[#A1A1AA] mt-0.5 truncate">
-                      Rollover: {formatRp(summary.endingRolloverCash)}
+                    <p className="text-xs edusim-mono tabular-nums text-slate-500 dark:text-[#A1A1AA]">
+                      Sisa rollover: {formatRp(summary.endingRolloverCash)}
                     </p>
                   </div>
 
-                  <div className="edusim-paper p-3.5 min-w-0">
-                    <p className="text-[11px] text-[#52627A] dark:text-[#A1A1AA]">Nilai Akhir Portofolio</p>
-                    <p className="text-sm sm:text-base font-bold edusim-mono tabular-nums text-[#182436] dark:text-white mt-1 truncate">
-                      {formatRp(summary.endingTotalValue)}
+                  <div className="edusim-paper p-4 min-w-0 space-y-1">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-[#A1A1AA]">
+                      Nilai Akhir Portofolio
                     </p>
-                    <p
-                      className={`text-[11px] edusim-mono tabular-nums font-bold mt-0.5 inline-flex items-center gap-1 ${
-                        isGain ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"
-                      }`}
-                    >
-                      {isGain ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                      {isGain ? "+" : ""}
-                      {summary.totalReturnPct}%
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <p className="text-lg font-extrabold edusim-mono tabular-nums text-slate-900 dark:text-white leading-tight">
+                        {formatRp(summary.endingTotalValue)}
+                      </p>
+                      <span
+                        className={`text-xs edusim-mono tabular-nums font-bold inline-flex items-center gap-1 ${
+                          isGain
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {isGain ? (
+                          <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        {isGain ? "+" : ""}
+                        {summary.totalReturnPct}%
+                      </span>
+                    </div>
+                    <p className="text-xs edusim-mono tabular-nums text-slate-500 dark:text-[#A1A1AA]">
+                      Imbal hasil: {summary.totalReturnAmount > 0 ? "+" : ""}
+                      {formatRp(summary.totalReturnAmount)}
                     </p>
                   </div>
 
-                  <div className="edusim-paper p-3.5 min-w-0">
-                    <p className="text-[11px] text-[#52627A] dark:text-[#A1A1AA]">Akumulasi Lot BEI</p>
-                    <p className="text-sm sm:text-base font-bold edusim-mono tabular-nums text-[#182436] dark:text-white mt-1">
+                  <div className="edusim-paper p-4 min-w-0 space-y-1">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-[#A1A1AA]">
+                      Akumulasi Lot BEI
+                    </p>
+                    <p className="text-lg font-extrabold edusim-mono tabular-nums text-slate-900 dark:text-white leading-tight">
                       {summary.totalLots} Lot
                     </p>
-                    <p className="text-[11px] edusim-mono text-[#52627A] dark:text-[#A1A1AA] mt-0.5 truncate">
-                      Avg {formatRp(summary.averageCostPerShare)}/lbr
+                    <p className="text-xs edusim-mono tabular-nums text-slate-500 dark:text-[#A1A1AA]">
+                      Harga rata-rata {formatRp(summary.averageCostPerShare)}/lbr
                     </p>
                   </div>
 
-                  <div className="edusim-paper p-3.5 min-w-0">
-                    <p className="text-[11px] text-[#52627A] dark:text-[#A1A1AA]">vs Lump Sum Awal</p>
-                    <p className="text-sm sm:text-base font-bold edusim-mono tabular-nums text-[#182436] dark:text-white mt-1 truncate">
+                  <div className="edusim-paper p-4 min-w-0 space-y-1">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-[#A1A1AA]">
+                      vs Lump Sum Awal
+                    </p>
+                    <p className="text-lg font-extrabold edusim-mono tabular-nums text-slate-900 dark:text-white leading-tight">
                       {formatRp(lumpSum?.endingTotalValue)}
                     </p>
                     <p
-                      className={`text-[11px] edusim-mono tabular-nums mt-0.5 truncate ${
+                      className={`text-xs edusim-mono tabular-nums font-semibold ${
                         (lumpSum?.dcaAdvantageAmount ?? 0) >= 0
-                          ? "text-emerald-700 dark:text-emerald-400"
-                          : "text-amber-700 dark:text-amber-400"
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-amber-600 dark:text-amber-400"
                       }`}
                     >
-                      Selisih: {(lumpSum?.dcaAdvantageAmount ?? 0) >= 0 ? "+" : ""}
+                      Selisih DCA: {(lumpSum?.dcaAdvantageAmount ?? 0) > 0 ? "+" : ""}
                       {formatRp(lumpSum?.dcaAdvantageAmount)}
                     </p>
                   </div>

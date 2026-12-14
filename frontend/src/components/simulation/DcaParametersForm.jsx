@@ -1,5 +1,6 @@
 import React from "react";
 import { Play, Calendar, Coins, Layers } from "lucide-react";
+import StockSymbolCombobox from "./StockSymbolCombobox";
 
 const POPULAR_IDX_TICKERS = ["BBCA", "BBRI", "BMRI", "TLKM", "ASII", "ADRO", "ICBP", "UNVR"];
 const PERIOD_PRESETS = [6, 12, 24, 36];
@@ -47,23 +48,13 @@ export default function DcaParametersForm({
         >
           Kode Saham BEI
         </label>
-        <input
+        <StockSymbolCombobox
           id="dca-symbol-input"
-          type="text"
-          list="dca-idx-stocks"
-          value={symbol}
-          onChange={(e) => onSymbolChange(e.target.value.toUpperCase())}
-          placeholder="Contoh: BBCA"
-          maxLength={10}
-          className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#18181B] text-sm font-mono uppercase text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          symbol={symbol}
+          onSelectSymbol={onSymbolChange}
+          stocksList={stocksList}
+          placeholder="Cari kode atau nama emiten BEI..."
         />
-        <datalist id="dca-idx-stocks">
-          {stocksList.map((item) => (
-            <option key={item.symbol} value={item.symbol}>
-              {item.name || item.symbol}
-            </option>
-          ))}
-        </datalist>
 
         <div className="flex flex-wrap gap-1.5">
           {POPULAR_IDX_TICKERS.map((ticker) => {
