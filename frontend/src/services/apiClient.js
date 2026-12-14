@@ -303,6 +303,10 @@ export const portfolioApi = {
       signal: options.signal,
     });
   },
+  getHealthScore: (options = {}) =>
+    apiRequest("/portfolio/health-score", { signal: options.signal }),
+  recordSnapshot: () =>
+    apiRequest("/portfolio/snapshots/record", { method: "POST" }),
 };
 
 export const watchlistApi = {
