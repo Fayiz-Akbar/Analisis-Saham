@@ -8,7 +8,7 @@ import VirtualAccountStrip from "./VirtualAccountStrip";
 import VirtualOrderTicket from "./VirtualOrderTicket";
 import VirtualPortfolioTabs from "./VirtualPortfolioTabs";
 
-export default function VirtualTradingPage({ onSelectStock = null }) {
+export default function VirtualTradingPage({ onSelectStock = null, onNavigateTab = null }) {
   const { isAuthenticated, isLoading: isAuthLoading, openAuthModal } = useAuth();
   const [balanceData, setBalanceData] = useState(null);
   const [transactions, setTransactions] = useState([]);
@@ -210,6 +210,7 @@ export default function VirtualTradingPage({ onSelectStock = null }) {
         balanceData={balanceData}
         isRefreshing={isLoadingDesk || isLoadingQuote}
         onRefresh={triggerRefresh}
+        onOpenDcaSimulation={onNavigateTab ? () => onNavigateTab("simulasi-dca") : null}
       />
 
       {deskError && (

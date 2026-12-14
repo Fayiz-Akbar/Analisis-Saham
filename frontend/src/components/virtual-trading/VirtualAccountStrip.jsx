@@ -1,5 +1,5 @@
 import React from "react";
-import { RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
+import { BarChart3, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 
 const formatRupiah = (amount) => {
   const num = Number(amount) || 0;
@@ -20,6 +20,7 @@ export default function VirtualAccountStrip({
   balanceData,
   isRefreshing = false,
   onRefresh,
+  onOpenDcaSimulation = null,
 }) {
   const cash = Number(balanceData?.virtualBalance ?? 0);
   const stockValue = Number(balanceData?.totalStockMarketValue ?? 0);
@@ -48,17 +49,29 @@ export default function VirtualAccountStrip({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={onRefresh}
-          className="min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-[#272727] bg-slate-50 hover:bg-slate-100 dark:bg-[#151515] dark:hover:bg-[#1d1d1d] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
-        >
-          <RefreshCw
-            className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          <span>Segarkan Harga</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onOpenDcaSimulation && (
+            <button
+              type="button"
+              onClick={onOpenDcaSimulation}
+              className="min-h-[38px] px-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Backtest DCA &amp; Historis</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-[#272727] bg-slate-50 hover:bg-slate-100 dark:bg-[#151515] dark:hover:bg-[#1d1d1d] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            <span>Segarkan Harga</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-end pt-1">
