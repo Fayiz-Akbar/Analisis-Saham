@@ -142,7 +142,7 @@ export default function ModuleQuizPage({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#080808] text-slate-900 dark:text-slate-100 flex flex-col">
+    <div className="min-h-screen edusim-scope flex flex-col">
       <QuizHeaderBar
         moduleTitle={quizData?.module?.title}
         moduleLevel={quizData?.module?.level || quizData?.module?.difficultyLevel || moduleLevel}

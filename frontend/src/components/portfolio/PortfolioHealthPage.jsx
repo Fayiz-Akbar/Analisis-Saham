@@ -1,13 +1,19 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, Lock } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Menu } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { portfolioApi } from "../../services/apiClient";
+import { IdxSkylineIllustration, InvestMascotIllustration } from "../edusim/EduSimAssets";
+import SimulationPassSidebar from "../simulation/SimulationPassSidebar";
 import HealthScoreGauge from "./HealthScoreGauge";
 import PerformanceVsRiskCard from "./PerformanceVsRiskCard";
 import PortfolioVolatilityTrendChart from "./PortfolioVolatilityTrendChart";
 
-export default function PortfolioHealthPage({ onBackToPortfolio = null }) {
+export default function PortfolioHealthPage({
+  onBackToPortfolio = null,
+  onNavigateTab = null,
+}) {
   const { isAuthenticated, isLoading: isAuthLoading, openAuthModal } = useAuth();
+  const [mobilePassOpen, setMobilePassOpen] = useState(false);
   const [health, setHealth] = useState(null);
   const [refreshSeq, setRefreshSeq] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
@@ -64,25 +70,28 @@ export default function PortfolioHealthPage({ onBackToPortfolio = null }) {
 
   if (isAuthLoading) {
     return (
-      <div className="max-w-6xl mx-auto py-8 animate-pulse space-y-5">
-        <div className="h-12 w-72 rounded-xl bg-slate-200 dark:bg-[#1e1e1e]" />
-        <div className="h-80 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222]" />
+      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-pulse space-y-5">
+        <div className="h-12 w-72 edusim-paper" />
+        <div className="h-80 edusim-paper" />
       </div>
     );
   }
 
   if (!isAuthenticated) {
     return (
-      <div className="max-w-md mx-auto py-16 px-4">
-        <div className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-7 text-center space-y-5">
-          <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-[#181818] border border-slate-200 dark:border-[#2a2a2a] flex items-center justify-center mx-auto">
-            <Lock className="w-5 h-5 text-slate-700 dark:text-slate-300" aria-hidden="true" />
+      <div className="max-w-lg mx-auto py-14 px-4">
+        <div className="edusim-paper p-7 sm:p-8 text-center space-y-5">
+          <div className="flex justify-center">
+            <InvestMascotIllustration variant="trophy" className="w-24 h-24" />
           </div>
           <div className="space-y-2">
-            <h1 className="text-lg font-bold text-slate-950 dark:text-white">
-              Masuk untuk Audit Kesehatan Portofolio
+            <span className="edusim-mono text-[11px] font-bold uppercase tracking-widest text-[#1D4ED8] dark:text-[#FF555E]">
+              AUDIT KESEHATAN PORTOFOLIO
+            </span>
+            <h1 className="edusim-display text-xl sm:text-2xl font-extrabold text-[#182436] dark:text-white">
+              Masuk untuk Portfolio Health Score
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#52627A] dark:text-[#A1A1AA] leading-relaxed">
               Evaluasi Portfolio Health Score (PHS) menghitung rasio ROI dan volatilitas imbal hasil portofolio virtual Anda.
             </p>
           </div>
@@ -91,7 +100,7 @@ export default function PortfolioHealthPage({ onBackToPortfolio = null }) {
             onClick={() =>
               openAuthModal("login", { returnRoute: { tab: "portfolio-health" } })
             }
-            className="min-h-[44px] px-5 rounded-xl bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold cursor-pointer"
+            className="edusim-btn-primary min-h-[44px] px-5 text-xs font-bold cursor-pointer"
           >
             Masuk Akun
           </button>
@@ -101,77 +110,107 @@ export default function PortfolioHealthPage({ onBackToPortfolio = null }) {
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-16">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-[#222222]">
-        <div className="space-y-1">
-          {onBackToPortfolio && (
-            <button
-              type="button"
-              onClick={onBackToPortfolio}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Kembali ke Portofolio</span>
-            </button>
-          )}
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
-            Portfolio Health Score (PHS)
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Audit kuantitatif kesehatan portofolio virtual berdasarkan Return on Investment (ROI) dan volatilitas imbal hasil periodik.
-          </p>
-        </div>
+    <div className="max-w-[1380px] mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 pb-20">
+      {/* Bar Mobile untuk Simulasi Pass */}
+      <div className="lg:hidden mb-4 flex items-center justify-between gap-2 pb-3 border-b border-[#182436]/15 dark:border-white/15">
+        <button
+          type="button"
+          onClick={() => setMobilePassOpen(true)}
+          className="edusim-btn-secondary min-h-[42px] px-3 text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+        >
+          <Menu className="w-4 h-4" aria-hidden="true" />
+          <span>Simulasi Pass</span>
+        </button>
+        <span className="edusim-mono text-xs font-bold text-[#182436] dark:text-white">
+          Health Score (PHS)
+        </span>
       </div>
 
-      {errorMsg && (
-        <div
-          role="alert"
-          className="rounded-xl bg-rose-50 dark:bg-[#2a0e12] border border-rose-200 dark:border-[#4c151c] p-4 flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-[#f87171]"
-        >
-          <span>{errorMsg}</span>
-          <button
-            type="button"
-            onClick={() => setRefreshSeq((prev) => prev + 1)}
-            className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-semibold cursor-pointer"
-          >
-            Coba Lagi
-          </button>
-        </div>
-      )}
+      <div className="flex flex-col lg:flex-row items-start gap-6 lg:gap-7">
+        <SimulationPassSidebar
+          activeTab="portfolio-health"
+          onNavigateTab={onNavigateTab}
+          ticketTitle={
+            health?.score !== undefined ? `Skor PHS · ${Math.round(health.score)}/100` : "Audit PHS"
+          }
+          ticketProgress={health?.score !== undefined ? Math.round(health.score) : null}
+          ticketMeta="ROI & Volatilitas"
+          mobileOpen={mobilePassOpen}
+          onCloseMobile={() => setMobilePassOpen(false)}
+        />
 
-      {recordNotice && (
-        <div
-          role="status"
-          className="rounded-xl bg-emerald-50 dark:bg-[#062c19] border border-emerald-200 dark:border-[#0e4429] p-3.5 flex items-center gap-2 text-xs text-emerald-800 dark:text-[#34d399]"
-        >
-          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{recordNotice}</span>
-        </div>
-      )}
-
-      {isLoading && !health ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 animate-pulse">
-          <div className="lg:col-span-4 h-80 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222]" />
-          <div className="lg:col-span-8 h-80 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222]" />
-        </div>
-      ) : (
-        <>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div className="lg:col-span-4 min-w-0">
-              <HealthScoreGauge
-                health={health}
-                isRecording={isRecording}
-                onRecordSnapshot={handleRecordSnapshot}
-              />
+        <div className="flex-1 min-w-0 w-full space-y-6">
+          <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1">
+            <div className="space-y-1 min-w-0">
+              {onBackToPortfolio && (
+                <button
+                  type="button"
+                  onClick={onBackToPortfolio}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3B82F6] dark:text-[#FF555E] hover:underline cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Portofolio</span>
+                </button>
+              )}
+              <h1 className="edusim-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white leading-tight">
+                Kesehatan Portofolio.
+              </h1>
+              <p className="text-sm text-slate-500 dark:text-[#A1A1AA]">
+                Audit kuantitatif ROI dan volatilitas portofolio virtual.
+              </p>
             </div>
+            <IdxSkylineIllustration className="w-52 sm:w-60 h-auto self-end" />
+          </header>
 
-            <div className="lg:col-span-8 min-w-0 space-y-5">
-              <PerformanceVsRiskCard health={health} />
-              <PortfolioVolatilityTrendChart snapshots={health?.snapshots || []} />
+          {errorMsg && (
+            <div
+              role="alert"
+              className="edusim-paper border-rose-500/50 bg-rose-50 dark:bg-[#240b0f] p-4 flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-[#f87171]"
+            >
+              <span>{errorMsg}</span>
+              <button
+                type="button"
+                onClick={() => setRefreshSeq((prev) => prev + 1)}
+                className="edusim-btn-primary px-3 py-1.5 font-bold cursor-pointer"
+              >
+                Coba Lagi
+              </button>
             </div>
-          </div>
-        </>
-      )}
+          )}
+
+          {recordNotice && (
+            <div
+              role="status"
+              className="edusim-paper border-emerald-500/50 bg-emerald-50 dark:bg-[#062c19] p-3.5 flex items-center gap-2 text-xs text-emerald-800 dark:text-[#34d399]"
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{recordNotice}</span>
+            </div>
+          )}
+
+          {isLoading && !health ? (
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 animate-pulse">
+              <div className="xl:col-span-4 h-80 edusim-paper" />
+              <div className="xl:col-span-8 h-80 edusim-paper" />
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+              <div className="xl:col-span-4 min-w-0">
+                <HealthScoreGauge
+                  health={health}
+                  isRecording={isRecording}
+                  onRecordSnapshot={handleRecordSnapshot}
+                />
+              </div>
+
+              <div className="xl:col-span-8 min-w-0 space-y-5">
+                <PerformanceVsRiskCard health={health} />
+                <PortfolioVolatilityTrendChart snapshots={health?.snapshots || []} />
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

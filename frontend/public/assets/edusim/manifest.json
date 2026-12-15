@@ -1,0 +1,14 @@
+﻿{
+  "pack": "Investpedia EduSim Smooth Modern FinTech Vector Pack",
+  "version": "2.0.0",
+  "style": "Frosted Glassmorphism + Smooth Architectural Editorial Vectors (Zero Pixel Art)",
+  "assets": [
+    "idx-skyline-light.svg",
+    "idx-skyline-dark.svg",
+    "lot-matrix-visual.svg",
+    "spot-trading-candles.svg",
+    "spot-quiz-pass.svg",
+    "spot-dca-growth.svg",
+    "lanyard-clip.svg"
+  ]
+}

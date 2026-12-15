@@ -25,6 +25,37 @@ export const LEVEL_DETAILS = {
   },
 };
 
+/**
+ * Menentukan level belajar aktif pengguna secara dinamis:
+ * - Jika seluruh modul level Pemula tuntas & lulus kuis -> naik ke Level Menengah.
+ * - Jika seluruh modul level Menengah tuntas & lulus kuis -> naik ke Level Mahir.
+ * - Jika seluruh modul Mahir tuntas & lulus kuis -> Mahir · Tuntas.
+ */
+export const computeActiveLearningLevel = (modules = []) => {
+  const byLevel = { BEGINNER: [], INTERMEDIATE: [], ADVANCED: [] };
+  for (const mod of modules || []) {
+    const lvl = mod?.level || "BEGINNER";
+    if (byLevel[lvl]) byLevel[lvl].push(mod);
+  }
+
+  const isLevelCompletedAndPassed = (lvl) => {
+    const list = byLevel[lvl];
+    if (!list || list.length === 0) return false;
+    return list.every((m) => m.status === "COMPLETED" && Boolean(m.quizPassed));
+  };
+
+  if (!isLevelCompletedAndPassed("BEGINNER")) {
+    return { level: "BEGINNER", label: "Level Pemula", shortLabel: "Pemula", completedAll: false };
+  }
+  if (!isLevelCompletedAndPassed("INTERMEDIATE")) {
+    return { level: "INTERMEDIATE", label: "Level Menengah", shortLabel: "Menengah", completedAll: false };
+  }
+  if (!isLevelCompletedAndPassed("ADVANCED")) {
+    return { level: "ADVANCED", label: "Level Mahir", shortLabel: "Mahir", completedAll: false };
+  }
+  return { level: "ADVANCED", label: "Mahir · Tuntas", shortLabel: "Mahir", completedAll: true };
+};
+
 export const PROGRESS_META = {
   COMPLETED: {
     status: "COMPLETED",

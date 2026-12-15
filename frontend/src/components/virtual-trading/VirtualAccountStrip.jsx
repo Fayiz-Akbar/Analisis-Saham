@@ -36,7 +36,7 @@ export default function VirtualAccountStrip({
   return (
     <section
       aria-label="Ringkasan akun simulasi modal virtual"
-      className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-5 sm:p-6 space-y-4"
+      className="edusim-paper p-5 sm:p-6 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs">
@@ -54,7 +54,7 @@ export default function VirtualAccountStrip({
             <button
               type="button"
               onClick={onOpenDcaSimulation}
-              className="min-h-[38px] px-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="edusim-btn-primary min-h-[38px] px-3 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Backtest DCA &amp; Historis</span>
@@ -63,7 +63,7 @@ export default function VirtualAccountStrip({
           <button
             type="button"
             onClick={onRefresh}
-            className="min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-[#272727] bg-slate-50 hover:bg-slate-100 dark:bg-[#151515] dark:hover:bg-[#1d1d1d] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+            className="edusim-btn-secondary min-h-[38px] px-3 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`}

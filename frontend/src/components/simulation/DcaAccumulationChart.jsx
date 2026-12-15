@@ -56,7 +56,7 @@ export default function DcaAccumulationChart({
   accentColor = "#10B981",
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#101010] p-4 sm:p-5 min-w-0">
+    <div className="edusim-paper p-4 sm:p-5 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h3 className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">
           {title}

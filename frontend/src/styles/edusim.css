@@ -1,0 +1,341 @@
+/* ==========================================================================
+   INVESTPEDIA EDUSIM DESIGN SYSTEM (GLASSMORPHISM & MODERN FINTECH EDITORIAL)
+   Scoped exclusively to Modul Edukasi & Modul Simulasi (.edusim-scope)
+   Light Mode : Luminous pastel gradient + fine hairline grid + frosted glass cards
+   Dark Mode  : Obsidian Black (#080808) + Crisp White (#FFFFFF) + Crimson Red (#E3252F)
+   ========================================================================== */
+
+.edusim-scope {
+  --es-canvas: #f2f7fb;
+  --es-grid-line: rgba(148, 163, 184, 0.14);
+  --es-glass-bg: rgba(255, 255, 255, 0.72);
+  --es-glass-card: rgba(255, 255, 255, 0.88);
+  --es-glass-inset: rgba(248, 250, 252, 0.78);
+  --es-glass-border: rgba(255, 255, 255, 0.92);
+  --es-hairline: rgba(148, 163, 184, 0.22);
+  --es-ticket-bg: rgba(255, 232, 226, 0.76);
+  --es-ticket-border: rgba(244, 152, 138, 0.45);
+  --es-ink: #0f172a;
+  --es-ink-muted: #64748b;
+  --es-coral: #f06055;
+  --es-coral-hover: #e24e43;
+  --es-cobalt: #3b82f6;
+  --es-cobalt-hover: #2563eb;
+  --es-shadow-card: 0 12px 32px -12px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.03);
+  --es-shadow-glass: 0 20px 44px -16px rgba(15, 23, 42, 0.11), 0 4px 12px rgba(15, 23, 42, 0.04);
+
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--es-ink);
+  background-color: var(--es-canvas);
+  background-image:
+    linear-gradient(to right, var(--es-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--es-grid-line) 1px, transparent 1px),
+    radial-gradient(ellipse 60% 50% at 12% 10%, rgba(186, 230, 253, 0.45), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 62% 15%, rgba(254, 215, 198, 0.36), transparent 65%),
+    radial-gradient(ellipse 55% 55% at 92% 80%, rgba(187, 247, 208, 0.35), transparent 65%);
+  background-size: 28px 28px, 28px 28px, 100% 100%, 100% 100%, 100% 100%;
+  min-height: calc(100dvh - 104px);
+}
+
+.dark .edusim-scope {
+  --es-canvas: #080808;
+  --es-grid-line: rgba(255, 255, 255, 0.036);
+  --es-glass-bg: rgba(18, 18, 20, 0.72);
+  --es-glass-card: rgba(16, 16, 18, 0.86);
+  --es-glass-inset: rgba(255, 255, 255, 0.04);
+  --es-glass-border: rgba(255, 255, 255, 0.11);
+  --es-hairline: rgba(255, 255, 255, 0.09);
+  --es-ticket-bg: rgba(227, 37, 47, 0.12);
+  --es-ticket-border: rgba(227, 37, 47, 0.4);
+  --es-ink: #f8fafc;
+  --es-ink-muted: #a1a1aa;
+  --es-coral: #e3252f;
+  --es-coral-hover: #f0323c;
+  --es-cobalt: #e3252f;
+  --es-cobalt-hover: #f0323c;
+  --es-shadow-card: 0 14px 36px -14px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  --es-shadow-glass: 0 22px 48px -16px rgba(0, 0, 0, 0.82), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+
+  background-image:
+    linear-gradient(to right, var(--es-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--es-grid-line) 1px, transparent 1px),
+    radial-gradient(ellipse 52% 42% at 86% 10%, rgba(255, 255, 255, 0.045), transparent 65%),
+    radial-gradient(ellipse 46% 38% at 12% 84%, rgba(227, 37, 47, 0.06), transparent 65%);
+  background-size: 28px 28px, 28px 28px, 100% 100%, 100% 100%;
+}
+
+/* Typography helpers */
+.edusim-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.edusim-display,
+.edusim-heading {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: -0.025em;
+}
+
+/* Frosted Glassmorphism Lanyard Pass Sidebar */
+.edusim-pass {
+  background: var(--es-glass-bg);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid var(--es-glass-border);
+  box-shadow: var(--es-shadow-glass);
+  border-radius: 24px;
+}
+
+/* Soft Elevated Modern Glass/White Cards */
+.edusim-paper,
+.edusim-paper-ink {
+  background: var(--es-glass-card);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  border: 1px solid var(--es-hairline);
+  box-shadow: var(--es-shadow-card);
+  border-radius: 20px;
+}
+
+.dark .edusim-paper,
+.dark .edusim-paper-ink {
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+/* Soft Translucent Ticket Stub with Smooth Side Notches */
+.edusim-ticket {
+  position: relative;
+  background: var(--es-ticket-bg);
+  border: 1px solid var(--es-ticket-border);
+  border-radius: 14px;
+}
+
+.edusim-ticket::before,
+.edusim-ticket::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background-color: rgba(242, 247, 251, 0.95);
+  border: 1px solid var(--es-ticket-border);
+  transform: translateY(-50%);
+}
+
+.dark .edusim-ticket::before,
+.dark .edusim-ticket::after {
+  background-color: #121214;
+}
+
+.edusim-ticket::before {
+  left: -7px;
+  clip-path: inset(0 0 0 50%);
+}
+
+.edusim-ticket::after {
+  right: -7px;
+  clip-path: inset(0 50% 0 0);
+}
+
+/* Smooth Soft-Glow Action Buttons */
+.edusim-btn-primary {
+  background: linear-gradient(180deg, var(--es-coral) 0%, var(--es-coral-hover) 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 20px -6px rgba(240, 96, 85, 0.48);
+  border-radius: 12px;
+  transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
+}
+
+.dark .edusim-btn-primary {
+  background: linear-gradient(180deg, #ea2d37 0%, #c81d26 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 22px -6px rgba(227, 37, 47, 0.5);
+}
+
+.edusim-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+  box-shadow: 0 12px 24px -6px rgba(227, 37, 47, 0.52);
+}
+
+.edusim-btn-primary:active:not(:disabled) {
+  transform: translateY(0px);
+}
+
+.edusim-btn-cobalt {
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.45);
+  border-radius: 12px;
+  transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
+}
+
+.dark .edusim-btn-cobalt {
+  background: linear-gradient(180deg, #ea2d37 0%, #c81d26 100%);
+  box-shadow: 0 8px 20px -6px rgba(227, 37, 47, 0.45);
+}
+
+.edusim-btn-cobalt:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.edusim-btn-secondary {
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--es-ink);
+  border: 1px solid var(--es-hairline);
+  border-radius: 12px;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.dark .edusim-btn-secondary {
+  background: rgba(255, 255, 255, 0.05);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.edusim-btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(148, 163, 184, 0.42);
+}
+
+.dark .edusim-btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+/* ==========================================================================
+   SILKY MICRO-INTERACTIONS & PAGE TRANSITIONS (GPU transform + opacity only)
+   ========================================================================== */
+@keyframes edusim-fade-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes edusim-drawer-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes edusim-drawer-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes edusim-nav-pop {
+  from {
+    opacity: 0.65;
+    transform: scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.edusim-page-enter {
+  animation: edusim-fade-slide-up 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.edusim-stagger > * {
+  animation: edusim-fade-slide-up 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.edusim-stagger > *:nth-child(2) {
+  animation-delay: 45ms;
+}
+
+.edusim-stagger > *:nth-child(3) {
+  animation-delay: 90ms;
+}
+
+.edusim-stagger > *:nth-child(4) {
+  animation-delay: 135ms;
+}
+
+.edusim-drawer-backdrop {
+  animation: edusim-drawer-backdrop-in 180ms ease-out both;
+}
+
+.edusim-drawer-card {
+  animation: edusim-drawer-slide-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.edusim-nav-item {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+.edusim-nav-item:hover {
+  transform: translateX(2px);
+}
+
+.edusim-nav-item:active {
+  transform: scale(0.98);
+}
+
+.edusim-nav-item-active {
+  animation: edusim-nav-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.edusim-card-interactive {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, border-color 180ms ease;
+}
+
+.edusim-card-interactive:hover {
+  transform: translateY(-2px);
+}
+
+@keyframes edusim-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.edusim-orbit-ring {
+  transform-origin: 50% 50%;
+  animation: edusim-orbit-spin 12s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edusim-page-enter,
+  .edusim-stagger > *,
+  .edusim-drawer-backdrop,
+  .edusim-drawer-card,
+  .edusim-nav-item-active,
+  .edusim-orbit-ring {
+    animation: none !important;
+  }
+  .edusim-nav-item:hover,
+  .edusim-nav-item:active,
+  .edusim-card-interactive:hover {
+    transform: none !important;
+  }
+}

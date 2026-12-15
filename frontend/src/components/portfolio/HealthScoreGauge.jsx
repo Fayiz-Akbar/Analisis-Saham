@@ -1,128 +1,193 @@
 import React from "react";
-import { AlertTriangle, Camera, Loader2 } from "lucide-react";
+import { Camera, Check, CircleDot, Loader2 } from "lucide-react";
 
 const ZONE_META = {
   HIGH_RISK: {
     color: "#F43F5E",
     badgeClass:
-      "bg-rose-50 border-rose-200 text-rose-700 dark:bg-[#2a0e12] dark:border-[#4c151c] dark:text-[#f87171]",
+      "bg-rose-50 border-rose-200/80 text-rose-700 dark:bg-[#E3252F]/15 dark:border-[#E3252F]/40 dark:text-[#FF6B73]",
   },
   MODERATE_RISK: {
     color: "#F59E0B",
     badgeClass:
-      "bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/60 dark:border-amber-700/60 dark:text-amber-300",
+      "bg-amber-50 border-amber-200/80 text-amber-800 dark:bg-amber-950/50 dark:border-amber-700/50 dark:text-amber-300",
   },
   GOOD_HEALTH: {
-    color: "#22C55E",
+    color: "#10B981",
     badgeClass:
-      "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399]",
+      "bg-emerald-50 border-emerald-200/80 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-800/60 dark:text-[#34d399]",
   },
   EXCELLENT: {
     color: "#10B981",
     badgeClass:
-      "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399]",
+      "bg-emerald-50 border-emerald-200/80 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-800/60 dark:text-[#34d399]",
   },
 };
+
+const REQUIRED_SNAPSHOTS = 3;
 
 export default function HealthScoreGauge({
   health,
   isRecording = false,
   onRecordSnapshot,
 }) {
-  const isInsufficient = !health || health.status === "DATA_INSUFFICIENT" || health.phsScore === null;
-  const score = isInsufficient ? 0 : Math.max(0, Math.min(100, Number(health.phsScore) || 0));
+  const isInsufficient =
+    !health || health.status === "DATA_INSUFFICIENT" || health.phsScore === null;
+  const snapshotsCount = Math.max(0, Number(health?.snapshotsCount) || 0);
+  const clampedSnaps = Math.min(REQUIRED_SNAPSHOTS, snapshotsCount);
+  const remainingSnaps = Math.max(0, REQUIRED_SNAPSHOTS - clampedSnaps);
+  const readinessPct = Math.round((clampedSnaps / REQUIRED_SNAPSHOTS) * 100);
+
+  const score = isInsufficient
+    ? 0
+    : Math.max(0, Math.min(100, Number(health.phsScore) || 0));
   const zoneCode = health?.zone?.code || "MODERATE_RISK";
   const zoneMeta = ZONE_META[zoneCode] || ZONE_META.MODERATE_RISK;
 
-  const size = 180;
-  const strokeWidth = 14;
+  const size = 176;
+  const strokeWidth = 12;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference - (score / 100) * circumference;
+  const ringPercent = isInsufficient ? Math.max(readinessPct, 8) : score;
+  const dashOffset = circumference - (ringPercent / 100) * circumference;
+
+  const milestones = [
+    { step: 1, label: "Hari 1" },
+    { step: 2, label: "Hari 2" },
+    { step: 3, label: "Hari 3" },
+  ];
 
   return (
     <section
       aria-label="Meteran Audit Portfolio Health Score"
-      className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-6 flex flex-col items-center text-center space-y-5"
+      className="edusim-paper p-5 sm:p-6 flex flex-col items-center text-center space-y-5"
     >
       <div className="w-full flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-950 dark:text-white">
-          Portfolio Health Score (PHS)
+        <h2 className="edusim-heading text-sm font-extrabold text-slate-900 dark:text-white">
+          Skor Kesehatan (PHS)
         </h2>
-        <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-          n = {health?.periodReturnsCount ?? 0} periode
+        <span className="px-2.5 py-0.5 rounded-full bg-slate-100/90 dark:bg-white/[0.08] edusim-mono tabular-nums text-[11px] font-semibold text-slate-600 dark:text-[#D4D4D8]">
+          n = {health?.periodReturnsCount ?? 0}
         </span>
       </div>
 
-      {isInsufficient ? (
-        <div className="w-full py-6 px-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/50 space-y-3">
-          <div className="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-700/50 flex items-center justify-center mx-auto">
-            <AlertTriangle className="w-5 h-5 text-amber-700 dark:text-amber-300" aria-hidden="true" />
-          </div>
-          <div className="space-y-1.5">
-            <div className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-              Skor Komposit Belum Tersedia
-            </div>
-            <p className="text-xs sm:text-sm text-amber-900 dark:text-amber-200 leading-relaxed">
-              {health?.sufficiencyMessage ||
-                "Data riwayat belum mencukupi untuk evaluasi risiko (Minimal 2 periode imbal hasil)"}
-            </p>
-            <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80">
-              Saat ini tercatat {health?.snapshotsCount ?? 0} snapshot harian (dibutuhkan minimal 3 snapshot untuk menghasilkan 2 periode imbal hasil).
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-4 w-full flex flex-col items-center">
-          <div className="relative w-[180px] h-[180px] flex items-center justify-center">
-            <svg
-              width={size}
-              height={size}
-              viewBox={`0 0 ${size} ${size}`}
-              className="-rotate-90"
-              aria-hidden="true"
-            >
+      {/* Cincin Progres Kesiapan Data / Skor PHS */}
+      <div className="relative w-[176px] h-[176px] flex items-center justify-center">
+        <svg
+          width={size}
+          height={size}
+          viewBox={`0 0 ${size} ${size}`}
+          className="w-full h-full"
+          aria-hidden="true"
+        >
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={strokeWidth}
+            className="text-slate-200/75 dark:text-white/[0.08]"
+          />
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            fill="none"
+            stroke={isInsufficient ? undefined : zoneMeta.color}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={dashOffset}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            className={
+              isInsufficient
+                ? "stroke-[#F06055] dark:stroke-[#E3252F] transition-[stroke-dashoffset] duration-500 ease-out"
+                : "transition-[stroke-dashoffset] duration-500 ease-out"
+            }
+          />
+          {isInsufficient && (
+            <g className="edusim-orbit-ring">
               <circle
                 cx={size / 2}
-                cy={size / 2}
-                r={radius}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={strokeWidth}
-                className="text-slate-100 dark:text-[#1e1e1e]"
+                cy={strokeWidth / 2}
+                r="4"
+                className="fill-[#3B82F6] dark:fill-white"
               />
-              <circle
-                cx={size / 2}
-                cy={size / 2}
-                r={radius}
-                fill="none"
-                stroke={zoneMeta.color}
-                strokeWidth={strokeWidth}
-                strokeLinecap="round"
-                strokeDasharray={circumference}
-                strokeDashoffset={dashOffset}
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-4xl font-extrabold font-mono tabular-nums text-slate-950 dark:text-white leading-none">
+            </g>
+          )}
+        </svg>
+
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          {isInsufficient ? (
+            <>
+              <span className="edusim-mono tabular-nums text-3xl font-extrabold text-slate-900 dark:text-white leading-none">
+                {clampedSnaps}/{REQUIRED_SNAPSHOTS}
+              </span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-[#A1A1AA] mt-1.5">
+                Snapshot Harian
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="edusim-mono tabular-nums text-4xl font-extrabold text-slate-900 dark:text-white leading-none">
                 {score}
               </span>
-              <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500 mt-1">
+              <span className="edusim-mono text-[11px] font-semibold text-slate-400 dark:text-[#A1A1AA] mt-1">
                 / 100
               </span>
-            </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {isInsufficient ? (
+        <div className="w-full space-y-4">
+          {/* Stepper 3 Hari Menuju Pembukaan Skor PHS */}
+          <div className="grid grid-cols-3 gap-2">
+            {milestones.map((m) => {
+              const done = clampedSnaps >= m.step;
+              const isNext = clampedSnaps + 1 === m.step;
+              return (
+                <div
+                  key={m.step}
+                  className={`rounded-xl px-2 py-2.5 border flex flex-col items-center gap-1 transition-colors ${
+                    done
+                      ? "bg-emerald-50/85 dark:bg-emerald-950/35 border-emerald-200/80 dark:border-emerald-800/50 text-emerald-700 dark:text-[#34d399]"
+                      : isNext
+                        ? "bg-rose-50/75 dark:bg-[#E3252F]/12 border-rose-200/80 dark:border-[#E3252F]/40 text-[#E3252F] dark:text-[#FF6B73]"
+                        : "bg-slate-50/80 dark:bg-white/[0.03] border-slate-200/70 dark:border-white/10 text-slate-400 dark:text-[#71717A]"
+                  }`}
+                >
+                  {done ? (
+                    <Check className="w-3.5 h-3.5 stroke-[2.6]" aria-hidden="true" />
+                  ) : (
+                    <CircleDot className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span className="edusim-mono text-[10px] font-bold">
+                    {m.label}
+                  </span>
+                </div>
+              );
+            })}
           </div>
 
-          <div className="space-y-1.5">
-            <span
-              className={`inline-flex items-center px-3 py-1 rounded-md border text-xs font-bold ${zoneMeta.badgeClass}`}
-            >
-              {health?.zone?.label}
-            </span>
-            <p className="text-xs text-slate-600 dark:text-slate-400 max-w-xs leading-relaxed">
-              {health?.zone?.description}
-            </p>
-          </div>
+          <p className="text-xs text-slate-500 dark:text-[#A1A1AA] leading-relaxed">
+            {remainingSnaps > 0
+              ? `Butuh ${remainingSnaps} snapshot pada hari berbeda lagi untuk mengaktifkan skor komposit PHS.`
+              : "Data snapshot siap untuk kalkulasi skor PHS."}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          <span
+            className={`inline-flex items-center px-3 py-1 rounded-full border text-xs font-bold ${zoneMeta.badgeClass}`}
+          >
+            {health?.zone?.label}
+          </span>
+          <p className="text-xs text-slate-500 dark:text-[#A1A1AA] max-w-xs leading-relaxed">
+            {health?.zone?.description}
+          </p>
         </div>
       )}
 
@@ -131,7 +196,7 @@ export default function HealthScoreGauge({
           type="button"
           disabled={isRecording}
           onClick={onRecordSnapshot}
-          className="w-full min-h-[42px] px-4 rounded-xl border border-slate-200 dark:border-[#272727] bg-slate-50 hover:bg-slate-100 dark:bg-[#151515] dark:hover:bg-[#1e1e1e] text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+          className="edusim-btn-primary w-full min-h-[44px] px-4 text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
         >
           {isRecording ? (
             <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -139,7 +204,7 @@ export default function HealthScoreGauge({
             <Camera className="w-4 h-4" aria-hidden="true" />
           )}
           <span>
-            {isRecording ? "Merekam Snapshot..." : "Rekam Snapshot Nilai Hari Ini"}
+            {isRecording ? "Merekam Snapshot..." : "Rekam Snapshot Hari Ini"}
           </span>
         </button>
       )}

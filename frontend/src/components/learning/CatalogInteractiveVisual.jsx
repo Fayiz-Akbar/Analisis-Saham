@@ -33,7 +33,7 @@ export default function CatalogInteractiveVisual({
     INTERACTIVE_VISUAL_DATA.dcaMilestones[1];
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] overflow-hidden">
+    <div className="edusim-paper overflow-hidden h-full flex flex-col justify-between">
       <div className={`h-0.5 w-full ${activeMeta.accentBarClass}`} />
 
       {/* Pemilih 3 Visual Interaktif per Level */}
@@ -52,10 +52,10 @@ export default function CatalogInteractiveVisual({
               role="tab"
               aria-selected={active}
               onClick={() => onSelectLevel(lvl)}
-              className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
+              className={`min-h-[36px] px-3 rounded-[6px] text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
                 active
-                  ? "bg-slate-950 text-white dark:bg-white dark:text-slate-950"
-                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#171920]"
+                  ? "bg-[#1D4ED8] text-white dark:bg-[#E3252F] dark:text-white"
+                  : "text-[#52627A] dark:text-[#A1A1AA] hover:bg-black/5 dark:hover:bg-white/[0.06]"
               }`}
             >
               {meta.visualTab}
@@ -234,7 +234,7 @@ export default function CatalogInteractiveVisual({
 
       {/* Footer Ringkas */}
       {activeVol && (
-        <div className="px-5 py-3 border-t border-slate-100 dark:border-[#1e2028] bg-slate-50/70 dark:bg-[#0c0d11] flex items-center justify-between gap-2 text-xs">
+        <div className="px-5 py-3 border-t border-[#182436]/15 dark:border-white/10 bg-[#F6F9FE] dark:bg-[#141414] flex items-center justify-between gap-2 text-xs">
           <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
             Level {activeVol.meta.label} · {activeVol.modules.length} modul · {activeVol.totalMinutes} mnt
           </span>

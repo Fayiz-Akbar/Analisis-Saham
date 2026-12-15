@@ -1,5 +1,7 @@
 import React from "react";
+import { ArrowRight } from "lucide-react";
 import CatalogInteractiveVisual from "./CatalogInteractiveVisual";
+import { IdxSkylineIllustration, InvestMascotIllustration } from "../edusim/EduSimAssets";
 
 export default function CatalogMastheadHero({
   volumes = [],
@@ -21,96 +23,119 @@ export default function CatalogMastheadHero({
   return (
     <section
       aria-label="Pengantar kurikulum investasi"
-      className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center pt-2"
+      className="space-y-6 pt-2"
     >
-      {/* Masthead Minimalis */}
-      <div className="lg:col-span-5 space-y-5">
-        <div className="space-y-3">
-          <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight text-slate-950 dark:text-white leading-[1.1]">
-            Kurikulum Investasi Saham IDX.
+      {/* Header Ringkas + Skyline Modern BEI */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="space-y-1.5 min-w-0">
+          <h1 className="edusim-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white leading-tight">
+            Kurikulum Saham IDX.
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md leading-relaxed">
-            Belajar bertahap dari dasar bursa hingga manajemen risiko portofolio.
+          <p className="text-sm text-slate-500 dark:text-[#A1A1AA]">
+            Belajar saham bertahap dari satuan lot hingga manajemen risiko.
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {isAuthenticated ? (
-            <>
-              {recommendedLesson?.slug ? (
-                <button
-                  type="button"
-                  onClick={() => onOpenLesson(recommendedLesson.slug)}
-                  className="min-h-[44px] px-5 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
-                >
-                  Lanjutkan Materi
-                </button>
-              ) : onOpenWorkspace ? (
-                <button
-                  type="button"
-                  onClick={onOpenWorkspace}
-                  className="min-h-[44px] px-5 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
-                >
-                  Buka Dashboard
-                </button>
-              ) : null}
-
-              {recommendedLesson?.slug && onOpenWorkspace ? (
-                <button
-                  type="button"
-                  onClick={onOpenWorkspace}
-                  className="min-h-[44px] px-4 rounded-lg border border-slate-300 dark:border-[#2c313d] bg-white dark:bg-[#101010] hover:bg-slate-50 dark:hover:bg-[#171a21] text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
-                >
-                  Dashboard
-                </button>
-              ) : (
-                <a
-                  href="#indeks-silabus"
-                  className="min-h-[44px] px-4 rounded-lg border border-slate-300 dark:border-[#2c313d] bg-white dark:bg-[#101010] hover:bg-slate-50 dark:hover:bg-[#171a21] text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
-                >
-                  Daftar Modul
-                </a>
-              )}
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() =>
-                  firstBeginnerSlug
-                    ? onOpenLesson(firstBeginnerSlug)
-                    : onOpenAuthModal("register")
-                }
-                className="min-h-[44px] px-5 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
-              >
-                Mulai Belajar
-              </button>
-              <a
-                href="#indeks-silabus"
-                className="min-h-[44px] px-4 rounded-lg border border-slate-300 dark:border-[#2c313d] bg-white dark:bg-[#101010] hover:bg-slate-50 dark:hover:bg-[#171a21] text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
-              >
-                Daftar Modul
-              </a>
-            </>
-          )}
-        </div>
-
-        <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 pt-1">
-          {isLoading
-            ? "Memuat data kurikulum..."
-            : `${totals.totalModules || 0} modul · ${totals.totalLessons || 0} materi · ${totals.totalQuizzes || 0} kuis · ${totals.totalMinutes || 0} mnt`}
-        </div>
+        <IdxSkylineIllustration className="w-56 sm:w-64 h-auto self-start md:self-end" />
       </div>
 
-      {/* Visual Konsep Interaktif */}
-      <div className="lg:col-span-7">
-        <CatalogInteractiveVisual
-          selectedLevel={selectedLevel}
-          onSelectLevel={onSelectLevel}
-          volumes={volumes}
-          onJumpToLevel={onJumpToLevel}
-          isLoading={isLoading}
-        />
+      {/* Grid Asimetris: Kartu Aksi + Visual Konsep Interaktif */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div className="lg:col-span-5 edusim-paper p-5 sm:p-6 flex flex-col justify-between gap-5 min-w-0">
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-2 min-w-0">
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-[#E3252F]/15 text-[#E3252F] dark:text-[#FF555E] text-[10px] font-bold uppercase tracking-wider">
+                Jalur Terstruktur
+              </span>
+              <h2 className="edusim-heading text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white leading-snug">
+                Fondasi Bursa &amp; Evaluasi Kuis
+              </h2>
+            </div>
+            <InvestMascotIllustration variant="scholar" className="w-20 h-20" />
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {isAuthenticated ? (
+                <>
+                  {recommendedLesson?.slug ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenLesson(recommendedLesson.slug)}
+                      className="edusim-btn-primary min-h-[44px] px-5 text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <span>Lanjutkan Belajar</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  ) : onOpenWorkspace ? (
+                    <button
+                      type="button"
+                      onClick={onOpenWorkspace}
+                      className="edusim-btn-primary min-h-[44px] px-5 text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <span>Dasbor Belajar</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  ) : null}
+
+                  {recommendedLesson?.slug && onOpenWorkspace ? (
+                    <button
+                      type="button"
+                      onClick={onOpenWorkspace}
+                      className="edusim-btn-secondary min-h-[44px] px-4 text-xs font-bold cursor-pointer"
+                    >
+                      Dasbor
+                    </button>
+                  ) : (
+                    <a
+                      href="#indeks-silabus"
+                      className="edusim-btn-secondary min-h-[44px] px-4 text-xs font-bold inline-flex items-center cursor-pointer"
+                    >
+                      Daftar Modul
+                    </a>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      firstBeginnerSlug
+                        ? onOpenLesson(firstBeginnerSlug)
+                        : onOpenAuthModal("register")
+                    }
+                    className="edusim-btn-primary min-h-[44px] px-5 text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    <span>Mulai Belajar</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <a
+                    href="#indeks-silabus"
+                    className="edusim-btn-secondary min-h-[44px] px-4 text-xs font-bold inline-flex items-center cursor-pointer"
+                  >
+                    Daftar Modul
+                  </a>
+                </>
+              )}
+            </div>
+
+            <div className="edusim-mono tabular-nums text-xs text-slate-500 dark:text-[#A1A1AA] pt-2.5 border-t border-slate-200/70 dark:border-white/10">
+              {isLoading
+                ? "Memuat..."
+                : `${totals.totalModules || 0} modul · ${totals.totalQuizzes || 0} kuis · ${totals.totalMinutes || 0} mnt`}
+            </div>
+          </div>
+        </div>
+
+        {/* Visual Konsep Interaktif */}
+        <div className="lg:col-span-7 min-w-0">
+          <CatalogInteractiveVisual
+            selectedLevel={selectedLevel}
+            onSelectLevel={onSelectLevel}
+            volumes={volumes}
+            onJumpToLevel={onJumpToLevel}
+            isLoading={isLoading}
+          />
+        </div>
       </div>
     </section>
   );

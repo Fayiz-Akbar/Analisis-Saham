@@ -6,6 +6,7 @@ import { WatchlistProvider } from "./context/WatchlistContext";
 // Layout Components
 import AppHeader from "./components/layout/AppHeader";
 import { Idx80TickerTapeBar } from "./components/ui/stock-market-tracker-chart";
+import EduSimShell from "./components/edusim/EduSimShell";
 
 // Search Components (TradingView Style)
 import SearchModal from "./components/search/SearchModal";
@@ -755,10 +756,17 @@ export default function App() {
             {/* Running Ticker Tape IDX80 Lebar Penuh dari Ujung Kiri sampai Kanan Tepat di Bawah Header */}
             <Idx80TickerTapeBar className="w-full" />
 
-            {/* Konten Halaman (khusus halaman AI Assistant dibuat full-bleed mentok tepi layar) */}
+            {/* Konten Halaman (khusus AI Assistant & Modul Edukasi/Simulasi dibuat full-bleed agar kanvas blueprint membentang penuh) */}
             <main
               className={
-                activeTab === "ai"
+                activeTab === "ai" ||
+                activeTab === "learning" ||
+                activeTab === "simulasi" ||
+                activeTab === "simulasi-dca" ||
+                activeTab === "simulasi-historis" ||
+                activeTab === "dca" ||
+                activeTab === "portofolio" ||
+                activeTab === "portfolio-health"
                   ? "flex-1 w-full max-w-full p-0"
                   : "flex-1 max-w-full sm:max-w-[98%] mx-auto w-full px-3 sm:px-4 lg:px-6 py-4 sm:py-6"
               }
@@ -866,64 +874,78 @@ export default function App() {
                 )}
 
                 {activeTab === "portofolio" && (
-                  <VirtualPortfolioPage
-                    onSelectStock={handleSelectFromAnywhere}
-                    onOpenSimulation={() => setActiveTab("simulasi")}
-                    onOpenHealthScore={() => setActiveTab("portfolio-health")}
-                  />
+                  <EduSimShell transitionKey="portofolio">
+                    <VirtualPortfolioPage
+                      onSelectStock={handleSelectFromAnywhere}
+                      onOpenSimulation={() => setActiveTab("simulasi")}
+                      onOpenHealthScore={() => setActiveTab("portfolio-health")}
+                      onNavigateTab={setActiveTab}
+                    />
+                  </EduSimShell>
                 )}
 
                 {activeTab === "portfolio-health" && (
-                  <PortfolioHealthPage
-                    onBackToPortfolio={() => setActiveTab("portofolio")}
-                  />
+                  <EduSimShell transitionKey="portfolio-health">
+                    <PortfolioHealthPage
+                      onBackToPortfolio={() => setActiveTab("portofolio")}
+                      onNavigateTab={setActiveTab}
+                    />
+                  </EduSimShell>
                 )}
 
                 {activeTab === "simulasi" && (
-                  <VirtualTradingPage
-                    onSelectStock={handleSelectFromAnywhere}
-                    onNavigateTab={setActiveTab}
-                  />
+                  <EduSimShell transitionKey="simulasi">
+                    <VirtualTradingPage
+                      onSelectStock={handleSelectFromAnywhere}
+                      onNavigateTab={setActiveTab}
+                    />
+                  </EduSimShell>
                 )}
                 {(activeTab === "simulasi-dca" || activeTab === "dca") && (
-                  <DcaSimulatorPage onNavigateTab={setActiveTab} />
+                  <EduSimShell transitionKey="simulasi-dca">
+                    <DcaSimulatorPage onNavigateTab={setActiveTab} />
+                  </EduSimShell>
                 )}
                 {activeTab === "simulasi-historis" && (
-                  <HistoricalSimulatorPage onNavigateTab={setActiveTab} />
+                  <EduSimShell transitionKey="simulasi-historis">
+                    <HistoricalSimulatorPage onNavigateTab={setActiveTab} />
+                  </EduSimShell>
                 )}
 
                 {activeTab === "learning" && (
-                  <UserLearningPage
-                    defaultOpenAi={false}
-                    learningView={route.learningView}
-                    initialLessonSlug={route.lessonSlug}
-                    initialQuizModuleId={route.quizModuleId}
-                    returnLessonSlug={route.returnLessonSlug || null}
-                    darkMode={darkMode}
-                    onToggleDarkMode={toggleDarkMode}
-                    onOpenFullAiChat={() => setActiveTab("ai")}
-                    onLearningRouteChange={({ view, lessonSlug, quizModuleId }, options) =>
-                      commitRoute(
-                        (prev) => ({
-                          ...prev,
-                          tab: "learning",
-                          learningView:
-                            view ||
-                            (quizModuleId
-                              ? "quiz"
-                              : lessonSlug
-                                ? "lesson"
-                                : "landing"),
-                          lessonSlug: lessonSlug || null,
-                          quizModuleId: quizModuleId || null,
-                          returnLessonSlug: quizModuleId
-                            ? prev.lessonSlug || prev.returnLessonSlug || null
-                            : null,
-                        }),
-                        options
-                      )
-                    }
-                  />
+                  <EduSimShell transitionKey={`learning:${route.learningView}:${route.lessonSlug || ""}:${route.quizModuleId || ""}`}>
+                    <UserLearningPage
+                      defaultOpenAi={false}
+                      learningView={route.learningView}
+                      initialLessonSlug={route.lessonSlug}
+                      initialQuizModuleId={route.quizModuleId}
+                      returnLessonSlug={route.returnLessonSlug || null}
+                      darkMode={darkMode}
+                      onToggleDarkMode={toggleDarkMode}
+                      onOpenFullAiChat={() => setActiveTab("ai")}
+                      onLearningRouteChange={({ view, lessonSlug, quizModuleId }, options) =>
+                        commitRoute(
+                          (prev) => ({
+                            ...prev,
+                            tab: "learning",
+                            learningView:
+                              view ||
+                              (quizModuleId
+                                ? "quiz"
+                                : lessonSlug
+                                  ? "lesson"
+                                  : "landing"),
+                            lessonSlug: lessonSlug || null,
+                            quizModuleId: quizModuleId || null,
+                            returnLessonSlug: quizModuleId
+                              ? prev.lessonSlug || prev.returnLessonSlug || null
+                              : null,
+                          }),
+                          options
+                        )
+                      }
+                    />
+                  </EduSimShell>
                 )}
 
                 {activeTab === "ai" && (

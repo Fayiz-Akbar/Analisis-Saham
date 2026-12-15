@@ -108,13 +108,16 @@ export default function LearningSidebar({
   return (
     <aside
       aria-label="Navigasi kurikulum dan catatan belajar"
+      onClick={(e) => {
+        if (mobileOpen && e.target === e.currentTarget) onCloseMobile?.();
+      }}
       className={`${
         mobileOpen
-          ? "fixed inset-0 z-50 flex bg-black/50 lg:sticky lg:top-20 lg:self-start lg:inset-auto lg:z-20 lg:bg-transparent"
+          ? "edusim-drawer-backdrop fixed inset-0 z-50 flex items-start p-3 bg-slate-950/25 dark:bg-black/55 backdrop-blur-md lg:p-0 lg:sticky lg:top-20 lg:self-start lg:inset-auto lg:z-20 lg:bg-transparent lg:dark:bg-transparent lg:backdrop-blur-none"
           : "hidden lg:block lg:sticky lg:top-20 lg:self-start lg:z-20"
       } lg:w-80 shrink-0`}
     >
-      <div className="w-80 max-w-[85vw] h-full lg:max-h-[calc(100vh-6rem)] bg-white dark:bg-[#101010] border-r lg:border border-slate-200 dark:border-[#272727] lg:rounded-xl flex flex-col overflow-hidden">
+      <div className={`${mobileOpen ? "edusim-drawer-card" : ""} w-80 max-w-[86vw] max-h-[calc(100dvh-1.5rem)] lg:max-h-[calc(100vh-6rem)] edusim-pass flex flex-col overflow-hidden`}>
         <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
         <div className="flex items-center justify-between gap-2">
           <a

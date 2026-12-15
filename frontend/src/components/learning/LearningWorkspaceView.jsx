@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import {
   AlertCircle,
+  ArrowRight,
   BarChart2,
   BookOpen,
   CalendarCheck2,
@@ -17,9 +18,15 @@ import {
   X,
 } from "lucide-react";
 import {
+  IdxSkylineIllustration,
+  InvestMascotIllustration,
+  ModuleProgressOrbit,
+} from "../edusim/EduSimAssets";
+import {
   LEVEL_DETAILS,
   LEVEL_ORDER,
   PASSING_SCORE_THRESHOLD,
+  computeActiveLearningLevel,
   getEffectiveLessonStatus,
   getEffectiveModuleStatus,
 } from "../../utils/learningHelpers";
@@ -171,9 +178,6 @@ export default function LearningWorkspaceView({
     return allModules.filter((m) => m.status === progressStatusFilter);
   }, [allModules, progressStatusFilter]);
 
-  const resumeSlug =
-    recommendedLesson?.slug || allModules[0]?.targetSlug || null;
-
   const renderModuleActionLabel = (mod) => {
     if (mod?.isLocked) return "Terkunci";
     const status = typeof mod === "string" ? mod : mod?.status;
@@ -205,8 +209,8 @@ export default function LearningWorkspaceView({
     return (
       <article
         key={mod.id}
-        className={`rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] p-4 sm:p-5 flex flex-col sm:flex-row items-start gap-4 ${
-          mod.isLocked ? "opacity-80" : ""
+        className={`edusim-paper edusim-card-interactive p-4 sm:p-5 flex flex-col sm:flex-row items-start gap-4 ${
+          mod.isLocked ? "opacity-75" : ""
         }`}
       >
         <LearningLevelEmblem level={mod.level} size="lg" />
@@ -214,11 +218,11 @@ export default function LearningWorkspaceView({
         <div className="flex-1 min-w-0 w-full space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
-              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug">
+              <h3 className="edusim-heading text-sm sm:text-base font-bold text-[#182436] dark:text-white leading-snug">
                 {mod.title}
               </h3>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-                <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-[#52627A] dark:text-[#A1A1AA]">
+                <span className="inline-flex items-center gap-1 edusim-mono tabular-nums">
                   <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                   {mod.totalMinutes} menit
                 </span>
@@ -227,14 +231,14 @@ export default function LearningWorkspaceView({
                   Level {levelLabel}
                 </span>
                 {mod.quizCount > 0 && (
-                  <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                  <span className="inline-flex items-center gap-1 edusim-mono tabular-nums">
                     <FileQuestion className="w-3.5 h-3.5" aria-hidden="true" />
                     {mod.quizCount} kuis (min. {mod.passingThreshold}%)
                   </span>
                 )}
                 {mod.bestQuizScore !== null && mod.bestQuizScore !== undefined && (
                   <span
-                    className={`font-mono tabular-nums font-semibold ${
+                    className={`edusim-mono tabular-nums font-semibold ${
                       mod.quizPassed
                         ? "text-emerald-700 dark:text-[#34d399]"
                         : "text-amber-700 dark:text-amber-300"
@@ -245,7 +249,7 @@ export default function LearningWorkspaceView({
                 )}
               </div>
               {mod.isLocked && mod.lockReason && (
-                <p className="text-xs text-slate-500 dark:text-slate-400 pt-0.5 flex items-center gap-1.5">
+                <p className="text-xs text-[#52627A] dark:text-[#A1A1AA] pt-0.5 flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{mod.lockReason}</span>
                 </p>
@@ -253,31 +257,32 @@ export default function LearningWorkspaceView({
             </div>
 
             <span
-              className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold border shrink-0 font-mono tabular-nums inline-flex items-center gap-1 ${statusClass}`}
+              className={`px-2.5 py-0.5 rounded-[4px] text-[11px] font-bold border shrink-0 edusim-mono tabular-nums inline-flex items-center gap-1 ${statusClass}`}
             >
               {mod.isLocked && <Lock className="w-3 h-3" aria-hidden="true" />}
               <span>{statusText}</span>
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               disabled={mod.isLocked}
               onClick={() => onOpenLesson(mod.targetSlug)}
-              className={`min-h-[40px] px-4 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${
+              className={`min-h-[40px] px-4 text-xs font-bold inline-flex items-center gap-1.5 ${
                 mod.isLocked
-                  ? "bg-slate-100 border border-slate-200 text-slate-400 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-500 cursor-not-allowed"
-                  : "bg-[#0f172a] hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 cursor-pointer"
+                  ? "rounded-[6px] bg-slate-100 border border-slate-300 text-slate-400 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-500 cursor-not-allowed"
+                  : "edusim-btn-primary cursor-pointer"
               }`}
             >
               {mod.isLocked && <Lock className="w-3.5 h-3.5" aria-hidden="true" />}
               <span>{renderModuleActionLabel(mod)}</span>
+              {!mod.isLocked && <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />}
             </button>
             <button
               type="button"
               onClick={() => setDetailModalModule(mod)}
-              className="min-h-[40px] px-4 rounded-lg border border-slate-200 dark:border-[#2a3040] bg-white dark:bg-[#141720] hover:bg-slate-50 dark:hover:bg-[#1b202d] text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              className="edusim-btn-secondary min-h-[40px] px-4 text-xs font-semibold cursor-pointer"
             >
               Detail Modul
             </button>
@@ -285,9 +290,9 @@ export default function LearningWorkspaceView({
               <button
                 type="button"
                 onClick={() => onOpenQuiz(mod.id)}
-                className="min-h-[40px] px-3.5 rounded-lg border border-slate-200 dark:border-[#2a3040] bg-white dark:bg-[#141720] hover:bg-slate-50 dark:hover:bg-[#1b202d] text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+                className="edusim-btn-secondary min-h-[40px] px-3.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <FileQuestion className="w-3.5 h-3.5 text-[#e3252f]" aria-hidden="true" />
+                <FileQuestion className="w-3.5 h-3.5 text-[#E3252F]" aria-hidden="true" />
                 <span>Kuis</span>
               </button>
             )}
@@ -297,54 +302,68 @@ export default function LearningWorkspaceView({
     );
   };
 
+  const firstName = String(user?.name || "Investor").trim().split(/\s+/)[0] || "Investor";
+  const nextStepModule = featuredProgressModules[0] || recommendedModules[0] || null;
+  const activeLearningLevel = useMemo(
+    () => computeActiveLearningLevel(allModules),
+    [allModules]
+  );
+
   return (
-    <div className="max-w-7xl mx-auto px-2 sm:px-4 py-4 pb-24">
-      {/* Bar Atas Mobile untuk Membuka Sidebar Ruang Belajar & Tanya Tutor */}
-      <div className="lg:hidden mb-4 flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-[#222736]">
+    <div className="max-w-[1380px] mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 pb-24">
+      {/* Bar Atas Mobile untuk Membuka Investor Pass & Tanya Tutor */}
+      <div className="lg:hidden mb-5 flex items-center justify-between gap-2 pb-3 border-b border-[#182436]/15 dark:border-white/15">
         <button
           type="button"
           onClick={() => setMobileNavOpen(true)}
-          className="min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-[#272c3a] bg-white dark:bg-[#101218] text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer"
+          className="edusim-btn-secondary min-h-[42px] px-3 text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
         >
           <Menu className="w-4 h-4" aria-hidden="true" />
-          <span>Menu Belajar</span>
+          <span>Investor Pass</span>
         </button>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <span className="edusim-mono text-xs font-bold text-[#182436] dark:text-white">
             {SECTION_TITLES[activeSection]}
           </span>
           {onOpenTutor && (
             <button
               type="button"
               onClick={onOpenTutor}
-              className="min-h-[36px] px-3 rounded-lg bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="edusim-btn-primary min-h-[38px] px-3 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Tanya Tutor</span>
+              <span>Tutor</span>
             </button>
           )}
         </div>
       </div>
 
-      <div className="flex flex-col lg:flex-row items-start gap-6">
+      <div className="flex flex-col lg:flex-row items-start gap-6 lg:gap-8">
         <LearningWorkspaceSidebar
           activeSection={activeSection}
           onSelectSection={setActiveSection}
           onBackToLanding={onBackToLanding}
           userName={user?.name}
+          currentLevelLabel={activeLearningLevel.label}
           overallPercent={overall.percentage}
+          completedModules={overall.completedModules}
+          totalModules={overall.totalModules}
+          nextModuleTitle={nextStepModule?.title || ""}
           allNotesCount={allNotes.length}
           mobileOpen={mobileNavOpen}
           onCloseMobile={() => setMobileNavOpen(false)}
           onOpenTutor={onOpenTutor}
         />
 
-        <div className="flex-1 min-w-0 w-full space-y-8">
+        <div
+          key={activeSection}
+          className="edusim-page-enter flex-1 min-w-0 w-full space-y-7"
+        >
           {/* Error Banner */}
           {!isLoading && error && (
             <div
               role="alert"
-              className="rounded-xl bg-rose-50 dark:bg-[#2a0e12]/50 border border-rose-200 dark:border-[#4c151c] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="edusim-paper border-rose-500/50 bg-rose-50 dark:bg-[#240b0f] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="flex items-start gap-2.5">
                 <AlertCircle
@@ -358,7 +377,7 @@ export default function LearningWorkspaceView({
               <button
                 type="button"
                 onClick={onRetry}
-                className="min-h-[40px] px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                className="edusim-btn-primary min-h-[40px] px-3.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Muat Ulang</span>
@@ -367,236 +386,234 @@ export default function LearningWorkspaceView({
           )}
 
           {/* ==============================================================
-              VIEW 1: BERANDA (DICODING-INSPIRED WORKSPACE DASHBOARD)
+              VIEW 1: BERANDA (BLUEPRINT EDITORIAL WORKSPACE)
               ============================================================== */}
           {activeSection === "beranda" && (
             <>
-              {/* Top Section: Progres Belajar (2-Column Highlight Cards) */}
-              <section className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
-                    Progres Belajar
+              {/* Header Sapaan Ringkas + Skyline Modern BEI */}
+              <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1">
+                <div className="space-y-1.5 min-w-0">
+                  <h1 className="edusim-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white leading-tight">
+                    Halo, {firstName}.
                   </h1>
+                  <p className="text-sm text-slate-500 dark:text-[#A1A1AA]">
+                    Progres belajar, materi kurikulum, dan evaluasi kuismu ada di sini.
+                  </p>
+                </div>
+                <IdxSkylineIllustration className="w-56 sm:w-64 h-auto self-end" />
+              </header>
+
+              {/* Kartu Utama LANGKAH BERIKUTNYA (3-Zona Horizontal sesuai referensi) */}
+              {isLoading ? (
+                <div className="edusim-paper h-48 animate-pulse" />
+              ) : nextStepModule ? (
+                <section
+                  aria-label="Langkah belajar berikutnya"
+                  className="edusim-paper p-5 sm:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-6"
+                >
+                  <div className="space-y-3 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-[#E3252F]/15 text-[#E3252F] dark:text-[#FF555E] text-[10px] font-bold uppercase tracking-wider">
+                        Langkah Berikutnya
+                      </span>
+                      <span className="edusim-mono text-xs text-slate-400 dark:text-[#A1A1AA]">
+                        {nextStepModule.totalMinutes} mnt · {nextStepModule.quizCount} Kuis
+                      </span>
+                    </div>
+
+                    <h2 className="edusim-heading text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
+                      {nextStepModule.title}
+                    </h2>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <span className="px-3 py-1 rounded-full bg-sky-50 dark:bg-white/[0.06] text-sky-700 dark:text-white edusim-mono text-xs font-semibold">
+                        Materi {nextStepModule.completedInMod}/{nextStepModule.totalInMod}
+                      </span>
+                      <span className="px-3 py-1 rounded-full bg-emerald-50 dark:bg-[#E3252F]/15 text-emerald-700 dark:text-[#FF555E] edusim-mono text-xs font-semibold">
+                        Syarat Lulus {nextStepModule.passingThreshold}%
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Cincin Progres Interaktif Ringan di Tengah */}
+                  <div className="hidden md:flex items-center justify-center shrink-0 px-2">
+                    <ModuleProgressOrbit
+                      percent={nextStepModule.percent}
+                      bestQuizScore={nextStepModule.bestQuizScore}
+                      passingThreshold={nextStepModule.passingThreshold}
+                      className="w-24 h-24"
+                    />
+                  </div>
+
+                  {/* Aksi Utama di Kanan */}
+                  <div className="flex flex-col sm:flex-row xl:flex-col items-stretch sm:items-center xl:items-end gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={nextStepModule.isLocked}
+                      onClick={() => onOpenLesson(nextStepModule.targetSlug)}
+                      className="edusim-btn-primary min-h-[46px] px-6 text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    >
+                      <span>Lanjutkan Belajar</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+
+                    {nextStepModule.quizCount > 0 && onOpenQuiz && !nextStepModule.isLocked && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenQuiz(nextStepModule.id)}
+                        className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:text-white cursor-pointer py-1"
+                      >
+                        Langsung kerjakan kuis
+                      </button>
+                    )}
+                  </div>
+                </section>
+              ) : null}
+
+              {/* Grid 2 Kolom Ringkas: Status Tingkat Kurikulum + Pendamping */}
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+                {/* Status Tingkat Kurikulum dengan Progress Bar Halus */}
+                <section className="xl:col-span-8 edusim-paper p-5 sm:p-6 space-y-4 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <h2 className="edusim-heading text-sm font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
+                        Status Kurikulum
+                      </h2>
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-white/[0.08] text-emerald-700 dark:text-white edusim-mono text-[11px] font-bold">
+                        {overall.percentage}%
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveSection("progres")}
+                      className="text-xs font-semibold text-[#3B82F6] dark:text-[#FF555E] hover:underline cursor-pointer"
+                    >
+                      Lihat semua
+                    </button>
+                  </div>
+
+                  <div className="space-y-3.5">
+                    {LEVEL_ORDER.map((lvl, idx) => {
+                      const b = stats?.byLevel?.[lvl] || {
+                        completedLessons: 0,
+                        totalLessons: 0,
+                      };
+                      const pct =
+                        b.totalLessons > 0
+                          ? Math.round((b.completedLessons / b.totalLessons) * 100)
+                          : 0;
+                      const barColors = [
+                        "bg-sky-400 dark:bg-white",
+                        "bg-emerald-400 dark:bg-[#E3252F]",
+                        "bg-amber-400 dark:bg-white/70",
+                      ];
+                      return (
+                        <button
+                          key={lvl}
+                          type="button"
+                          onClick={() => {
+                            setModuleLevelFilter(lvl);
+                            setActiveSection("modul");
+                          }}
+                          className="w-full text-left group space-y-1.5 cursor-pointer"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-slate-800 dark:text-white group-hover:text-[#3B82F6] dark:group-hover:text-[#FF555E] transition-colors">
+                              Tingkat {LEVEL_DETAILS[lvl].shortLabel}
+                            </span>
+                            <span className="edusim-mono tabular-nums text-[11px] font-semibold text-slate-500 dark:text-[#A1A1AA]">
+                              {b.completedLessons}/{b.totalLessons} materi · {pct}%
+                            </span>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-white/[0.08] overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-[width] duration-300 ${barColors[idx % barColors.length]}`}
+                              style={{ width: `${Math.max(pct, 4)}%` }}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {/* Pendamping Belajar Ringkas */}
+                <aside className="xl:col-span-4 edusim-paper p-5 space-y-4 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="edusim-heading text-sm font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
+                      Pendamping
+                    </h3>
+                    <CalendarCheck2
+                      className="w-4 h-4 text-slate-400 dark:text-[#E3252F]"
+                      aria-hidden="true"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    <InvestMascotIllustration variant="scholar" className="w-16 h-16" />
+                    <div className="space-y-1 text-xs min-w-0">
+                      <p className="text-slate-600 dark:text-[#A1A1AA]">
+                        Modul tuntas:{" "}
+                        <strong className="edusim-mono text-slate-900 dark:text-white">
+                          {overall.completedModules}/{overall.totalModules}
+                        </strong>
+                      </p>
+                      <p className="text-slate-600 dark:text-[#A1A1AA]">
+                        Catatan:{" "}
+                        <strong className="edusim-mono text-slate-900 dark:text-white">
+                          {allNotes.length}
+                        </strong>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setActiveSection("catatan")}
+                      className="edusim-btn-secondary min-h-[38px] px-3 text-xs font-bold cursor-pointer"
+                    >
+                      Catatan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onOpenTutor}
+                      className="edusim-btn-cobalt min-h-[38px] px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Tutor AI</span>
+                    </button>
+                  </div>
+                </aside>
+              </div>
+
+              {/* Rekomendasi Modul */}
+              <section className="space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <h2 className="edusim-heading text-sm font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
+                    Rekomendasi Modul
+                  </h2>
                   <button
                     type="button"
-                    onClick={() => setActiveSection("progres")}
-                    className="text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                    onClick={() => setActiveSection("modul")}
+                    className="text-xs font-semibold text-[#3B82F6] dark:text-[#FF555E] hover:underline cursor-pointer"
                   >
                     Lihat semua
                   </button>
                 </div>
 
                 {isLoading ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="space-y-3">
                     {[1, 2].map((n) => (
-                      <div
-                        key={n}
-                        className="h-64 rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] animate-pulse"
-                      />
+                      <div key={n} className="edusim-paper h-28 animate-pulse" />
                     ))}
-                  </div>
-                ) : featuredProgressModules.length === 0 ? (
-                  <div className="rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] p-8 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                    Belum ada modul pembelajaran yang tersedia.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {featuredProgressModules.map((mod) => (
-                      <article
-                        key={mod.id}
-                        className="rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] p-6 flex flex-col justify-between"
-                      >
-                        <div className="flex flex-col items-center text-center">
-                          <LearningLevelEmblem level={mod.level} size="lg" />
-                          <h2 className="mt-4 text-base font-bold text-slate-900 dark:text-white leading-snug max-w-sm">
-                            {mod.title}
-                          </h2>
-                          <p className="mt-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400 line-clamp-2 max-w-md leading-relaxed">
-                            {mod.summary ||
-                              "Pelajari konsep inti, perhitungan rasio, dan penerapannya pada bursa saham Indonesia."}
-                          </p>
-                        </div>
-
-                        <div className="mt-6 space-y-3">
-                          <div className="space-y-1.5">
-                            <div
-                              role="progressbar"
-                              aria-label={`Progres ${mod.title}`}
-                              aria-valuenow={mod.percent}
-                              aria-valuemin={0}
-                              aria-valuemax={100}
-                              className="h-2 w-full rounded-full bg-slate-100 dark:bg-[#1d2230] overflow-hidden"
-                            >
-                              <div
-                                className="h-full bg-[#0f172a] dark:bg-emerald-500 transition-[width] duration-300"
-                                style={{ width: `${mod.percent}%` }}
-                              />
-                            </div>
-                            <div className="text-right text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                              {mod.percent}%
-                            </div>
-                          </div>
-
-                          <div className="flex justify-end">
-                            <button
-                              type="button"
-                              disabled={mod.isLocked}
-                              onClick={() => onOpenLesson(mod.targetSlug)}
-                              className={`min-h-[40px] px-4 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${
-                                mod.isLocked
-                                  ? "bg-slate-100 border border-slate-200 text-slate-400 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-500 cursor-not-allowed"
-                                  : "bg-[#0f172a] hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 cursor-pointer"
-                              }`}
-                            >
-                              {mod.isLocked && <Lock className="w-3.5 h-3.5" aria-hidden="true" />}
-                              <span>{renderModuleActionLabel(mod)}</span>
-                            </button>
-                          </div>
-                        </div>
-                      </article>
-                    ))}
+                  <div className="space-y-3">
+                    {recommendedModules.map((mod) => renderModuleRowCard(mod))}
                   </div>
                 )}
               </section>
-
-              {/* Bottom Asymmetric Row: Rekomendasi Modul (Left) + Ringkasan & Pendamping (Right) */}
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-                <section className="xl:col-span-8 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                      Rekomendasi Modul
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => setActiveSection("modul")}
-                      className="text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
-                    >
-                      Lihat Semua
-                    </button>
-                  </div>
-
-                  {isLoading ? (
-                    <div className="space-y-3">
-                      {[1, 2].map((n) => (
-                        <div
-                          key={n}
-                          className="h-32 rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] animate-pulse"
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="space-y-3.5">
-                      {recommendedModules.map((mod) => renderModuleRowCard(mod))}
-                    </div>
-                  )}
-                </section>
-
-                <aside className="xl:col-span-4 space-y-4">
-                  {/* Card 1: Ringkasan Belajar */}
-                  <div className="rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] p-5 space-y-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                          Ringkasan Belajar
-                        </h3>
-                        <button
-                          type="button"
-                          onClick={() => setActiveSection("progres")}
-                          className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white mt-0.5 cursor-pointer"
-                        >
-                          Lihat detail progres
-                        </button>
-                      </div>
-                      <CalendarCheck2
-                        className="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0"
-                        aria-hidden="true"
-                      />
-                    </div>
-
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {overall.completedLessons} dari {overall.totalLessons} materi telah selesai dibaca ({overall.percentage}%). Selesaikan seluruh materi dan raih nilai kuis minimal {PASSING_SCORE_THRESHOLD}% untuk membuka modul berikutnya.
-                    </p>
-
-                    <div className="grid grid-cols-3 gap-2 pt-1">
-                      {LEVEL_ORDER.map((lvl) => {
-                        const b = stats?.byLevel?.[lvl] || {
-                          completedLessons: 0,
-                          totalLessons: 0,
-                        };
-                        return (
-                          <div
-                            key={lvl}
-                            className="rounded-lg bg-slate-50 dark:bg-[#141720] border border-slate-200/80 dark:border-[#222736] px-2.5 py-2 text-center"
-                          >
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                              {LEVEL_DETAILS[lvl].shortLabel}
-                            </div>
-                            <div className="text-xs font-mono tabular-nums font-bold text-slate-900 dark:text-white mt-0.5">
-                              {b.completedLessons}/{b.totalLessons}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {resumeSlug && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenLesson(resumeSlug)}
-                        className="w-full min-h-[42px] rounded-lg bg-[#0f172a] hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
-                      >
-                        Lanjutkan Belajar
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Card 2: Pendamping Belajar */}
-                  <div className="rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] p-5 space-y-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
-                        Pendamping Belajar
-                      </h3>
-                      <NotebookPen
-                        className="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0"
-                        aria-hidden="true"
-                      />
-                    </div>
-
-                    <ul className="space-y-2.5 text-xs text-slate-600 dark:text-slate-300">
-                      <li className="flex items-center justify-between gap-2">
-                        <span>Catatan belajar tersimpan</span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
-                          {allNotes.length}
-                        </span>
-                      </li>
-                      <li className="flex items-center justify-between gap-2">
-                        <span>Modul diselesaikan</span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
-                          {overall.completedModules}/{overall.totalModules}
-                        </span>
-                      </li>
-                    </ul>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setActiveSection("catatan")}
-                        className="min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-[#2a3040] bg-white dark:bg-[#141720] hover:bg-slate-50 dark:hover:bg-[#1b202d] text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                      >
-                        Buka Catatan
-                      </button>
-                      <button
-                        type="button"
-                        onClick={onOpenTutor}
-                        className="min-h-[40px] px-3 rounded-lg bg-[#0f172a] hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Tanya Tutor</span>
-                      </button>
-                    </div>
-                  </div>
-                </aside>
-              </div>
             </>
           )}
 
@@ -607,10 +624,10 @@ export default function LearningWorkspaceView({
             <section className="space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                  <h1 className="edusim-display text-2xl sm:text-3xl font-extrabold text-[#182436] dark:text-white">
                     Progres Belajar
                   </h1>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-[#52627A] dark:text-[#A1A1AA] mt-0.5">
                     {overall.completedLessons} dari {overall.totalLessons} materi selesai dibaca ({overall.percentage}%)
                   </p>
                 </div>
@@ -632,10 +649,10 @@ export default function LearningWorkspaceView({
                       role="tab"
                       aria-selected={progressStatusFilter === tab.id}
                       onClick={() => setProgressStatusFilter(tab.id)}
-                      className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold cursor-pointer ${
+                      className={`min-h-[38px] px-3 rounded-[6px] text-xs font-bold cursor-pointer border-[1.5px] transition-colors ${
                         progressStatusFilter === tab.id
-                          ? "bg-[#0f172a] text-white dark:bg-white dark:text-slate-950"
-                          : "bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] text-slate-600 dark:text-slate-300"
+                          ? "bg-[#1D4ED8] border-[#0F172A] text-white dark:bg-[#E3252F] dark:border-white/30"
+                          : "bg-[#FFFDF7] border-[#182436]/25 text-[#182436] dark:bg-[#121212] dark:border-white/20 dark:text-[#D4D4D8]"
                       }`}
                     >
                       {tab.label}
@@ -645,7 +662,7 @@ export default function LearningWorkspaceView({
               </div>
 
               {filteredProgressModules.length === 0 ? (
-                <div className="rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] p-8 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                <div className="edusim-paper p-8 text-center text-xs sm:text-sm text-[#52627A] dark:text-[#A1A1AA]">
                   Belum ada modul pada kategori status ini.
                 </div>
               ) : (
@@ -653,22 +670,22 @@ export default function LearningWorkspaceView({
                   {filteredProgressModules.map((mod) => (
                     <div
                       key={mod.id}
-                      className="rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      className="edusim-paper p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                     >
                       <div className="flex items-start gap-3.5 min-w-0 flex-1">
                         <LearningLevelEmblem level={mod.level} size="md" />
                         <div className="min-w-0 flex-1 space-y-2">
                           <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                            <h3 className="edusim-heading text-sm font-bold text-[#182436] dark:text-white truncate">
                               {mod.title}
                             </h3>
-                            <span className="font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400 shrink-0">
+                            <span className="edusim-mono tabular-nums text-xs text-[#52627A] dark:text-[#A1A1AA] shrink-0">
                               {mod.completedInMod}/{mod.totalInMod} ({mod.percent}%)
                             </span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-[#1d2230] overflow-hidden">
+                          <div className="h-2 w-full rounded-[3px] bg-[#DCE8FC] dark:bg-[#1F1F1F] overflow-hidden border border-[#182436]/15 dark:border-white/10">
                             <div
-                              className="h-full bg-[#0f172a] dark:bg-emerald-500 transition-[width] duration-300"
+                              className="h-full bg-[#1D4ED8] dark:bg-[#E3252F] transition-[width] duration-300"
                               style={{ width: `${mod.percent}%` }}
                             />
                           </div>
@@ -680,12 +697,12 @@ export default function LearningWorkspaceView({
                           type="button"
                           disabled={isUpdatingProgress || mod.isLocked}
                           onClick={() => onToggleModuleCompleted(mod)}
-                          className={`min-h-[38px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 ${
+                          className={`min-h-[38px] px-3 rounded-[6px] border-[1.5px] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 ${
                             mod.isLocked
-                              ? "bg-slate-100 dark:bg-[#171717] border-slate-200 dark:border-[#262626] text-slate-400 cursor-not-allowed"
+                              ? "bg-slate-100 dark:bg-[#171717] border-slate-300 dark:border-[#262626] text-slate-400 cursor-not-allowed"
                               : mod.status === "COMPLETED"
-                                ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399] cursor-pointer"
-                                : "bg-white dark:bg-[#141720] border-slate-200 dark:border-[#2a3040] text-slate-700 dark:text-slate-300 cursor-pointer"
+                                ? "bg-emerald-50 border-emerald-600 text-emerald-800 dark:bg-[#062c19] dark:border-[#34d399] dark:text-[#34d399] cursor-pointer"
+                                : "edusim-btn-secondary cursor-pointer"
                           }`}
                         >
                           {mod.isLocked ? (
@@ -705,10 +722,10 @@ export default function LearningWorkspaceView({
                           type="button"
                           disabled={mod.isLocked}
                           onClick={() => onOpenLesson(mod.targetSlug)}
-                          className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${
+                          className={`min-h-[38px] px-3.5 text-xs font-bold inline-flex items-center gap-1.5 ${
                             mod.isLocked
-                              ? "bg-slate-100 border border-slate-200 text-slate-400 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-500 cursor-not-allowed"
-                              : "bg-[#0f172a] hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 cursor-pointer"
+                              ? "rounded-[6px] bg-slate-100 border border-slate-300 text-slate-400 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-500 cursor-not-allowed"
+                              : "edusim-btn-primary cursor-pointer"
                           }`}
                         >
                           {mod.isLocked && <Lock className="w-3.5 h-3.5" aria-hidden="true" />}
@@ -728,7 +745,7 @@ export default function LearningWorkspaceView({
           {activeSection === "modul" && (
             <section className="space-y-5">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                <h1 className="edusim-display text-2xl sm:text-3xl font-extrabold text-[#182436] dark:text-white">
                   Semua Modul
                 </h1>
 
@@ -738,7 +755,7 @@ export default function LearningWorkspaceView({
                       Cari modul pembelajaran
                     </label>
                     <Search
-                      className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                      className="w-3.5 h-3.5 text-[#52627A] dark:text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                       aria-hidden="true"
                     />
                     <input
@@ -747,7 +764,7 @@ export default function LearningWorkspaceView({
                       value={moduleSearch}
                       onChange={(e) => setModuleSearch(e.target.value)}
                       placeholder="Cari modul..."
-                      className="w-full h-9 pl-8 pr-8 rounded-lg text-xs bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-slate-500"
+                      className="w-full h-10 pl-8 pr-8 rounded-[6px] text-xs bg-[#FFFDF7] dark:bg-[#121212] border-[1.5px] border-[#182436]/30 dark:border-white/25 text-[#182436] dark:text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#E3252F]"
                     />
                     {moduleSearch && (
                       <button
@@ -778,10 +795,10 @@ export default function LearningWorkspaceView({
                         role="tab"
                         aria-selected={moduleLevelFilter === tab.id}
                         onClick={() => setModuleLevelFilter(tab.id)}
-                        className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold cursor-pointer ${
+                        className={`min-h-[38px] px-3 rounded-[6px] border-[1.5px] text-xs font-bold cursor-pointer transition-colors ${
                           moduleLevelFilter === tab.id
-                            ? "bg-[#0f172a] text-white dark:bg-white dark:text-slate-950"
-                            : "bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] text-slate-600 dark:text-slate-300"
+                            ? "bg-[#1D4ED8] border-[#0F172A] text-white dark:bg-[#E3252F] dark:border-white/30"
+                            : "bg-[#FFFDF7] border-[#182436]/25 text-[#182436] dark:bg-[#121212] dark:border-white/20 dark:text-[#D4D4D8]"
                         }`}
                       >
                         {tab.label}
@@ -792,12 +809,12 @@ export default function LearningWorkspaceView({
               </div>
 
               {filteredCatalogModules.length === 0 ? (
-                <div className="rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] p-8 text-center space-y-3">
+                <div className="edusim-paper p-8 text-center space-y-3">
                   <BookOpen
-                    className="w-6 h-6 text-slate-400 mx-auto"
+                    className="w-6 h-6 text-[#52627A] mx-auto"
                     aria-hidden="true"
                   />
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                  <p className="text-sm text-[#52627A] dark:text-[#A1A1AA]">
                     Tidak ada modul yang sesuai dengan filter.
                   </p>
                 </div>
@@ -835,10 +852,10 @@ export default function LearningWorkspaceView({
           {activeSection === "catatan" && (
             <section className="space-y-5">
               <div>
-                <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                <h1 className="edusim-display text-2xl sm:text-3xl font-extrabold text-[#182436] dark:text-white">
                   Catatan Saya
                 </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[#52627A] dark:text-[#A1A1AA] mt-0.5">
                   Seluruh catatan belajar yang Anda simpan saat membaca materi.
                 </p>
               </div>
@@ -846,19 +863,16 @@ export default function LearningWorkspaceView({
               {isLoadingAllNotes ? (
                 <div className="space-y-3">
                   {[1, 2].map((n) => (
-                    <div
-                      key={n}
-                      className="h-24 rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] animate-pulse"
-                    />
+                    <div key={n} className="h-24 edusim-paper animate-pulse" />
                   ))}
                 </div>
               ) : allNotes.length === 0 ? (
-                <div className="rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] p-8 text-center space-y-3">
+                <div className="edusim-paper p-8 text-center space-y-3">
                   <NotebookPen
-                    className="w-6 h-6 text-slate-400 mx-auto"
+                    className="w-6 h-6 text-[#52627A] mx-auto"
                     aria-hidden="true"
                   />
-                  <p className="text-sm text-slate-600 dark:text-slate-400">
+                  <p className="text-sm text-[#52627A] dark:text-[#A1A1AA]">
                     Anda belum menyimpan catatan belajar. Buka salah satu materi lalu gunakan tab Catatan pada sidebar reader.
                   </p>
                 </div>
@@ -867,7 +881,7 @@ export default function LearningWorkspaceView({
                   {allNotes.map((note) => (
                     <article
                       key={note.id}
-                      className="rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736] p-5 flex flex-col justify-between gap-3"
+                      className="edusim-paper p-5 flex flex-col justify-between gap-3"
                     >
                       <div className="space-y-2">
                         <div className="flex items-start justify-between gap-2">

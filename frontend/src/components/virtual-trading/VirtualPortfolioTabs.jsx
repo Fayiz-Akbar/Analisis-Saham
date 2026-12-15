@@ -36,7 +36,7 @@ export default function VirtualPortfolioTabs({
   return (
     <section
       aria-label="Kepemilikan aktif dan riwayat order virtual"
-      className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] overflow-hidden"
+      className="edusim-paper overflow-hidden"
     >
       <div
         role="tablist"
