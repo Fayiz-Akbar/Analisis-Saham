@@ -16,6 +16,7 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
+import { getSafeExternalUrl, getSafeImageUrl } from "../../utils/safeUrl";
 
 /**
  * Parser teks inline aman (tanpa dangerouslySetInnerHTML)
@@ -438,7 +439,7 @@ function InteractiveQuizBlockRenderer({ block }) {
           <div className="font-semibold mb-1">
             {isCorrect
               ? "Jawaban Anda Tepat!"
-              : `Kurang Tepat — Kunci Jawaban: ${block.correctAnswer}`}
+              : `Kurang Tepat (Kunci Jawaban: ${block.correctAnswer})`}
           </div>
           {block.explanation && <p>{renderRichInlineText(block.explanation)}</p>}
         </div>
@@ -703,6 +704,8 @@ export default function StructuredLessonRenderer({
           }
 
           case "image": {
+            const safeImg = getSafeImageUrl(block.url);
+            if (!safeImg) return null;
             const sizeWidth =
               block.size === "sm"
                 ? "max-w-xs"
@@ -718,14 +721,15 @@ export default function StructuredLessonRenderer({
                   ? "ml-auto"
                   : "mx-auto";
 
-            if (!block.url) return null;
             return (
               <figure key={key} className={`my-5 ${sizeWidth} ${alignWrap} space-y-2`}>
-                <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-[#262626] bg-slate-100 dark:bg-[#121212]">
+                <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-[#262626] bg-slate-100 dark:bg-[#121212] aspect-video">
                   <img
-                    src={block.url}
+                    src={safeImg}
                     alt={block.alt || block.caption || "Ilustrasi materi"}
-                    className="w-full h-auto object-cover"
+                    width={800}
+                    height={450}
+                    className="w-full h-full object-cover"
                     loading="lazy"
                   />
                 </div>
@@ -739,8 +743,9 @@ export default function StructuredLessonRenderer({
           }
 
           case "video": {
-            if (!block.url) return null;
-            const ytMatch = String(block.url).match(
+            const safeVideoUrl = getSafeExternalUrl(block.url);
+            if (!safeVideoUrl) return null;
+            const ytMatch = String(safeVideoUrl).match(
               /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{6,})/
             );
             return (
@@ -753,6 +758,8 @@ export default function StructuredLessonRenderer({
                     <iframe
                       src={`https://www.youtube.com/embed/${ytMatch[1]}`}
                       title={block.title || "Video Pembelajaran"}
+                      width="800"
+                      height="450"
                       className="w-full h-full border-0"
                       allowFullScreen
                     />
@@ -760,21 +767,21 @@ export default function StructuredLessonRenderer({
                 ) : (
                   <div className="p-4 flex items-center justify-between gap-3 bg-slate-900 text-slate-100">
                     <div className="flex items-center gap-3">
-                      <Play className="w-5 h-5 text-[#e3252f]" />
+                      <Play className="w-5 h-5 text-[#e3252f]" aria-hidden="true" />
                       <div>
                         <div className="text-xs font-semibold">
                           {block.title || "Video Pembelajaran"}
                         </div>
                         <div className="text-[11px] text-slate-400 truncate max-w-md">
-                          {block.url}
+                          {safeVideoUrl}
                         </div>
                       </div>
                     </div>
                     <a
-                      href={block.url}
+                      href={safeVideoUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-900"
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-900 cursor-pointer"
                     >
                       Buka Video
                     </a>
@@ -789,14 +796,15 @@ export default function StructuredLessonRenderer({
             );
           }
 
-          case "attachment":
+          case "attachment": {
+            const safeAttachmentUrl = getSafeExternalUrl(block.url);
             return (
               <div
                 key={key}
                 className="my-4 p-4 rounded-xl bg-slate-50 dark:bg-[#121212] border border-slate-200 dark:border-[#262626] flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <FileText className="w-5 h-5 text-slate-500 shrink-0" />
+                  <FileText className="w-5 h-5 text-slate-500 shrink-0" aria-hidden="true" />
                   <div className="min-w-0">
                     <div className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                       {block.fileName || block.title || "Dokumen Lampiran"}
@@ -808,19 +816,20 @@ export default function StructuredLessonRenderer({
                     )}
                   </div>
                 </div>
-                {block.url && (
+                {safeAttachmentUrl && (
                   <a
-                    href={block.url}
+                    href={safeAttachmentUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="h-8 px-3 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#2a2a2a] bg-white dark:bg-[#1a1a1a] text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 shrink-0"
+                    className="h-8 px-3 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#2a2a2a] bg-white dark:bg-[#1a1a1a] text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
                   >
                     <span>Unduh</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                   </a>
                 )}
               </div>
             );
+          }
 
           case "code":
             return <CodeBlockRenderer key={key} block={block} />;
@@ -834,7 +843,7 @@ export default function StructuredLessonRenderer({
                 <p>&ldquo;{renderRichInlineText(textBody)}&rdquo;</p>
                 {block.author && (
                   <footer className="text-xs not-italic font-medium text-slate-500 dark:text-slate-400">
-                    — {block.author}
+                    - {block.author}
                     {block.role ? `, ${block.role}` : ""}
                   </footer>
                 )}

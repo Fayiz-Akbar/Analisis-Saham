@@ -1,11 +1,12 @@
 import React, { Component, useState, useEffect, useCallback, useRef, Suspense, lazy } from "react";
-// Context Autentikasi & RBAC
+// Context Autentikasi & RBAC + Watchlist Personal
 import { AuthProvider } from "./context/AuthContext";
-import AuthModal from "./components/auth/AuthModal";
+import { WatchlistProvider } from "./context/WatchlistContext";
 
 // Layout Components
 import AppHeader from "./components/layout/AppHeader";
 import { Idx80TickerTapeBar } from "./components/ui/stock-market-tracker-chart";
+import EduSimShell from "./components/edusim/EduSimShell";
 
 // Search Components (TradingView Style)
 import SearchModal from "./components/search/SearchModal";
@@ -17,10 +18,16 @@ const StockDetailCard = lazy(() => import("./components/stock-detail/StockDetail
 const StockTableView = lazy(() => import("./components/views/StockTableView"));
 const WatchlistView = lazy(() => import("./components/views/WatchlistView"));
 const ComparisonView = lazy(() => import("./components/views/ComparisonView"));
-const PlaceholderView = lazy(() => import("./components/views/PlaceholderView"));
+const MarketSentimentPage = lazy(() => import("./components/market/MarketSentimentPage"));
 const AdminDashboardPage = lazy(() => import("./components/admin/AdminDashboardPage"));
 const AdminLoginPage = lazy(() => import("./components/admin/AdminLoginPage"));
 const UserLearningPage = lazy(() => import("./components/learning/UserLearningPage"));
+const AiFinancialAssistantPage = lazy(() => import("./components/ai-assistant/AiFinancialAssistantPage"));
+const VirtualTradingPage = lazy(() => import("./components/virtual-trading/VirtualTradingPage"));
+const VirtualPortfolioPage = lazy(() => import("./components/portfolio/VirtualPortfolioPage"));
+const PortfolioHealthPage = lazy(() => import("./components/portfolio/PortfolioHealthPage"));
+const DcaSimulatorPage = lazy(() => import("./components/simulation/DcaSimulatorPage"));
+const HistoricalSimulatorPage = lazy(() => import("./components/simulation/HistoricalSimulatorPage"));
 
 const THEME_STORAGE_KEY = "investpedia_theme";
 const VALID_RANGES = new Set(["1d", "1mo", "3mo", "1y", "5y", "max"]);
@@ -35,9 +42,12 @@ const TAB_TO_PATH = {
   komparasi: "/komparasi",
   watchlist: "/watchlist",
   portofolio: "/portofolio",
+  "portfolio-health": "/portfolio/health",
   simulasi: "/simulasi",
-  dca: "/simulasi",
-  learning: "/learning",
+  "simulasi-dca": "/simulasi/dca",
+  "simulasi-historis": "/simulasi/historis",
+  dca: "/simulasi/dca",
+  learning: "/learn",
   ai: "/ai",
   admin: "/admin",
   login: "/login",
@@ -63,6 +73,10 @@ const parseRouteFromLocation = () => {
     detailSubTab: "all",
     sector: "ALL",
     compareSymbols: [],
+    learningView: "auto",
+    lessonSlug: null,
+    quizModuleId: null,
+    authMode: "login",
   };
   if (typeof window === "undefined") return fallback;
 
@@ -92,8 +106,12 @@ const parseRouteFromLocation = () => {
   if (lowerPath === "/admin" || lowerPath.startsWith("/admin/")) {
     return { ...fallback, tab: "admin" };
   }
-  if (lowerPath === "/login") {
-    return { ...fallback, tab: "login" };
+  if (lowerPath === "/login" || lowerPath === "/register") {
+    const authMode =
+      lowerPath === "/register" || params.get("mode") === "register"
+        ? "register"
+        : "login";
+    return { ...fallback, tab: "login", authMode };
   }
   if (lowerPath === "/screener" || lowerPath === "/kategori") {
     const sector = params.get("sector") || "ALL";
@@ -114,9 +132,61 @@ const parseRouteFromLocation = () => {
       .slice(0, 4);
     return { ...fallback, tab: "komparasi", compareSymbols };
   }
-  if (lowerPath === "/portofolio") return { ...fallback, tab: "portofolio" };
+  if (lowerPath === "/portfolio/health" || lowerPath === "/portofolio/health") {
+    return { ...fallback, tab: "portfolio-health" };
+  }
+  if (lowerPath === "/portofolio" || lowerPath === "/portfolio") {
+    return { ...fallback, tab: "portofolio" };
+  }
+  if (lowerPath === "/simulasi/dca") return { ...fallback, tab: "simulasi-dca" };
+  if (lowerPath === "/simulasi/historis") return { ...fallback, tab: "simulasi-historis" };
   if (lowerPath === "/simulasi") return { ...fallback, tab: "simulasi" };
-  if (lowerPath === "/learning") return { ...fallback, tab: "learning" };
+  if (lowerPath === "/learn/catalog" || lowerPath === "/learning/catalog") {
+    return {
+      ...fallback,
+      tab: "learning",
+      learningView: "catalog",
+      lessonSlug: null,
+    };
+  }
+  if (lowerPath === "/learn/dashboard" || lowerPath === "/learning/dashboard") {
+    return {
+      ...fallback,
+      tab: "learning",
+      learningView: "dashboard",
+      lessonSlug: null,
+      quizModuleId: null,
+    };
+  }
+  const quizMatch = pathname.match(/^\/(?:learn|learning)\/quiz\/([^/?#]+)\/?$/i);
+  if (quizMatch) {
+    return {
+      ...fallback,
+      tab: "learning",
+      learningView: "quiz",
+      lessonSlug: null,
+      quizModuleId: decodeURIComponent(quizMatch[1]).trim() || null,
+    };
+  }
+  const learnMatch = pathname.match(/^\/(?:learn|learning)\/([^/?#]+)\/?$/i);
+  if (learnMatch) {
+    return {
+      ...fallback,
+      tab: "learning",
+      learningView: "lesson",
+      lessonSlug: decodeURIComponent(learnMatch[1]).trim() || null,
+      quizModuleId: null,
+    };
+  }
+  if (lowerPath === "/learn" || lowerPath === "/learning") {
+    return {
+      ...fallback,
+      tab: "learning",
+      learningView: "auto",
+      lessonSlug: null,
+      quizModuleId: null,
+    };
+  }
   if (lowerPath === "/ai") return { ...fallback, tab: "ai" };
 
   return fallback;
@@ -145,6 +215,26 @@ const buildUrlFromRoute = (route) => {
       ? route.compareSymbols.filter(Boolean).slice(0, 4)
       : [];
     return syms.length > 0 ? `/komparasi?symbols=${encodeURIComponent(syms.join(","))}` : "/komparasi";
+  }
+
+  if (route.tab === "learning") {
+    if (route.learningView === "quiz" && route.quizModuleId) {
+      return `/learn/quiz/${encodeURIComponent(route.quizModuleId)}`;
+    }
+    if (route.lessonSlug) {
+      return `/learn/${encodeURIComponent(route.lessonSlug)}`;
+    }
+    if (route.learningView === "catalog") {
+      return "/learn/catalog";
+    }
+    if (route.learningView === "dashboard") {
+      return "/learn/dashboard";
+    }
+    return "/learn";
+  }
+
+  if (route.tab === "login") {
+    return route.authMode === "register" ? "/login?mode=register" : "/login";
   }
 
   return TAB_TO_PATH[route.tab] || "/";
@@ -203,6 +293,7 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(getInitialDarkMode);
   const [route, setRoute] = useState(parseRouteFromLocation);
   const routeRef = useRef(route);
+  const authReturnRouteRef = useRef(null);
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [stockData, setStockData] = useState(null);
   const [candles, setCandles] = useState([]);
@@ -239,19 +330,54 @@ export default function App() {
     }
   }, []);
 
-  // Sinkronisasi seluruh tab menu dengan URL agar refresh & tombol Back/Forward browser akurat
-  const setActiveTab = useCallback(
-    (nextTab) => {
+  const handleRequireAuth = useCallback(
+    (mode = "login", options = null) => {
+      const current = routeRef.current;
+      if (options?.returnRoute) {
+        authReturnRouteRef.current = options.returnRoute;
+      } else if (
+        current &&
+        current.tab !== "login" &&
+        current.tab !== "landing" &&
+        current.tab !== "admin"
+      ) {
+        authReturnRouteRef.current = current;
+      } else if (current?.tab === "landing") {
+        authReturnRouteRef.current = null;
+      }
+
       commitRoute((prev) => ({
         ...prev,
-        tab: nextTab,
-        sector: nextTab === "screener" ? "ALL" : prev.sector,
+        tab: "login",
+        authMode: mode === "register" ? "register" : "login",
       }));
       if (typeof window !== "undefined") {
         window.scrollTo({ top: 0, behavior: "instant" });
       }
     },
     [commitRoute]
+  );
+
+  // Sinkronisasi seluruh tab menu dengan URL agar refresh & tombol Back/Forward browser akurat
+  const setActiveTab = useCallback(
+    (nextTab) => {
+      if (nextTab === "login") {
+        handleRequireAuth("login");
+        return;
+      }
+      commitRoute((prev) => ({
+        ...prev,
+        tab: nextTab,
+        sector: nextTab === "screener" ? "ALL" : prev.sector,
+        learningView: nextTab === "learning" ? "auto" : prev.learningView,
+        lessonSlug: nextTab === "learning" ? null : prev.lessonSlug,
+        quizModuleId: nextTab === "learning" ? null : prev.quizModuleId,
+      }));
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    },
+    [commitRoute, handleRequireAuth]
   );
 
   // Mendukung tombol Back / Forward browser
@@ -275,15 +401,22 @@ export default function App() {
       market: "Market & Sentiment | Investpedia",
       komparasi: "Stock Comparison | Investpedia",
       portofolio: "Portfolio | Investpedia",
+      "portfolio-health": "Portfolio Health Score | Investpedia",
       simulasi: "Simulasi | Investpedia",
-      learning: "Learning | Investpedia",
+      "simulasi-dca": "Simulasi DCA | Investpedia",
+      "simulasi-historis": "Backtest Historis | Investpedia",
+      learning:
+        route.learningView === "quiz" && route.quizModuleId
+          ? "Evaluasi Kuis | Investpedia"
+          : "Learning | Investpedia",
       ai: "AI Assistant | Investpedia",
       admin: "Portal Admin | Investpedia",
+      login: route.authMode === "register" ? "Daftar Akun | Investpedia" : "Masuk Portal | Investpedia",
       dashboard: "Dashboard Pasar | Investpedia",
       landing: "Investpedia — Analisis Fundamental & Edukasi Saham IDX",
     };
     document.title = titleMap[activeTab] || "Investpedia";
-  }, [activeTab, selectedSymbol, tableSector]);
+  }, [activeTab, route.authMode, route.learningView, route.quizModuleId, selectedSymbol, tableSector]);
 
   // Set dark class pada root HTML & simpan preferensi tema agar bertahan saat refresh
   useEffect(() => {
@@ -470,17 +603,39 @@ export default function App() {
   );
 
   return (
-    <AuthProvider>
-      <div
-        className={`min-h-screen overflow-x-clip ${
-          darkMode ? "dark bg-[#080808] text-[#F5F5F5]" : "bg-white text-slate-900"
-        } transition-colors duration-200 flex flex-col`}
-      >
+    <AuthProvider onRequireAuth={handleRequireAuth}>
+      <WatchlistProvider>
+        <div
+          className={`min-h-screen overflow-x-clip ${
+            darkMode ? "dark bg-[#080808] text-[#F5F5F5]" : "bg-white text-slate-900"
+          } transition-colors duration-200 flex flex-col`}
+        >
         {activeTab === "landing" ? (
           <LandingPage
             onNavigateTab={setActiveTab}
             onSelectStock={handleSelectFromAnywhere}
             onOpenSearch={() => setShowSearchModal(true)}
+            onOpenLearningCatalog={() => {
+              commitRoute((prev) => ({
+                ...prev,
+                tab: "learning",
+                learningView: "catalog",
+                lessonSlug: null,
+                quizModuleId: null,
+              }));
+              if (typeof window !== "undefined") {
+                window.scrollTo({ top: 0, behavior: "instant" });
+              }
+            }}
+            onOpenLearningLesson={(slug) =>
+              commitRoute((prev) => ({
+                ...prev,
+                tab: "learning",
+                learningView: slug ? "lesson" : "auto",
+                lessonSlug: slug || null,
+                quizModuleId: null,
+              }))
+            }
             darkMode={darkMode}
             toggleDarkMode={toggleDarkMode}
           />
@@ -493,14 +648,37 @@ export default function App() {
             }
           >
             <AdminLoginPage
+              initialMode={route.authMode || "login"}
+              onModeChange={(nextMode) =>
+                commitRoute(
+                  (prev) => ({
+                    ...prev,
+                    tab: "login",
+                    authMode: nextMode === "register" ? "register" : "login",
+                  }),
+                  { replace: true }
+                )
+              }
               onLoginSuccess={(loggedUser) => {
+                const pending = authReturnRouteRef.current;
+                authReturnRouteRef.current = null;
                 if (loggedUser?.role === "ADMIN") {
                   setActiveTab("admin");
+                } else if (pending) {
+                  commitRoute(pending, { replace: true });
                 } else {
                   setActiveTab("dashboard");
                 }
               }}
-              onBackToDashboard={() => setActiveTab("landing")}
+              onBackToDashboard={() => {
+                const pending = authReturnRouteRef.current;
+                authReturnRouteRef.current = null;
+                if (pending) {
+                  commitRoute(pending, { replace: true });
+                } else {
+                  setActiveTab("landing");
+                }
+              }}
             />
           </Suspense>
         ) : activeTab === "admin" ? (
@@ -517,6 +695,53 @@ export default function App() {
               toggleDarkMode={toggleDarkMode}
             />
           </Suspense>
+        ) : activeTab === "learning" &&
+          route.learningView === "quiz" &&
+          Boolean(route.quizModuleId) ? (
+          <RouteErrorBoundary
+            key={`learning-quiz:${route.quizModuleId}`}
+            onBackToDashboard={() => setActiveTab("learning")}
+          >
+            <Suspense
+              fallback={
+                <div className="min-h-screen bg-slate-50 dark:bg-[#080808] flex items-center justify-center text-xs text-slate-500">
+                  Memuat Halaman Evaluasi Kuis...
+                </div>
+              }
+            >
+              <UserLearningPage
+                defaultOpenAi={false}
+                learningView={route.learningView}
+                initialLessonSlug={route.lessonSlug}
+                initialQuizModuleId={route.quizModuleId}
+                returnLessonSlug={route.returnLessonSlug || null}
+                darkMode={darkMode}
+                onToggleDarkMode={toggleDarkMode}
+                onOpenFullAiChat={() => setActiveTab("ai")}
+                onLearningRouteChange={({ view, lessonSlug, quizModuleId }, options) =>
+                  commitRoute(
+                    (prev) => ({
+                      ...prev,
+                      tab: "learning",
+                      learningView:
+                        view ||
+                        (quizModuleId
+                          ? "quiz"
+                          : lessonSlug
+                            ? "lesson"
+                            : "auto"),
+                      lessonSlug: lessonSlug || null,
+                      quizModuleId: quizModuleId || null,
+                      returnLessonSlug: quizModuleId
+                        ? prev.lessonSlug || prev.returnLessonSlug || null
+                        : null,
+                    }),
+                    options
+                  )
+                }
+              />
+            </Suspense>
+          </RouteErrorBoundary>
         ) : (
           <>
             {/* Header Utama Aplikasi Sesuai 9 Menu PRD + Pintasan Portal Admin */}
@@ -531,8 +756,21 @@ export default function App() {
             {/* Running Ticker Tape IDX80 Lebar Penuh dari Ujung Kiri sampai Kanan Tepat di Bawah Header */}
             <Idx80TickerTapeBar className="w-full" />
 
-            {/* Konten Halaman */}
-            <main className="flex-1 max-w-full sm:max-w-[98%] mx-auto w-full px-3 sm:px-4 lg:px-6 py-4 sm:py-6">
+            {/* Konten Halaman (khusus AI Assistant & Modul Edukasi/Simulasi dibuat full-bleed agar kanvas blueprint membentang penuh) */}
+            <main
+              className={
+                activeTab === "ai" ||
+                activeTab === "learning" ||
+                activeTab === "simulasi" ||
+                activeTab === "simulasi-dca" ||
+                activeTab === "simulasi-historis" ||
+                activeTab === "dca" ||
+                activeTab === "portofolio" ||
+                activeTab === "portfolio-health"
+                  ? "flex-1 w-full max-w-full p-0"
+                  : "flex-1 max-w-full sm:max-w-[98%] mx-auto w-full px-3 sm:px-4 lg:px-6 py-4 sm:py-6"
+              }
+            >
               <RouteErrorBoundary
                 key={`${activeTab}:${selectedSymbol}`}
                 onBackToDashboard={() => setActiveTab("dashboard")}
@@ -597,6 +835,7 @@ export default function App() {
                   <WatchlistView
                     onSelectStock={handleSelectFromAnywhere}
                     onBrowseCatalog={() => handleOpenCategoryTable("ALL")}
+                    onCompareStocks={handleCompareStocks}
                   />
                 )}
 
@@ -622,43 +861,103 @@ export default function App() {
                 )}
 
                 {/* ========================================================
-                    HALAMAN LAIN (Sprint Mendatang)
+                    7. GLOBAL MARKET & SENTIMENT (/market)
                     ======================================================== */}
                 {activeTab === "market" && (
-                  <PlaceholderView
-                    title="Market & Sentiment"
-                    description="Dasbor makroekonomi pergerakan IHSG, bursa global, komoditas, dan sentimen berita pasar akan diimplementasikan pada sprint mendatang."
-                    onBackToDashboard={() => setActiveTab("dashboard")}
+                  <MarketSentimentPage
+                    onSelectStock={handleSelectFromAnywhere}
+                    onOpenSectorScreener={handleOpenCategoryTable}
+                    onCompareStocks={handleCompareStocks}
+                    onOpenScreener={() => setActiveTab("screener")}
+                    isDarkMode={darkMode}
                   />
                 )}
 
                 {activeTab === "portofolio" && (
-                  <PlaceholderView
-                    title="Portfolio"
-                    description="Pelacak portofolio berbasis lot bursa, kalkulasi weighted average price, dan audit risiko akan diimplementasikan pada sprint mendatang."
-                    onBackToDashboard={() => setActiveTab("dashboard")}
-                  />
+                  <EduSimShell transitionKey="portofolio">
+                    <VirtualPortfolioPage
+                      onSelectStock={handleSelectFromAnywhere}
+                      onOpenSimulation={() => setActiveTab("simulasi")}
+                      onOpenHealthScore={() => setActiveTab("portfolio-health")}
+                      onNavigateTab={setActiveTab}
+                    />
+                  </EduSimShell>
                 )}
 
-                {(activeTab === "simulasi" || activeTab === "dca") && (
-                  <PlaceholderView
-                    title="Simulasi"
-                    description="Modul simulasi investasi pasar modal (termasuk DCA Simulator mode lot realistis) akan diimplementasikan pada sprint mendatang."
-                    onBackToDashboard={() => setActiveTab("dashboard")}
-                  />
+                {activeTab === "portfolio-health" && (
+                  <EduSimShell transitionKey="portfolio-health">
+                    <PortfolioHealthPage
+                      onBackToPortfolio={() => setActiveTab("portofolio")}
+                      onNavigateTab={setActiveTab}
+                    />
+                  </EduSimShell>
                 )}
 
-                {activeTab === "learning" && <UserLearningPage defaultOpenAi={false} />}
+                {activeTab === "simulasi" && (
+                  <EduSimShell transitionKey="simulasi">
+                    <VirtualTradingPage
+                      onSelectStock={handleSelectFromAnywhere}
+                      onNavigateTab={setActiveTab}
+                    />
+                  </EduSimShell>
+                )}
+                {(activeTab === "simulasi-dca" || activeTab === "dca") && (
+                  <EduSimShell transitionKey="simulasi-dca">
+                    <DcaSimulatorPage onNavigateTab={setActiveTab} />
+                  </EduSimShell>
+                )}
+                {activeTab === "simulasi-historis" && (
+                  <EduSimShell transitionKey="simulasi-historis">
+                    <HistoricalSimulatorPage onNavigateTab={setActiveTab} />
+                  </EduSimShell>
+                )}
 
-                {activeTab === "ai" && <UserLearningPage defaultOpenAi={true} />}
+                {activeTab === "learning" && (
+                  <EduSimShell transitionKey={`learning:${route.learningView}:${route.lessonSlug || ""}:${route.quizModuleId || ""}`}>
+                    <UserLearningPage
+                      defaultOpenAi={false}
+                      learningView={route.learningView}
+                      initialLessonSlug={route.lessonSlug}
+                      initialQuizModuleId={route.quizModuleId}
+                      returnLessonSlug={route.returnLessonSlug || null}
+                      darkMode={darkMode}
+                      onToggleDarkMode={toggleDarkMode}
+                      onOpenFullAiChat={() => setActiveTab("ai")}
+                      onLearningRouteChange={({ view, lessonSlug, quizModuleId }, options) =>
+                        commitRoute(
+                          (prev) => ({
+                            ...prev,
+                            tab: "learning",
+                            learningView:
+                              view ||
+                              (quizModuleId
+                                ? "quiz"
+                                : lessonSlug
+                                  ? "lesson"
+                                  : "landing"),
+                            lessonSlug: lessonSlug || null,
+                            quizModuleId: quizModuleId || null,
+                            returnLessonSlug: quizModuleId
+                              ? prev.lessonSlug || prev.returnLessonSlug || null
+                              : null,
+                          }),
+                          options
+                        )
+                      }
+                    />
+                  </EduSimShell>
+                )}
+
+                {activeTab === "ai" && (
+                  <AiFinancialAssistantPage
+                    onSelectStock={handleSelectFromAnywhere}
+                  />
+                )}
                 </Suspense>
               </RouteErrorBoundary>
             </main>
           </>
         )}
-
-        {/* Modal Login & Registrasi Terpadu (Investor & Admin) */}
-        <AuthModal onNavigateToAdmin={() => setActiveTab("admin")} />
 
         {/* TradingView Style Search Modal */}
         <SearchModal
@@ -667,7 +966,8 @@ export default function App() {
           onSelectStock={handleSelectFromAnywhere}
           darkMode={darkMode}
         />
-      </div>
+        </div>
+      </WatchlistProvider>
     </AuthProvider>
   );
 }

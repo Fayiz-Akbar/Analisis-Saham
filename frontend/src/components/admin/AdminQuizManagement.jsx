@@ -126,12 +126,14 @@ function ModuleQuizGroupCard({
               )}
               <span
                 className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
-                  totalQuestions > 0
+                  totalQuestions >= 4
                     ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50"
                     : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/50"
                 }`}
               >
-                {totalQuestions} Butir Soal
+                {totalQuestions >= 4
+                  ? `${totalQuestions} Butir Soal`
+                  : `${totalQuestions}/4 Soal (Min. 4)`}
               </span>
               {uniqueIndicators.length > 0 && (
                 <span className="text-[11px] text-slate-400 dark:text-slate-500">

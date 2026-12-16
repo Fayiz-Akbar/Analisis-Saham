@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, GitCompareArrows, Plus, X } from "lucide-react";
+import { API_BASE_URL, fetchIdx80Catalog } from "../../lib/api";
 import {
   BAR_METRICS,
   COMPARISON_METRICS,
@@ -38,13 +39,11 @@ export default function StockPeerComparisonSection({
   // 1. Cari 2-3 peer satu sektor secara otomatis saat simbol utama berubah
   useEffect(() => {
     if (!baseSymbol) return undefined;
-    let active = true;
+    const controller = new AbortController();
 
-    fetch("http://localhost:5000/api/stocks?limit=80")
-      .then((res) => res.json())
-      .then((json) => {
-        if (!active) return;
-        const list = Array.isArray(json?.data) ? json.data : [];
+    fetchIdx80Catalog({ signal: controller.signal })
+      .then((list) => {
+        if (controller.signal.aborted) return;
         const current = list.find((s) => s.symbol === baseSymbol);
         const targetSector = sector || current?.sector;
 
@@ -61,15 +60,14 @@ export default function StockPeerComparisonSection({
         setAvailablePeers(peersPool.slice(0, 12));
         setPeerSymbols(peersPool.slice(0, 2).map((p) => p.symbol));
       })
-      .catch(() => {
-        if (active) {
-          const fallback = ["BBCA", "BBRI", "BMRI"].filter((s) => s !== baseSymbol).slice(0, 2);
-          setPeerSymbols(fallback);
-        }
+      .catch((err) => {
+        if (err?.name === "AbortError") return;
+        const fallback = ["BBCA", "BBRI", "BMRI"].filter((s) => s !== baseSymbol).slice(0, 2);
+        setPeerSymbols(fallback);
       });
 
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [baseSymbol, sector]);
 
@@ -83,26 +81,28 @@ export default function StockPeerComparisonSection({
 
   useEffect(() => {
     if (!baseSymbol || allSymbols.length < 2) return undefined;
-    let active = true;
+    const controller = new AbortController();
 
     fetch(
-      `http://localhost:5000/api/stocks/compare?symbols=${encodeURIComponent(symbolsKey)}&range=1y`
+      `${API_BASE_URL}/api/stocks/compare?symbols=${encodeURIComponent(symbolsKey)}&range=1y`,
+      { signal: controller.signal }
     )
       .then((res) => res.json())
       .then((json) => {
-        if (active && json?.success && json?.data) {
+        if (!controller.signal.aborted && json?.success && json?.data) {
           setCompareData(json.data);
         }
       })
-      .catch(() => {
+      .catch((err) => {
+        if (err?.name === "AbortError") return;
         // Biarkan UI menampilkan state kosong dengan tenang
       })
       .finally(() => {
-        if (active) setLoadedKey(symbolsKey);
+        if (!controller.signal.aborted) setLoadedKey(symbolsKey);
       });
 
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [baseSymbol, symbolsKey, allSymbols.length]);
 

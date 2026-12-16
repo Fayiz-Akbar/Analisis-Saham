@@ -85,6 +85,7 @@ ehthumbs.db
 .agents/*
 !.agents/skills/
 .gemini/
+.playwright-mcp/
 
 # ==========================================
 # Project Specific

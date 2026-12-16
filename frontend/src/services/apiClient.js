@@ -36,7 +36,10 @@ export const clearStoredSession = () => {
  * Helper fetch standar yang otomatis menyertakan header Authorization Bearer JWT
  * dan mengekstrak pesan error terstruktur dari backend.
  */
-export async function apiRequest(path, { method = "GET", body, headers = {}, token } = {}) {
+export async function apiRequest(
+  path,
+  { method = "GET", body, headers = {}, token, signal } = {}
+) {
   const activeToken = token !== undefined ? token : getStoredToken();
 
   const requestHeaders = {
@@ -56,6 +59,7 @@ export async function apiRequest(path, { method = "GET", body, headers = {}, tok
     method,
     headers: requestHeaders,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal,
   });
 
   let payload = null;
@@ -140,22 +144,79 @@ export const adminApi = {
 // USER LEARNING EXPERIENCE API
 // ==========================================
 
-export const learningApi = {
-  getCatalog: () => apiRequest("/learning/courses"),
-  getLessonDetail: (idOrSlug) => apiRequest(`/learning/lessons/${encodeURIComponent(idOrSlug)}`),
-  updateLessonProgress: (lessonId, data = { status: "COMPLETED", progressPercent: 100 }) =>
-    apiRequest(`/learning/lessons/${lessonId}/progress`, { method: "POST", body: data }),
+const buildLearningQuery = (params = {}) => {
+  const sp = new URLSearchParams();
+  if (params.level && params.level !== "ALL") sp.set("level", params.level);
+  if (params.search && String(params.search).trim()) {
+    sp.set("search", String(params.search).trim());
+  }
+  if (params.page) sp.set("page", String(params.page));
+  if (params.limit) sp.set("limit", String(params.limit));
+  const qs = sp.toString();
+  return qs ? `?${qs}` : "";
+};
 
-  getNotes: (lessonId) =>
-    apiRequest(`/learning/notes${lessonId ? `?lessonId=${encodeURIComponent(lessonId)}` : ""}`),
+export const learningApi = {
+  getCatalog: (params = {}, options = {}) =>
+    apiRequest(`/learning/courses${buildLearningQuery(params)}`, {
+      signal: options.signal,
+    }),
+  getCourses: (params = {}, options = {}) =>
+    learningApi.getCatalog(params, options),
+  getModules: (params = {}, options = {}) =>
+    apiRequest(`/learning/modules${buildLearningQuery(params)}`, {
+      signal: options.signal,
+    }),
+  getModuleDetail: (idOrSlug, options = {}) =>
+    apiRequest(`/learning/modules/${encodeURIComponent(idOrSlug)}`, {
+      signal: options.signal,
+    }),
+  getLessonDetail: (idOrSlug, options = {}) =>
+    apiRequest(`/learning/lessons/${encodeURIComponent(idOrSlug)}`, {
+      signal: options.signal,
+    }),
+  getLessonBySlug: (slug, options = {}) =>
+    learningApi.getLessonDetail(slug, options),
+  updateLessonProgress: (
+    lessonId,
+    data = { status: "COMPLETED", progressPercent: 100 }
+  ) =>
+    apiRequest(`/learning/lessons/${encodeURIComponent(lessonId)}/progress`, {
+      method: "POST",
+      body: data,
+    }),
+  updateModuleProgress: (moduleId, data = { completed: true }) =>
+    apiRequest(`/learning/modules/${encodeURIComponent(moduleId)}/progress`, {
+      method: "POST",
+      body: data,
+    }),
+
+  getNotes: (lessonId, options = {}) =>
+    apiRequest(
+      `/learning/notes${lessonId ? `?lessonId=${encodeURIComponent(lessonId)}` : ""}`,
+      { signal: options.signal }
+    ),
   createNote: (data) => apiRequest("/learning/notes", { method: "POST", body: data }),
   updateNote: (noteId, data) =>
-    apiRequest(`/learning/notes/${noteId}`, { method: "PUT", body: data }),
-  deleteNote: (noteId) => apiRequest(`/learning/notes/${noteId}`, { method: "DELETE" }),
+    apiRequest(`/learning/notes/${encodeURIComponent(noteId)}`, {
+      method: "PUT",
+      body: data,
+    }),
+  deleteNote: (noteId) =>
+    apiRequest(`/learning/notes/${encodeURIComponent(noteId)}`, {
+      method: "DELETE",
+    }),
 
-  getModuleQuiz: (moduleId) => apiRequest(`/learning/modules/${moduleId}/quiz`),
+  getModuleQuiz: (moduleId, { shuffle = true } = {}) =>
+    apiRequest(
+      `/learning/modules/${encodeURIComponent(moduleId)}/quiz?shuffle=${shuffle ? "true" : "false"}`
+    ),
+  getModuleQuizAttempts: (moduleId, limit = 10) =>
+    apiRequest(
+      `/learning/modules/${encodeURIComponent(moduleId)}/quiz/attempts?limit=${encodeURIComponent(limit)}`
+    ),
   submitModuleQuiz: (moduleId, answers) =>
-    apiRequest(`/learning/modules/${moduleId}/quiz/submit`, {
+    apiRequest(`/learning/modules/${encodeURIComponent(moduleId)}/quiz/submit`, {
       method: "POST",
       body: { answers },
     }),
@@ -171,4 +232,136 @@ export const aiTutorApi = {
   searchKnowledge: (query) =>
     apiRequest(`/ai/knowledge/search?q=${encodeURIComponent(query || "")}`),
   askTutor: (data) => apiRequest("/ai/tutor", { method: "POST", body: data }),
+  askAssistant: (data) => apiRequest("/ai/assistant", { method: "POST", body: data }),
 };
+
+// ==========================================
+// GLOBAL MARKET & SENTIMENT API
+// ==========================================
+
+export const marketApi = {
+  getMarketSentiment: (
+    { period = "1m", index = "IHSG", refresh = false } = {},
+    options = {}
+  ) => {
+    const sp = new URLSearchParams();
+    if (period) sp.set("period", period);
+    if (index) sp.set("index", index);
+    if (refresh) sp.set("refresh", "true");
+    const qs = sp.toString();
+    return apiRequest(`/stocks/market-sentiment${qs ? `?${qs}` : ""}`, {
+      signal: options.signal,
+    });
+  },
+  analyzeMarketSentiment: ({ focus = "" } = {}, options = {}) =>
+    apiRequest("/ai/market-analysis", {
+      method: "POST",
+      body: focus ? { focus } : {},
+      signal: options.signal,
+    }),
+};
+
+// ==========================================
+// VIRTUAL TRADING SIMULATION API (KF-08..10)
+// ==========================================
+
+export const virtualTradeApi = {
+  getBalance: (options = {}) =>
+    apiRequest("/virtual-trade/balance", { signal: options.signal }),
+  getQuote: (symbol, options = {}) =>
+    apiRequest(`/virtual-trade/quote/${encodeURIComponent(symbol)}`, {
+      signal: options.signal,
+    }),
+  executeTrade: ({ symbol, transactionType, lots }) =>
+    apiRequest("/virtual-trade/execute", {
+      method: "POST",
+      body: { symbol, transactionType, lots },
+    }),
+  getTransactions: ({ symbol, page = 1, limit = 20 } = {}, options = {}) => {
+    const params = new URLSearchParams();
+    if (symbol) params.set("symbol", symbol);
+    if (page) params.set("page", String(page));
+    if (limit) params.set("limit", String(limit));
+    return apiRequest(`/virtual-trade/transactions?${params.toString()}`, {
+      signal: options.signal,
+    });
+  },
+};
+
+export const portfolioApi = {
+  getSummary: (options = {}) =>
+    apiRequest("/portfolio/summary", { signal: options.signal }),
+  getHoldings: (options = {}) =>
+    apiRequest("/portfolio/holdings", { signal: options.signal }),
+  getHistory: ({ type = "ALL", symbol, page = 1, limit = 15 } = {}, options = {}) => {
+    const params = new URLSearchParams();
+    if (type) params.set("type", type);
+    if (symbol) params.set("symbol", symbol);
+    if (page) params.set("page", String(page));
+    if (limit) params.set("limit", String(limit));
+    return apiRequest(`/portfolio/history?${params.toString()}`, {
+      signal: options.signal,
+    });
+  },
+  getHealthScore: (options = {}) =>
+    apiRequest("/portfolio/health-score", { signal: options.signal }),
+  recordSnapshot: () =>
+    apiRequest("/portfolio/snapshots/record", { method: "POST" }),
+};
+
+export const watchlistApi = {
+  getAll: (options = {}) =>
+    apiRequest("/watchlist", { signal: options.signal }),
+  add: (symbol) =>
+    apiRequest("/watchlist", {
+      method: "POST",
+      body: { symbol },
+    }),
+  remove: (symbol) =>
+    apiRequest(`/watchlist/${encodeURIComponent(symbol)}`, {
+      method: "DELETE",
+    }),
+};
+
+export const stocksApi = {
+  listStocks: (params = {}, options = {}) => {
+    const qs = new URLSearchParams();
+    if (params.search) qs.set("search", params.search);
+    if (params.sector && params.sector !== "ALL") qs.set("sector", params.sector);
+    if (params.limit) qs.set("limit", String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiRequest(`/stocks${suffix}`, { signal: options.signal });
+  },
+  searchStocks: (query = "", options = {}) => {
+    const qs = new URLSearchParams();
+    if (query && String(query).trim()) qs.set("q", String(query).trim());
+    if (options.includeAll) qs.set("includeAll", "true");
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiRequest(`/stocks/search${suffix}`, { signal: options.signal });
+  },
+  getHistory: (symbol, range = "1mo", options = {}) => {
+    const qs = new URLSearchParams();
+    if (range) qs.set("range", range);
+    if (options.interval) qs.set("interval", options.interval);
+    return apiRequest(
+      `/stocks/${encodeURIComponent(symbol)}/history?${qs.toString()}`,
+      { signal: options.signal }
+    );
+  },
+};
+
+export const simulationApi = {
+  runDca: (payload, options = {}) =>
+    apiRequest("/simulation/dca", {
+      method: "POST",
+      body: payload,
+      signal: options.signal,
+    }),
+  runHistorical: (payload, options = {}) =>
+    apiRequest("/simulation/historical", {
+      method: "POST",
+      body: payload,
+      signal: options.signal,
+    }),
+};
+

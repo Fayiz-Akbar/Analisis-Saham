@@ -21,7 +21,8 @@ export const openApiSpec = {
     { name: "Admin CMS Studio", description: "Pengelolaan Hirarki Course, Module, Lesson, Block Editor & Versioning" },
     { name: "Admin Modules & Quizzes", description: "Manajemen Modul Kurikulum & Bank Soal Kuis Evaluasi" },
     { name: "User Learning", description: "Katalog Pembelajaran Publik, Detail Materi, Progres & Catatan Belajar" },
-    { name: "AI Knowledge & Tutor", description: "Structured Content Retrieval, Chunking & AI Investment Tutor" },
+    { name: "AI Knowledge & Tutor", description: "Structured Content Retrieval, Chunking, AI Investment Tutor & Macro Synthesis" },
+    { name: "Market & Sentiment", description: "Ringkasan Makroekonomi IHSG/IDX80, Bursa Global, Komoditas Strategis & Rotasi Sektor" },
   ],
   components: {
     securitySchemes: {
@@ -188,16 +189,152 @@ export const openApiSpec = {
       get: {
         tags: ["User Learning"],
         summary: "Ambil katalog Course, Module, dan Lesson yang berstatus PUBLISHED beserta progres belajar",
+        parameters: [
+          {
+            name: "level",
+            in: "query",
+            required: false,
+            schema: { type: "string", enum: ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+          },
+          { name: "search", in: "query", required: false, schema: { type: "string" } },
+        ],
         responses: { 200: { description: "Katalog pembelajaran publik" } },
+      },
+    },
+    "/api/learning/modules": {
+      get: {
+        tags: ["User Learning"],
+        summary: "Ambil katalog modul 3 tingkat pembelajaran beserta ringkasan progres dan paginasi",
+        parameters: [
+          {
+            name: "level",
+            in: "query",
+            required: false,
+            schema: { type: "string", enum: ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+          },
+          { name: "search", in: "query", required: false, schema: { type: "string" } },
+          { name: "page", in: "query", required: false, schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 50 } },
+        ],
+        responses: { 200: { description: "Daftar modul terbit dengan metadata progres 3 tingkat" } },
+      },
+    },
+    "/api/learning/modules/{idOrSlug}": {
+      get: {
+        tags: ["User Learning"],
+        summary: "Ambil detail modul pembelajaran beserta seluruh materi terbitnya (khusus user login)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "idOrSlug", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          200: { description: "Detail modul pembelajaran" },
+          401: { description: "Akses ditolak karena pengguna belum login" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
+          404: { description: "Modul tidak ditemukan atau belum dipublikasikan" },
+        },
+      },
+    },
+    "/api/learning/modules/{id}/progress": {
+      post: {
+        tags: ["User Learning"],
+        summary: "Perbarui status selesai baca seluruh modul secara atomik (independen dari nilai kuis)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  completed: { type: "boolean", example: true },
+                  status: { type: "string", enum: ["NOT_STARTED", "IN_PROGRESS", "COMPLETED"] },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Progres modul tersimpan di database" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
+        },
+      },
+    },
+    "/api/learning/modules/{id}/quiz": {
+      get: {
+        tags: ["User Learning"],
+        summary: "Ambil butir soal kuis evaluasi modul tanpa membocorkan kunci jawaban",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+          { name: "shuffle", in: "query", required: false, schema: { type: "boolean", default: true } },
+        ],
+        responses: {
+          200: { description: "Instrumen soal kuis dan ringkasan statistik pengguna" },
+          401: { description: "Akses ditolak karena pengguna belum login" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
+          404: { description: "Modul tidak ditemukan atau belum dipublikasikan" },
+        },
+      },
+    },
+    "/api/learning/modules/{id}/quiz/submit": {
+      post: {
+        tags: ["User Learning"],
+        summary: "Kirim jawaban kuis (penilaian deterministik 0-100%, pembahasan resmi, & umpan balik pemahaman LLM)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["answers"],
+                properties: {
+                  answers: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      required: ["questionId", "selectedKey"],
+                      properties: {
+                        questionId: { type: "string", format: "uuid" },
+                        selectedKey: { type: "string", enum: ["A", "B", "C", "D"] },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Hasil skor deterministik, pembahasan resmi, dan umpan balik LLM atau fallback" },
+          400: { description: "Validasi payload jawaban kuis gagal" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
+        },
+      },
+    },
+    "/api/learning/modules/{id}/quiz/attempts": {
+      get: {
+        tags: ["User Learning"],
+        summary: "Ambil riwayat percobaan kuis pengguna pada modul terkait",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 10, maximum: 20 } },
+        ],
+        responses: { 200: { description: "Daftar riwayat percobaan kuis pengguna" } },
       },
     },
     "/api/learning/lessons/{idOrSlug}": {
       get: {
         tags: ["User Learning"],
-        summary: "Ambil detail materi terstruktur untuk dirender pada halaman belajar pengguna",
+        summary: "Ambil detail materi terstruktur untuk dirender pada halaman belajar pengguna (khusus user login)",
+        security: [{ bearerAuth: [] }],
         parameters: [{ name: "idOrSlug", in: "path", required: true, schema: { type: "string" } }],
         responses: {
-          200: { description: "Detail materi pembelajaran" },
+          200: { description: "Detail materi pembelajaran dan sesi belajar" },
+          401: { description: "Akses ditolak karena pengguna belum login" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
           404: { description: "Materi tidak ditemukan atau berstatus Draft" },
         },
       },
@@ -205,9 +342,9 @@ export const openApiSpec = {
     "/api/learning/lessons/{id}/progress": {
       post: {
         tags: ["User Learning"],
-        summary: "Perbarui status progres belajar materi (IN_PROGRESS / COMPLETED)",
+        summary: "Perbarui status progres belajar materi (NOT_STARTED / IN_PROGRESS / COMPLETED)",
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
         requestBody: {
           required: true,
           content: {
@@ -216,13 +353,17 @@ export const openApiSpec = {
                 type: "object",
                 properties: {
                   status: { type: "string", enum: ["NOT_STARTED", "IN_PROGRESS", "COMPLETED"] },
+                  completed: { type: "boolean" },
                   progressPercent: { type: "integer", example: 100 },
                 },
               },
             },
           },
         },
-        responses: { 200: { description: "Progres tersimpan di database" } },
+        responses: {
+          200: { description: "Progres tersimpan di database" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
+        },
       },
     },
     "/api/learning/notes": {
@@ -230,7 +371,10 @@ export const openApiSpec = {
         tags: ["User Learning"],
         summary: "Ambil daftar catatan belajar pengguna",
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: "lessonId", in: "query", required: false, schema: { type: "string" } }],
+        parameters: [
+          { name: "lessonId", in: "query", required: false, schema: { type: "string", format: "uuid" } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 50 } },
+        ],
         responses: { 200: { description: "Daftar catatan belajar" } },
       },
       post: {
@@ -245,7 +389,7 @@ export const openApiSpec = {
                 type: "object",
                 required: ["lessonId", "content"],
                 properties: {
-                  lessonId: { type: "string" },
+                  lessonId: { type: "string", format: "uuid" },
                   title: { type: "string" },
                   content: { type: "string" },
                 },
@@ -254,6 +398,22 @@ export const openApiSpec = {
           },
         },
         responses: { 201: { description: "Catatan berhasil dibuat" } },
+      },
+    },
+    "/api/learning/notes/{id}": {
+      put: {
+        tags: ["User Learning"],
+        summary: "Perbarui catatan belajar milik pengguna",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        responses: { 200: { description: "Catatan berhasil diperbarui" } },
+      },
+      delete: {
+        tags: ["User Learning"],
+        summary: "Hapus catatan belajar milik pengguna",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        responses: { 200: { description: "Catatan berhasil dihapus" } },
       },
     },
     "/api/ai/knowledge/lessons/{lessonId}": {
@@ -287,7 +447,21 @@ export const openApiSpec = {
                 type: "object",
                 required: ["question"],
                 properties: {
-                  question: { type: "string", example: "Bagaimana cara menghitung ROE dan artinya?" },
+                  question: {
+                    type: "string",
+                    minLength: 3,
+                    maxLength: 1000,
+                    example: "Apa maksud dari rasio DER 1.5x pada emiten manufaktur?",
+                  },
+                  current_module_slug: {
+                    type: "string",
+                    example: "valuasi-per-pbv-dan-solvabilitas-der",
+                  },
+                  context_text: {
+                    type: "string",
+                    maxLength: 2000,
+                    example: "Ringkasan materi atau kutipan rasio yang sedang dibaca pengguna.",
+                  },
                   lessonId: { type: "string" },
                   lessonSlug: { type: "string" },
                 },
@@ -295,7 +469,233 @@ export const openApiSpec = {
             },
           },
         },
-        responses: { 200: { description: "Penjelasan edukatif terstruktur dengan sumber materi" } },
+        responses: {
+          200: {
+            description:
+              "Penjelasan edukatif terstruktur 5 tahap (Definisi, Konsep & Rumus, Contoh Kasus Nyata, Cara Membaca, Catatan Risiko) beserta sumber materi dan disclaimer non-finansial.",
+          },
+          400: { description: "Payload pertanyaan tidak valid (kurang dari 3 karakter atau melebihi batas)." },
+          429: { description: "Melebihi batas rate limit permintaan AI Investment Tutor." },
+        },
+      },
+    },
+    "/api/stocks/market-sentiment": {
+      get: {
+        tags: ["Market & Sentiment"],
+        summary: "Ambil data dasbor Market & Sentiment (IHSG/IDX80, Bursa Global, Komoditas, Rotasi Sektor, Top Movers & Berita Makro)",
+        parameters: [
+          {
+            name: "period",
+            in: "query",
+            required: false,
+            schema: { type: "string", enum: ["1d", "1w", "1m", "3m", "6m", "1y"], default: "1m" },
+          },
+          {
+            name: "index",
+            in: "query",
+            required: false,
+            schema: { type: "string", enum: ["IHSG", "IDX80"], default: "IHSG" },
+          },
+        ],
+        responses: {
+          200: { description: "Snapshot lengkap pasar domestik, global, komoditas, dan sentimen berita kredibel" },
+          400: { description: "Parameter kueri tidak valid" },
+        },
+      },
+    },
+    "/api/ai/market-analysis": {
+      post: {
+        tags: ["AI Knowledge & Tutor"],
+        summary: "Sintesis sentimen makroekonomi pasar harian berbasis data aktual (non-rekomendasi beli/jual)",
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  focus: {
+                    type: "string",
+                    maxLength: 300,
+                    example: "Dampak harga komoditas energi dan kurs USD/IDR terhadap sektor IDX80",
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Sintesis sentimen terstruktur (Positif/Netral/Negatif, ringkasan, dan faktor utama)" },
+          400: { description: "Input fokus melebihi batas atau tidak valid" },
+          429: { description: "Melebihi batas permintaan (rate limit)" },
+        },
+      },
+    },
+    "/api/portfolio/summary": {
+      get: {
+        tags: ["Virtual Portfolio"],
+        summary: "Ringkasan nilai portofolio virtual (Kas, Nilai Saham, Total Vt, Realized & Unrealized P/L, Alokasi Sektor & Aset)",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: "Ringkasan portofolio virtual lengkap berhasil dimuat" },
+          401: { description: "Token JWT diperlukan" },
+        },
+      },
+    },
+    "/api/portfolio/holdings": {
+      get: {
+        tags: ["Virtual Portfolio"],
+        summary: "Daftar kepemilikan saham virtual aktif lengkap dengan weighted average price, floating P/L, dan bobot aset",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: "Daftar kepemilikan aktif berhasil dimuat" },
+        },
+      },
+    },
+    "/api/portfolio/history": {
+      get: {
+        tags: ["Virtual Portfolio"],
+        summary: "Riwayat transaksi virtual kronologis dengan filter tipe (ALL/BUY/SELL), ticker, dan paginasi",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "type", in: "query", required: false, schema: { type: "string", enum: ["ALL", "BUY", "SELL"], default: "ALL" } },
+          { name: "symbol", in: "query", required: false, schema: { type: "string" } },
+          { name: "page", in: "query", required: false, schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 15 } },
+        ],
+        responses: {
+          200: { description: "Riwayat transaksi kronologis berhasil dimuat" },
+        },
+      },
+    },
+    "/api/portfolio/health-score": {
+      get: {
+        tags: ["Virtual Portfolio"],
+        summary: "Evaluasi Portfolio Health Score (PHS) berbasis ROI (Rumus 2.1) dan Volatilitas Imbal Hasil s (Rumus 2.2 & 2.3) dengan syarat n >= 2",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: "Skor PHS atau status DATA_INSUFFICIENT beserta metrik mentah" },
+          401: { description: "Token JWT diperlukan" },
+        },
+      },
+    },
+    "/api/portfolio/snapshots/record": {
+      post: {
+        tags: ["Virtual Portfolio"],
+        summary: "Rekam snapshot harian nilai total portofolio virtual untuk kalkulasi volatilitas periodik",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          201: { description: "Snapshot harian portofolio berhasil direkam" },
+          401: { description: "Token JWT diperlukan" },
+        },
+      },
+    },
+    "/api/watchlist": {
+      get: {
+        tags: ["Watchlist"],
+        summary: "Ambil daftar saham pantauan personal milik pengguna terautentikasi beserta harga, perubahan harian, PE, dan PBV",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: "Daftar watchlist personal berhasil dimuat" },
+          401: { description: "Token JWT diperlukan" },
+        },
+      },
+      post: {
+        tags: ["Watchlist"],
+        summary: "Tambahkan emiten saham IDX ke daftar watchlist personal pengguna",
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["symbol"],
+                properties: {
+                  symbol: { type: "string", example: "BBCA" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: "Emiten berhasil ditambahkan ke watchlist" },
+          400: { description: "Format simbol saham tidak valid" },
+          401: { description: "Token JWT diperlukan" },
+          404: { description: "Emiten tidak terdaftar di master saham" },
+          409: { description: "Emiten sudah ada di watchlist pengguna" },
+        },
+      },
+    },
+    "/api/watchlist/{symbol}": {
+      delete: {
+        tags: ["Watchlist"],
+        summary: "Hapus emiten saham dari daftar watchlist personal pengguna",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "symbol", in: "path", required: true, schema: { type: "string", example: "BBCA" } },
+        ],
+        responses: {
+          200: { description: "Emiten berhasil dihapus dari watchlist" },
+          401: { description: "Token JWT diperlukan" },
+          404: { description: "Emiten tidak ditemukan pada watchlist pengguna" },
+        },
+      },
+    },
+    "/api/simulation/dca": {
+      post: {
+        tags: ["Simulation"],
+        summary: "Simulasi Dollar Cost Averaging (DCA) historis berbasis aturan lot penuh BEI (terisolasi dari saldo virtual)",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["symbol", "monthlyAmount", "periodMonths"],
+                properties: {
+                  symbol: { type: "string", example: "BBCA" },
+                  monthlyAmount: { type: "number", example: 1000000 },
+                  periodMonths: { type: "integer", example: 12 },
+                  executionDay: { type: "integer", example: 1 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Hasil kalkulasi DCA, rollover kas, dan perbandingan Lump Sum" },
+          400: { description: "Parameter simulasi tidak valid" },
+          404: { description: "Data historis emiten tidak ditemukan" },
+        },
+      },
+    },
+    "/api/simulation/historical": {
+      post: {
+        tags: ["Simulation"],
+        summary: "Simulasi Backtesting Lump Sum historis berbasis aturan lot penuh BEI (terisolasi dari saldo virtual)",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["symbol", "initialCapital", "startDate", "endDate"],
+                properties: {
+                  symbol: { type: "string", example: "BBCA" },
+                  initialCapital: { type: "number", example: 10000000 },
+                  startDate: { type: "string", format: "date", example: "2024-01-02" },
+                  endDate: { type: "string", format: "date", example: "2025-01-02" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Hasil backtesting Lump Sum historis beserta timeline nilai portofolio" },
+          400: { description: "Parameter tanggal atau modal tidak valid" },
+          404: { description: "Data historis emiten tidak ditemukan" },
+        },
       },
     },
   },

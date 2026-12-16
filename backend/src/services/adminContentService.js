@@ -10,6 +10,7 @@ import {
   parseMarkdownToBlocks,
 } from "../utils/structuredContentEngine.js";
 import { ensureCmsHierarchyInitialized } from "./cmsLearningService.js";
+import { MIN_QUIZ_QUESTIONS_PER_MODULE } from "./moduleProgressionService.js";
 
 const LEVEL_SORT_ORDER = {
   BEGINNER: 1,
@@ -650,6 +651,8 @@ export const listQuizzesByModule = async (moduleId) => {
     module: formatModuleResponse(mod),
     quizzes: quizzes.map(formatQuizResponse),
     total: quizzes.length,
+    minRequiredQuestions: MIN_QUIZ_QUESTIONS_PER_MODULE,
+    meetsMinimumQuestions: quizzes.length >= MIN_QUIZ_QUESTIONS_PER_MODULE,
   };
 };
 
@@ -747,10 +750,32 @@ export const updateQuiz = async (id, payload) => {
 export const deleteQuiz = async (id) => {
   const existing = await prisma.quizQuestion.findUnique({
     where: { id },
+    include: {
+      module: {
+        select: {
+          id: true,
+          isPublished: true,
+          _count: {
+            select: {
+              quizQuestions: true,
+            },
+          },
+        },
+      },
+    },
   });
 
   if (!existing) {
     throw new NotFoundError("Butir soal kuis tidak ditemukan.");
+  }
+
+  if (
+    existing.module?.isPublished &&
+    (existing.module._count?.quizQuestions ?? 0) <= MIN_QUIZ_QUESTIONS_PER_MODULE
+  ) {
+    throw new ValidationError(
+      `Modul yang dipublikasikan wajib memiliki minimal ${MIN_QUIZ_QUESTIONS_PER_MODULE} butir soal kuis. Tambahkan soal pengganti terlebih dahulu sebelum menghapus soal ini.`
+    );
   }
 
   await prisma.quizQuestion.delete({

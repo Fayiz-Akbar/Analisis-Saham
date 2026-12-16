@@ -46,13 +46,14 @@ export const COMPARE_RANGES = [
 ];
 
 export const METRIC_CATEGORIES = [
+  { id: "core", label: "Inti" },
   { id: "all", label: "Semua" },
   { id: "price", label: "Harga & Pasar" },
   { id: "valuation", label: "Valuasi" },
   { id: "profitability", label: "Profitabilitas" },
   { id: "growth", label: "Pertumbuhan" },
   { id: "financial", label: "Keuangan" },
-  { id: "leverage", label: "Solvabilitas" },
+  { id: "leverage", label: "Utang" },
   { id: "dividend", label: "Dividen" },
 ];
 
@@ -146,8 +147,9 @@ export const COMPARISON_METRICS = [
     id: "currentPrice",
     label: "Harga Terkini",
     group: "price",
+    core: true,
     direction: "neutral",
-    note: "Harga pasar terakhir BEI",
+    note: "Harga pasar terakhir di BEI.",
     extract: (s) => s?.price?.current ?? null,
     format: (v) => formatIdrPrice(v),
   },
@@ -239,9 +241,10 @@ export const COMPARISON_METRICS = [
     id: "peRatio",
     label: "P/E Ratio (PER)",
     group: "valuation",
+    core: true,
     direction: "lower",
     positiveOnly: true,
-    note: "Perbandingan harga saham terhadap laba per saham; nilai positif yang lebih rendah umumnya menandakan valuasi relatif lebih murah.",
+    note: "Harga saham dibanding laba per saham. Semakin rendah (dan positif), harganya makin murah.",
     extract: (s) => s?.fundamentals?.peRatio ?? null,
     format: (v) => formatRatioX(v),
     barMetric: true,
@@ -250,9 +253,10 @@ export const COMPARISON_METRICS = [
     id: "pbvRatio",
     label: "Price to Book (PBV)",
     group: "valuation",
+    core: true,
     direction: "lower",
     positiveOnly: true,
-    note: "Perbandingan harga saham terhadap nilai buku ekuitas per saham untuk menilai seberapa mahal pasar menghargai aset bersih perusahaan.",
+    note: "Harga saham dibanding modal bersih perusahaan. Semakin rendah, harganya makin mendekati nilai buku.",
     extract: (s) => s?.fundamentals?.pbvRatio ?? null,
     format: (v) => formatRatioX(v),
     barMetric: true,
@@ -262,8 +266,9 @@ export const COMPARISON_METRICS = [
     label: "EPS (Laba per Saham)",
     group: "valuation",
     direction: "higher",
-    note: "Besarnya laba bersih perusahaan yang dialokasikan untuk setiap lembar saham beredar.",
+    note: "Jatah laba bersih perusahaan untuk tiap satu lembar saham.",
     extract: (s) => s?.fundamentals?.eps ?? null,
+    compareExtract: (s) => s?.fundamentals?.epsIdr ?? s?.fundamentals?.eps ?? null,
     format: (v, s) => formatEps(v, s?.fundamentals?.financialCurrency),
   },
 
@@ -272,8 +277,9 @@ export const COMPARISON_METRICS = [
     id: "roe",
     label: "Return on Equity (ROE)",
     group: "profitability",
+    core: true,
     direction: "higher",
-    note: "Mengukur seberapa efektif perusahaan menghasilkan laba bersih dari modal sendiri (ekuitas) pemegang saham.",
+    note: "Seberapa besar laba yang dicetak perusahaan dari modal sendiri.",
     extract: (s) => s?.fundamentals?.roe ?? null,
     format: (v) => formatPct(v),
     barMetric: true,
@@ -282,8 +288,9 @@ export const COMPARISON_METRICS = [
     id: "roa",
     label: "Return on Assets (ROA)",
     group: "profitability",
+    core: true,
     direction: "higher",
-    note: "Mengukur efisiensi perusahaan dalam memanfaatkan seluruh asetnya untuk menghasilkan laba bersih.",
+    note: "Seberapa besar laba yang dicetak dari seluruh aset yang dimiliki.",
     extract: (s) => s?.fundamentals?.roa ?? null,
     format: (v) => formatPct(v),
     barMetric: true,
@@ -292,8 +299,9 @@ export const COMPARISON_METRICS = [
     id: "netProfitMargin",
     label: "Net Profit Margin",
     group: "profitability",
+    core: true,
     direction: "higher",
-    note: "Persentase laba bersih yang berhasil dipertahankan perusahaan dari setiap rupiah pendapatan.",
+    note: "Persentase sisa laba bersih dari total pendapatan perusahaan.",
     extract: (s) => s?.fundamentals?.netProfitMargin ?? null,
     format: (v) => formatPct(v),
     barMetric: true,
@@ -302,10 +310,10 @@ export const COMPARISON_METRICS = [
   // Pertumbuhan
   {
     id: "revenueGrowth",
-    label: "Pertumbuhan Pendapatan (YoY)",
+    label: "Pertumbuhan Pendapatan",
     group: "growth",
     direction: "higher",
-    note: "Laju pertumbuhan pendapatan tahunan",
+    note: "Kenaikan atau penurunan pendapatan dibanding periode sebelumnya.",
     extract: (s) => s?.fundamentals?.revenueGrowth ?? null,
     format: (v) => formatPct(v, { signed: true }),
     isSignedDelta: true,
@@ -313,10 +321,10 @@ export const COMPARISON_METRICS = [
   },
   {
     id: "netIncomeGrowth",
-    label: "Pertumbuhan Laba Bersih (YoY)",
+    label: "Pertumbuhan Laba Bersih",
     group: "growth",
     direction: "higher",
-    note: "Laju pertumbuhan laba bersih tahunan",
+    note: "Kenaikan atau penurunan laba bersih dibanding periode sebelumnya.",
     extract: (s) => s?.fundamentals?.netIncomeGrowth ?? null,
     format: (v) => formatPct(v, { signed: true }),
     isSignedDelta: true,
@@ -325,20 +333,24 @@ export const COMPARISON_METRICS = [
   // Laporan Keuangan
   {
     id: "revenue",
-    label: "Pendapatan (Revenue)",
+    label: "Pendapatan",
     group: "financial",
+    core: true,
     direction: "higher",
-    note: "Total pendapatan periode audit terbaru",
+    note: "Total pemasukan bisnis pada periode laporan terpilih.",
     extract: (s) => s?.fundamentals?.revenue ?? null,
+    compareExtract: (s) => s?.fundamentals?.revenueIdr ?? s?.fundamentals?.revenue ?? null,
     format: (v, s) => formatCompactCurrency(v, s?.fundamentals?.financialCurrency),
   },
   {
     id: "netIncome",
-    label: "Laba Bersih (Net Income)",
+    label: "Laba Bersih",
     group: "financial",
+    core: true,
     direction: "higher",
-    note: "Total laba bersih tahunan terbaru",
+    note: "Total keuntungan bersih perusahaan pada periode laporan terpilih.",
     extract: (s) => s?.fundamentals?.netIncome ?? null,
+    compareExtract: (s) => s?.fundamentals?.netIncomeIdr ?? s?.fundamentals?.netIncome ?? null,
     format: (v, s) => formatCompactCurrency(v, s?.fundamentals?.financialCurrency),
   },
   {
@@ -348,6 +360,7 @@ export const COMPARISON_METRICS = [
     direction: "neutral",
     note: "Total aset konsolidasian",
     extract: (s) => s?.fundamentals?.totalAssets ?? null,
+    compareExtract: (s) => s?.fundamentals?.totalAssetsIdr ?? s?.fundamentals?.totalAssets ?? null,
     format: (v, s) => formatCompactCurrency(v, s?.fundamentals?.financialCurrency),
   },
   {
@@ -357,6 +370,7 @@ export const COMPARISON_METRICS = [
     direction: "neutral",
     note: "Nilai buku ekuitas pemegang saham",
     extract: (s) => s?.fundamentals?.totalEquity ?? null,
+    compareExtract: (s) => s?.fundamentals?.totalEquityIdr ?? s?.fundamentals?.totalEquity ?? null,
     format: (v, s) => formatCompactCurrency(v, s?.fundamentals?.financialCurrency),
   },
   {
@@ -366,6 +380,8 @@ export const COMPARISON_METRICS = [
     direction: "higher",
     note: "Likuiditas kas perusahaan",
     extract: (s) => s?.fundamentals?.cashEquivalents ?? null,
+    compareExtract: (s) =>
+      s?.fundamentals?.cashEquivalentsIdr ?? s?.fundamentals?.cashEquivalents ?? null,
     format: (v, s) => formatCompactCurrency(v, s?.fundamentals?.financialCurrency),
   },
 
@@ -374,9 +390,10 @@ export const COMPARISON_METRICS = [
     id: "der",
     label: "Debt to Equity (DER)",
     group: "leverage",
+    core: true,
     direction: "lower",
     positiveOnly: true,
-    note: "Beban utang terhadap ekuitas (sektor bank umumnya lebih tinggi)",
+    note: "Perbandingan utang terhadap modal sendiri. Bank umumnya punya DER lebih tinggi karena dana nasabah.",
     extract: (s) => s?.fundamentals?.der ?? null,
     format: (v) => formatRatioX(v),
     barMetric: true,
@@ -386,7 +403,7 @@ export const COMPARISON_METRICS = [
     label: "Total Liabilitas",
     group: "leverage",
     direction: "neutral",
-    note: "Total kewajiban perusahaan",
+    note: "Total kewajiban dan utang perusahaan.",
     extract: (s) => s?.fundamentals?.totalLiabilities ?? null,
     format: (v, s) => formatCompactCurrency(v, s?.fundamentals?.financialCurrency),
   },
@@ -396,8 +413,9 @@ export const COMPARISON_METRICS = [
     id: "dividendYield",
     label: "Dividend Yield",
     group: "dividend",
+    core: true,
     direction: "higher",
-    note: "Imbal hasil dividen tahunan terhadap harga saham",
+    note: "Persentase dividen tahunan dibanding harga saham saat ini.",
     extract: (s) => s?.fundamentals?.dividendYield ?? null,
     format: (v) => formatPct(v),
     barMetric: true,
@@ -411,7 +429,7 @@ export const GROUPED_BAR_GROUPS = [
     id: "valuation",
     label: "Valuasi (x)",
     unit: "x",
-    note: "Perbandingan PER dan PBV berdampingan — nilai positif lebih rendah menandakan valuasi relatif lebih murah.",
+    note: "Nilai positif lebih rendah menandakan harga saham lebih murah.",
     metrics: [
       { key: "PER", extract: (s) => s?.fundamentals?.peRatio ?? null },
       { key: "PBV", extract: (s) => s?.fundamentals?.pbvRatio ?? null },
@@ -421,7 +439,7 @@ export const GROUPED_BAR_GROUPS = [
     id: "profitability",
     label: "Profitabilitas (%)",
     unit: "%",
-    note: "Perbandingan ROE, ROA, dan Net Margin berdampingan untuk melihat efisiensi cetak laba antaremiten.",
+    note: "Semakin tinggi, semakin kuat perusahaan mencetak laba.",
     metrics: [
       { key: "ROE", extract: (s) => s?.fundamentals?.roe ?? null },
       { key: "ROA", extract: (s) => s?.fundamentals?.roa ?? null },
@@ -432,10 +450,10 @@ export const GROUPED_BAR_GROUPS = [
     id: "growth",
     label: "Pertumbuhan (%)",
     unit: "%",
-    note: "Perbandingan laju pertumbuhan pendapatan dan laba bersih tahunan (YoY).",
+    note: "Perubahan pendapatan dan laba bersih dibanding periode sebelumnya.",
     metrics: [
-      { key: "Rev. Growth", extract: (s) => s?.fundamentals?.revenueGrowth ?? null },
-      { key: "Laba Growth", extract: (s) => s?.fundamentals?.netIncomeGrowth ?? null },
+      { key: "Pendapatan", extract: (s) => s?.fundamentals?.revenueGrowth ?? null },
+      { key: "Laba Bersih", extract: (s) => s?.fundamentals?.netIncomeGrowth ?? null },
     ],
   },
 ];
@@ -447,7 +465,7 @@ export function getMetricLeader(stocks, metric) {
 
   const candidates = stocks
     .map((stock) => {
-      const raw = metric.extract(stock);
+      const raw = metric.compareExtract ? metric.compareExtract(stock) : metric.extract(stock);
       const val = raw === null || raw === undefined ? null : Number(raw);
       return { symbol: stock.symbol, val };
     })
@@ -460,9 +478,10 @@ export function getMetricLeader(stocks, metric) {
   return candidates[0].symbol;
 }
 
-export function buildGroundedInsights(stocks, rangeLabel = "1Y") {
+export function buildGroundedInsights(stocks, rangeLabel = "1Y", periodLabel = "") {
   if (!Array.isArray(stocks) || stocks.length < 2) return [];
   const items = [];
+  const periodPrefix = periodLabel ? `Di periode ${periodLabel}` : "Di laporan terbaru";
 
   const pickBest = (extractor, { mode = "max", positiveOnly = false } = {}) => {
     const valid = stocks
@@ -479,9 +498,13 @@ export function buildGroundedInsights(stocks, rangeLabel = "1Y") {
   const pbv = pickBest((s) => s?.fundamentals?.pbvRatio, { mode: "min", positiveOnly: true });
   if (pe) {
     items.push({
-      category: "Valuasi",
-      text: `${pe.best.symbol} tercatat memiliki PER terendah (${formatRatioX(pe.best.val)}) dibandingkan ${pe.last.symbol} (${formatRatioX(pe.last.val)})${
-        pbv ? `, sementara PBV terendah berada pada ${pbv.best.symbol} (${formatRatioX(pbv.best.val)}).` : "."
+      category: "Harga & Valuasi",
+      text: `${pe.best.symbol} paling murah terhadap laba (PER ${formatRatioX(pe.best.val)}) dibanding ${pe.last.symbol} (${formatRatioX(pe.last.val)})${
+        pbv
+          ? pbv.best.symbol === pe.best.symbol
+            ? `, dengan PBV terendah juga di ${pbv.best.symbol} (${formatRatioX(pbv.best.val)}).`
+            : `. Untuk nilai buku, PBV terendah ada di ${pbv.best.symbol} (${formatRatioX(pbv.best.val)}).`
+          : "."
       }`,
     });
   }
@@ -490,9 +513,11 @@ export function buildGroundedInsights(stocks, rangeLabel = "1Y") {
   const npm = pickBest((s) => s?.fundamentals?.netProfitMargin, { mode: "max" });
   if (roe) {
     items.push({
-      category: "Profitabilitas",
-      text: `${roe.best.symbol} mencatat ROE tertinggi (${formatPct(roe.best.val)}) dibanding ${roe.last.symbol} (${formatPct(roe.last.val)})${
-        npm ? `, dengan Net Profit Margin tertinggi pada ${npm.best.symbol} (${formatPct(npm.best.val)}).` : "."
+      category: "Kemampuan Cetak Laba",
+      text: `${roe.best.symbol} paling kuat menghasilkan laba dari modal (ROE ${formatPct(roe.best.val)}) dibanding ${roe.last.symbol} (${formatPct(roe.last.val)})${
+        npm
+          ? `, dengan margin laba bersih tertinggi di ${npm.best.symbol} (${formatPct(npm.best.val)}).`
+          : "."
       }`,
     });
   }
@@ -501,11 +526,19 @@ export function buildGroundedInsights(stocks, rangeLabel = "1Y") {
   const niG = pickBest((s) => s?.fundamentals?.netIncomeGrowth, { mode: "max" });
   if (revG || niG) {
     const parts = [];
-    if (revG) parts.push(`pertumbuhan pendapatan tertinggi dipegang ${revG.best.symbol} (${formatPct(revG.best.val, { signed: true })})`);
-    if (niG) parts.push(`pertumbuhan laba bersih tertinggi pada ${niG.best.symbol} (${formatPct(niG.best.val, { signed: true })})`);
+    if (revG) {
+      parts.push(
+        `pendapatan ${revG.best.symbol} tumbuh paling cepat (${formatPct(revG.best.val, { signed: true })})`
+      );
+    }
+    if (niG) {
+      parts.push(
+        `laba bersih tumbuh tertinggi di ${niG.best.symbol} (${formatPct(niG.best.val, { signed: true })})`
+      );
+    }
     items.push({
       category: "Pertumbuhan",
-      text: `Berdasarkan laporan tahunan terbaru, ${parts.join(" dan ")}.`,
+      text: `${periodPrefix}, ${parts.join(", sementara ")}.`,
     });
   }
 
@@ -513,9 +546,9 @@ export function buildGroundedInsights(stocks, rangeLabel = "1Y") {
   if (der) {
     const sameSector = new Set(stocks.map((s) => s.sector)).size === 1;
     items.push({
-      category: "Solvabilitas",
-      text: `${der.best.symbol} memiliki rasio utang terhadap ekuitas (DER) paling konservatif (${formatRatioX(der.best.val)}) dibanding ${der.last.symbol} (${formatRatioX(der.last.val)})${
-        sameSector ? "." : ". Perhatikan perbedaan sektor saat membandingkan struktur modal."
+      category: "Beban Utang",
+      text: `${der.best.symbol} punya rasio utang paling ringan (DER ${formatRatioX(der.best.val)}) dibanding ${der.last.symbol} (${formatRatioX(der.last.val)})${
+        sameSector ? "." : ". Perlu diingat, karakter utang tiap sektor bisnis bisa berbeda."
       }`,
     });
   }
@@ -524,9 +557,11 @@ export function buildGroundedInsights(stocks, rangeLabel = "1Y") {
   const vol = pickBest((s) => s?.performance?.annualizedVolatility, { mode: "min", positiveOnly: true });
   if (perf) {
     items.push({
-      category: `Performa ${rangeLabel}`,
-      text: `Dalam rentang ${rangeLabel}, ${perf.best.symbol} membukukan return relatif tertinggi (${formatPct(perf.best.val, { signed: true })}) dibanding ${perf.last.symbol} (${formatPct(perf.last.val, { signed: true })})${
-        vol ? `, sedangkan volatilitas tahunan paling rendah dicatat ${vol.best.symbol} (${formatPct(vol.best.val)}).` : "."
+      category: `Pergerakan ${rangeLabel}`,
+      text: `Selama ${rangeLabel}, pergerakan harga terbaik ada di ${perf.best.symbol} (${formatPct(perf.best.val, { signed: true })}) dibanding ${perf.last.symbol} (${formatPct(perf.last.val, { signed: true })})${
+        vol
+          ? `, dengan fluktuasi harga paling tenang pada ${vol.best.symbol} (volatilitas ${formatPct(vol.best.val)}).`
+          : "."
       }`,
     });
   }
@@ -537,33 +572,39 @@ export function buildGroundedInsights(stocks, rangeLabel = "1Y") {
 export const RADAR_AXES = [
   {
     key: "VAL",
+    shortLabel: "Valuasi",
     label: "Valuasi",
-    formula: "Berdasarkan efisiensi PER & PBV terhadap kisaran wajar BEI (lebih rendah bernilai lebih tinggi).",
+    formula: "Dari PER & PBV. Harga saham makin murah, skor makin tinggi.",
   },
   {
     key: "PROF",
+    shortLabel: "Profit",
     label: "Profitabilitas",
-    formula: "Gabungan skor ROE, ROA, dan Net Profit Margin laporan tahunan terbaru.",
+    formula: "Gabungan ROE, ROA, dan margin laba bersih.",
   },
   {
     key: "GRW",
+    shortLabel: "Tumbuh",
     label: "Pertumbuhan",
-    formula: "Berdasarkan pertumbuhan pendapatan (Revenue YoY) dan laba bersih (Net Income YoY).",
+    formula: "Dari laju pertumbuhan pendapatan dan laba bersih.",
   },
   {
     key: "SOLV",
-    label: "Solvabilitas",
-    formula: "Berdasarkan Debt to Equity Ratio (dikalibrasi khusus sektor perbankan vs non-bank).",
+    shortLabel: "Utang",
+    label: "Beban Utang",
+    formula: "Dari rasio utang (DER), disesuaikan untuk bank dan non-bank.",
   },
   {
     key: "DIV",
+    shortLabel: "Dividen",
     label: "Dividen",
-    formula: "Berdasarkan Dividend Yield tahunan terhadap harga pasar terkini.",
+    formula: "Dari besarnya imbal hasil dividen (Dividend Yield).",
   },
   {
     key: "MOM",
+    shortLabel: "Stabil",
     label: "Stabilitas",
-    formula: "Keseimbangan antara return periode aktif dan ketahanan terhadap volatilitas tahunan.",
+    formula: "Keseimbangan imbal hasil harga dan tingkat fluktuasi tahunan.",
   },
 ];
 
@@ -584,6 +625,100 @@ const avgValid = (arr) => {
 };
 
 /**
+ * Sumber kalibrasi tunggal untuk skor fundamental per emiten.
+ * Dipakai bersama oleh Radar 6 Pilar dan Skor Laporan Keuangan agar selalu konsisten.
+ */
+function computeCorePillarScores(st) {
+  const f = st.fundamentals || {};
+  const p = st.performance || {};
+  const isFinancial = /financ|bank/i.test(`${st.sector || ""} ${st.industry || ""}`);
+  const cur = f.financialCurrency || "IDR";
+
+  const peVal = Number(f.peRatio);
+  const pbvVal = Number(f.pbvRatio);
+  const peScore =
+    f.peRatio !== null && f.peRatio !== undefined && peVal > 0
+      ? mapLinear(peVal, 5, 35, 94, 18)
+      : null;
+  const pbvScore =
+    f.pbvRatio !== null && f.pbvRatio !== undefined && pbvVal > 0
+      ? mapLinear(pbvVal, 0.7, 6.5, 94, 18)
+      : null;
+  const valRaw = avgValid([peScore, pbvScore]);
+
+  const roeScore = mapLinear(f.roe, 0, 26, 15, 95);
+  const roaScore = mapLinear(f.roa, 0, isFinancial ? 4.5 : 15, 20, 95);
+  const npmScore = mapLinear(f.netProfitMargin, 0, 42, 15, 95);
+  const profRaw = avgValid([roeScore, roaScore, npmScore]);
+
+  const revGScore = mapLinear(f.revenueGrowth, -15, 25, 16, 95);
+  const niGScore = mapLinear(f.netIncomeGrowth, -20, 30, 16, 95);
+  const grwRaw = avgValid([revGScore, niGScore]);
+
+  const derVal = Number(f.der);
+  const derScore =
+    f.der !== null && f.der !== undefined && Number.isFinite(derVal) && derVal >= 0
+      ? isFinancial
+        ? mapLinear(derVal, 2.5, 11, 92, 24)
+        : mapLinear(derVal, 0.15, 2.8, 95, 18)
+      : null;
+
+  const eqToAsset =
+    f.totalEquity && f.totalAssets && Number(f.totalAssets) > 0
+      ? (Number(f.totalEquity) / Number(f.totalAssets)) * 100
+      : null;
+  const eqScore =
+    eqToAsset !== null
+      ? isFinancial
+        ? mapLinear(eqToAsset, 7, 22, 35, 94)
+        : mapLinear(eqToAsset, 20, 75, 25, 95)
+      : null;
+  const solvReportRaw = avgValid([derScore, eqScore]);
+
+  const epsIdrRaw = f.epsIdr ?? f.eps;
+  const epsIdrNum = epsIdrRaw !== null && epsIdrRaw !== undefined ? Number(epsIdrRaw) : null;
+  const earningsQuality =
+    epsIdrNum !== null && Number.isFinite(epsIdrNum)
+      ? epsIdrNum > 0
+        ? mapLinear(Math.log10(epsIdrNum + 1), 1, 3.2, 55, 92)
+        : 18
+      : null;
+  const growthScaleRaw = avgValid([revGScore, niGScore, earningsQuality]);
+
+  const divRaw =
+    f.dividendYield !== null && f.dividendYield !== undefined ? Number(f.dividendYield) : null;
+  const divScore =
+    divRaw !== null && Number.isFinite(divRaw)
+      ? divRaw <= 0
+        ? 12
+        : mapLinear(divRaw, 0, 8.5, 18, 96)
+      : null;
+
+  const retScore = mapLinear(p.periodReturn, -35, 35, 18, 94);
+  const volScore =
+    p.annualizedVolatility !== null && p.annualizedVolatility !== undefined
+      ? mapLinear(p.annualizedVolatility, 15, 65, 94, 18)
+      : null;
+  const momRaw = avgValid([retScore, volScore]);
+
+  return {
+    f,
+    p,
+    cur,
+    isFinancial,
+    eqToAsset,
+    valRaw,
+    profRaw,
+    grwRaw,
+    derScore,
+    solvReportRaw,
+    growthScaleRaw,
+    divScore,
+    momRaw,
+  };
+}
+
+/**
  * Hitung profil 6 pilar (0–100) per emiten untuk Hexagonal Radar Overview.
  * Murni berbasis data fundamental & statistik harga aktual, bukan rekomendasi beli/jual.
  */
@@ -591,64 +726,16 @@ export function computeRadarProfiles(stocks) {
   if (!Array.isArray(stocks) || stocks.length === 0) return [];
 
   return stocks.map((st) => {
-    const f = st.fundamentals || {};
-    const p = st.performance || {};
-    const isFinancial = /financ|bank/i.test(`${st.sector || ""} ${st.industry || ""}`);
-
-    // 1. VAL — PER & PBV (semakin rendah > 0, skor semakin tinggi)
-    const peVal = Number(f.peRatio);
-    const pbvVal = Number(f.pbvRatio);
-    const peScore = f.peRatio !== null && f.peRatio !== undefined && peVal > 0
-      ? mapLinear(peVal, 5, 35, 94, 18)
-      : null;
-    const pbvScore = f.pbvRatio !== null && f.pbvRatio !== undefined && pbvVal > 0
-      ? mapLinear(pbvVal, 0.7, 6.5, 94, 18)
-      : null;
-    const valScore = avgValid([peScore, pbvScore]);
-
-    // 2. PROF — ROE, Net Profit Margin, ROA
-    const roeScore = mapLinear(f.roe, 0, 26, 15, 95);
-    const npmScore = mapLinear(f.netProfitMargin, 0, 42, 15, 95);
-    const roaScore = mapLinear(f.roa, 0, isFinancial ? 4.5 : 15, 20, 95);
-    const profScore = avgValid([roeScore, npmScore, roaScore]);
-
-    // 3. GRW — Revenue Growth & Net Income Growth
-    const revScore = mapLinear(f.revenueGrowth, -15, 25, 16, 95);
-    const niScore = mapLinear(f.netIncomeGrowth, -20, 30, 16, 95);
-    const grwScore = avgValid([revScore, niScore]);
-
-    // 4. SOLV — DER (dikalibrasi khusus bank vs non-bank)
-    const derVal = Number(f.der);
-    const solvScore =
-      f.der !== null && f.der !== undefined && Number.isFinite(derVal) && derVal >= 0
-        ? isFinancial
-          ? mapLinear(derVal, 2.5, 11, 92, 24)
-          : mapLinear(derVal, 0.15, 2.8, 95, 18)
-        : null;
-
-    // 5. DIV — Dividend Yield
-    const divRaw = f.dividendYield !== null && f.dividendYield !== undefined ? Number(f.dividendYield) : null;
-    const divScore = divRaw !== null && Number.isFinite(divRaw)
-      ? divRaw <= 0
-        ? 12
-        : mapLinear(divRaw, 0, 8.5, 18, 96)
-      : null;
-
-    // 6. MOM — Return Periode & Stabilitas Volatilitas
-    const retScore = mapLinear(p.periodReturn, -35, 35, 18, 94);
-    const volScore =
-      p.annualizedVolatility !== null && p.annualizedVolatility !== undefined
-        ? mapLinear(p.annualizedVolatility, 15, 65, 94, 18)
-        : null;
-    const momScore = avgValid([retScore, volScore]);
+    const core = computeCorePillarScores(st);
+    const { f, p, isFinancial } = core;
 
     const scores = {
-      VAL: valScore !== null ? clampScore(valScore) : 0,
-      PROF: profScore !== null ? clampScore(profScore) : 0,
-      GRW: grwScore !== null ? clampScore(grwScore) : 0,
-      SOLV: solvScore !== null ? clampScore(solvScore) : 0,
-      DIV: divScore !== null ? clampScore(divScore) : 0,
-      MOM: momScore !== null ? clampScore(momScore) : 0,
+      VAL: core.valRaw !== null ? clampScore(core.valRaw) : 0,
+      PROF: core.profRaw !== null ? clampScore(core.profRaw) : 0,
+      GRW: core.grwRaw !== null ? clampScore(core.grwRaw) : 0,
+      SOLV: core.derScore !== null ? clampScore(core.derScore) : 0,
+      DIV: core.divScore !== null ? clampScore(core.divScore) : 0,
+      MOM: core.momRaw !== null ? clampScore(core.momRaw) : 0,
     };
 
     const validAxisValues = Object.values(scores).filter((v) => v > 0);
@@ -671,5 +758,205 @@ export function computeRadarProfiles(stocks) {
         MOM: `Return ${formatPct(p.periodReturn, { signed: true })}, Vol ${formatPct(p.annualizedVolatility)}`,
       },
     };
+  });
+}
+
+/**
+ * Menyusun rekap poin faktual tiap emiten berbasis nilai laporan perusahaan:
+ * 1) Skor Laporan Keuangan (0–100) dari 4 pilar fundamental perusahaan (Valuasi, Profitabilitas, Solvabilitas, Pertumbuhan & Skala)
+ * 2) Poin Peringkat Multi-Rank (Borda: Peringkat #1 = N poin, #2 = N-1 poin, ..., #N = 1 poin) agar posisi Top 2, Top 3, dst. ikut dihitung
+ * 3) Distribusi peringkat (#1, #2, #3, #4) dan rincian nilai laporan per pilar
+ */
+export function computeComparisonScoreboard(stocks) {
+  if (!Array.isArray(stocks) || stocks.length === 0) return [];
+
+  const fundamentalMetrics = COMPARISON_METRICS.filter(
+    (m) => m.group !== "price" && m.direction !== "neutral"
+  );
+
+  const statsBySymbol = new Map(
+    stocks.map((s) => [
+      s.symbol,
+      {
+        rankPoints: 0,
+        maxRankPoints: 0,
+        evaluatedCount: 0,
+        rankCounts: { 1: 0, 2: 0, 3: 0, 4: 0 },
+        top1Metrics: [],
+        top2Metrics: [],
+      },
+    ])
+  );
+
+  // 1. Hitung Poin Peringkat Multi-Rank (Borda) lintas indikator laporan keuangan (dalam mata uang setara IDR)
+  for (const metric of fundamentalMetrics) {
+    const candidates = stocks
+      .map((st) => {
+        const raw = metric.compareExtract ? metric.compareExtract(st) : metric.extract(st);
+        const val = raw === null || raw === undefined ? null : Number(raw);
+        return { symbol: st.symbol, val };
+      })
+      .filter(({ val }) => val !== null && Number.isFinite(val) && (!metric.positiveOnly || val > 0));
+
+    if (candidates.length < 2) continue;
+
+    candidates.sort((a, b) => (metric.direction === "lower" ? a.val - b.val : b.val - a.val));
+    const n = candidates.length;
+    const cleanLabel = metric.label.replace(/\s*\(.*?\)/g, "");
+
+    let i = 0;
+    while (i < n) {
+      let j = i;
+      while (j + 1 < n && candidates[j + 1].val === candidates[i].val) {
+        j += 1;
+      }
+      const rank = i + 1;
+      let ptsSum = 0;
+      for (let k = i; k <= j; k += 1) {
+        ptsSum += n - k;
+      }
+      const avgPts = ptsSum / (j - i + 1);
+
+      for (let k = i; k <= j; k += 1) {
+        const entry = statsBySymbol.get(candidates[k].symbol);
+        if (!entry) continue;
+        entry.rankPoints += avgPts;
+        entry.maxRankPoints += n;
+        entry.evaluatedCount += 1;
+        if (rank >= 1 && rank <= 4) {
+          entry.rankCounts[rank] += 1;
+        }
+        if (rank === 1) entry.top1Metrics.push(cleanLabel);
+        if (rank === 2) entry.top2Metrics.push(cleanLabel);
+      }
+
+      i = j + 1;
+    }
+  }
+
+  // 2. Hitung Skor Laporan Perusahaan (0–100) menggunakan sumber kalibrasi tunggal
+  return stocks.map((st) => {
+    const core = computeCorePillarScores(st);
+    const { f, cur, eqToAsset } = core;
+
+    const pillarBreakdown = [
+      {
+        id: "valuation",
+        label: "Valuasi",
+        score: core.valRaw !== null ? clampScore(core.valRaw) : 0,
+        detail: `PER ${formatRatioX(f.peRatio)}, PBV ${formatRatioX(f.pbvRatio)}`,
+      },
+      {
+        id: "profitability",
+        label: "Profitabilitas",
+        score: core.profRaw !== null ? clampScore(core.profRaw) : 0,
+        detail: `ROE ${formatPct(f.roe)}, ROA ${formatPct(f.roa)}, NPM ${formatPct(f.netProfitMargin)}`,
+      },
+      {
+        id: "solvency",
+        label: "Solvabilitas",
+        score: core.solvReportRaw !== null ? clampScore(core.solvReportRaw) : 0,
+        detail: `DER ${formatRatioX(f.der)}${eqToAsset !== null ? `, Ekuitas/Aset ${eqToAsset.toFixed(1)}%` : ""}`,
+      },
+      {
+        id: "growthScale",
+        label: "Pertumbuhan & Skala",
+        score: core.growthScaleRaw !== null ? clampScore(core.growthScaleRaw) : 0,
+        detail: `Rev ${formatCompactCurrency(f.revenue, cur)} (${formatPct(f.revenueGrowth, { signed: true })}), Laba ${formatCompactCurrency(f.netIncome, cur)} (${formatPct(f.netIncomeGrowth, { signed: true })})`,
+      },
+    ];
+
+    const validPillars = pillarBreakdown.filter((p) => p.score > 0);
+    const reportScore =
+      validPillars.length > 0
+        ? Math.round(validPillars.reduce((acc, p) => acc + p.score, 0) / validPillars.length)
+        : 0;
+
+    const sortedPillars = [...validPillars].sort((a, b) => b.score - a.score);
+    const rankStats = statsBySymbol.get(st.symbol);
+    const rankPointsRounded = Number((rankStats?.rankPoints || 0).toFixed(1));
+    const maxRankPoints = rankStats?.maxRankPoints || 0;
+    const rankScorePct =
+      maxRankPoints > 0 ? Math.round(((rankStats?.rankPoints || 0) / maxRankPoints) * 100) : 0;
+
+    return {
+      symbol: st.symbol,
+      financialPeriod: f.financialPeriod || "FY Audit",
+      reportScore,
+      rankPoints: rankPointsRounded,
+      maxRankPoints,
+      rankScorePct,
+      evaluatedCount: rankStats?.evaluatedCount || 0,
+      rankCounts: rankStats?.rankCounts || { 1: 0, 2: 0, 3: 0, 4: 0 },
+      top1Metrics: rankStats?.top1Metrics || [],
+      top2Metrics: rankStats?.top2Metrics || [],
+      pillarBreakdown,
+      topPillars: sortedPillars.slice(0, 2),
+    };
+  });
+}
+
+const PERIOD_REPORT_FIELDS = [
+  "revenue",
+  "revenueIdr",
+  "netIncome",
+  "netIncomeIdr",
+  "totalAssets",
+  "totalAssetsIdr",
+  "totalEquity",
+  "totalEquityIdr",
+  "totalLiabilities",
+  "totalLiabilitiesIdr",
+  "cashEquivalents",
+  "cashEquivalentsIdr",
+  "roe",
+  "roa",
+  "netProfitMargin",
+  "der",
+  "eps",
+  "epsIdr",
+  "revenueGrowth",
+  "netIncomeGrowth",
+];
+
+/**
+ * Terapkan periode laporan keuangan terpilih (TTM / FY2025 / FY2024 / Q3 2026 / dst.)
+ * ke setiap emiten secara non-destruktif.
+ * Jika suatu emiten belum memiliki laporan untuk periode tertentu, angka laporan
+ * diset null (tampil "-") agar tidak mencampur data lintas tahun/kuartal.
+ */
+export function applyFinancialPeriod(stocks, periodKey) {
+  if (!Array.isArray(stocks) || stocks.length === 0) return [];
+  if (!periodKey || periodKey === "LATEST") return stocks;
+
+  return stocks.map((st) => {
+    const snap = st.financialPeriods?.[periodKey];
+    const baseFund = st.fundamentals || {};
+
+    if (!snap) {
+      const hasAnyPeriods = st.financialPeriods && Object.keys(st.financialPeriods).length > 0;
+      if (!hasAnyPeriods) return st;
+
+      const cleared = {
+        ...baseFund,
+        financialPeriod: `${periodKey} (Belum tersedia)`,
+        periodType: null,
+      };
+      for (const field of PERIOD_REPORT_FIELDS) {
+        cleared[field] = null;
+      }
+      return { ...st, fundamentals: cleared };
+    }
+
+    const merged = {
+      ...baseFund,
+      financialPeriod: snap.label || periodKey,
+      periodType: snap.periodType || null,
+    };
+    for (const field of PERIOD_REPORT_FIELDS) {
+      merged[field] = snap[field] ?? null;
+    }
+
+    return { ...st, fundamentals: merged };
   });
 }

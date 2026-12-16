@@ -21,8 +21,8 @@ import {
 } from "./comparisonUtils";
 
 const CHART_MODES = [
-  { id: "line", label: "Historical Price", icon: TrendingUp },
-  { id: "volume", label: "Trading Volume", icon: BarChart3 },
+  { id: "line", label: "Harga Historis", icon: TrendingUp },
+  { id: "volume", label: "Volume Transaksi", icon: BarChart3 },
 ];
 
 const formatDateLabel = (iso, range) => {
@@ -310,7 +310,7 @@ export default function ComparisonChartsPanel({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
               {visibleVolumeStocks.map((st) => (
                 <span key={st.symbol}>
-                  <strong className="text-slate-900 dark:text-white">{st.symbol}</strong> Avg{" "}
+                  <strong className="text-slate-900 dark:text-white">{st.symbol}</strong> Rata-rata{" "}
                   {formatVolume(st.price?.avgVolume)}
                 </span>
               ))}

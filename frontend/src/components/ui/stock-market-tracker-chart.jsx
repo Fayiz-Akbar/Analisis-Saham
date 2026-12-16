@@ -170,7 +170,9 @@ export const Idx80TickerTapeBar = ({ className = "" }) => {
         <div className="animate-tape-scroll flex items-center gap-7 pl-6 pr-6 cursor-default">
           {/* Duplikasi data 2x agar animasi loop berjalan seamless tanpa jeda */}
           {[...tapeItems, ...tapeItems].map((item, idx) => {
-            const isUp = item.changePercent >= 0;
+            const chg = Number(item.changePercent || 0);
+            const isFlat = Math.abs(chg) < 0.005;
+            const isUp = chg > 0;
             return (
               <div
                 key={`${item.symbol}-${idx}`}
@@ -179,17 +181,19 @@ export const Idx80TickerTapeBar = ({ className = "" }) => {
                 <span className="font-extrabold text-slate-900 dark:text-white tracking-tight">
                   {item.symbol}
                 </span>
-                <span className="font-mono text-slate-600 dark:text-slate-300 font-semibold">
-                  {item.price ? Number(item.price).toLocaleString("id-ID") : "—"}
+                <span className="font-mono tabular-nums text-slate-600 dark:text-slate-300 font-semibold">
+                  {item.price ? Number(item.price).toLocaleString("id-ID") : "-"}
                 </span>
                 <span
-                  className={`font-mono text-[11px] font-bold px-1.5 py-0.2 rounded ${
-                    isUp
-                      ? "text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-500/30"
-                      : "text-rose-700 dark:text-rose-400 bg-rose-100 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-500/30"
+                  className={`font-mono tabular-nums text-[11px] font-bold ${
+                    isFlat
+                      ? "text-slate-500 dark:text-slate-400"
+                      : isUp
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-rose-600 dark:text-rose-400"
                   }`}
                 >
-                  {isUp ? `+${item.changePercent?.toFixed(2)}%` : `${item.changePercent?.toFixed(2)}%`}
+                  {isFlat ? "0.00%" : isUp ? `+${chg.toFixed(2)}%` : `${chg.toFixed(2)}%`}
                 </span>
               </div>
             );

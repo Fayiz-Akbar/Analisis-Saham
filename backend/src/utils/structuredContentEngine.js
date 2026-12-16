@@ -1,4 +1,5 @@
 import { sanitizeText } from "./textSanitizer.js";
+import { sanitizeHttpUrl, sanitizeImageUrl } from "./urlSanitizer.js";
 
 /**
  * Daftar tipe blok konten terstruktur yang didukung oleh Learning Content Studio & Renderer
@@ -411,7 +412,7 @@ export const normalizeContentBlocks = (rawBlocksInput, fallbackMarkdown = "") =>
           return {
             id,
             type: "image",
-            url: String(block.url || "").trim(),
+            url: sanitizeImageUrl(block.url),
             alt: sanitizeText(block.alt || block.caption || "Ilustrasi materi pembelajaran"),
             caption: sanitizeText(block.caption || ""),
             size: ["sm", "md", "lg", "full"].includes(block.size) ? block.size : "lg",
@@ -424,7 +425,7 @@ export const normalizeContentBlocks = (rawBlocksInput, fallbackMarkdown = "") =>
           return {
             id,
             type: "video",
-            url: String(block.url || "").trim(),
+            url: sanitizeHttpUrl(block.url),
             title: sanitizeText(block.title || "Video Pembelajaran"),
             caption: sanitizeText(block.caption || ""),
           };
@@ -434,7 +435,7 @@ export const normalizeContentBlocks = (rawBlocksInput, fallbackMarkdown = "") =>
           return {
             id,
             type: "attachment",
-            url: String(block.url || "").trim(),
+            url: sanitizeHttpUrl(block.url),
             fileName: titleVal,
             title: titleVal,
             fileSize: sanitizeText(block.fileSize || ""),

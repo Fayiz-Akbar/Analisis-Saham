@@ -215,17 +215,17 @@ export default function ComparisonStatsPanel({
   }, [scatterPoints]);
 
   // Geometri SVG Hexagon Radar
-  const cx = 170;
-  const cy = 148;
-  const maxR = 96;
+  const cx = 192;
+  const cy = 152;
+  const maxR = 90;
   const ringLevels = [0.25, 0.5, 0.75, 1];
   const labelOffsets = [
-    { dx: 0, dy: -22, anchor: "middle" }, // 0: Top (VAL)
-    { dx: 18, dy: -4, anchor: "start" }, // 1: Top-Right (PROF)
-    { dx: 18, dy: 10, anchor: "start" }, // 2: Bottom-Right (GRW)
-    { dx: 0, dy: 24, anchor: "middle" }, // 3: Bottom (SOLV)
-    { dx: -18, dy: 10, anchor: "end" }, // 4: Bottom-Left (DIV)
-    { dx: -18, dy: -4, anchor: "end" }, // 5: Top-Left (MOM)
+    { dx: 0, dy: -22, anchor: "middle" }, // 0: Top (Valuasi)
+    { dx: 16, dy: -4, anchor: "start" }, // 1: Top-Right (Profit)
+    { dx: 16, dy: 10, anchor: "start" }, // 2: Bottom-Right (Tumbuh)
+    { dx: 0, dy: 24, anchor: "middle" }, // 3: Bottom (Utang)
+    { dx: -16, dy: 10, anchor: "end" }, // 4: Bottom-Left (Dividen)
+    { dx: -16, dy: -4, anchor: "end" }, // 5: Top-Left (Stabil)
   ];
 
   const activeAxisMeta = selectedAxisKey
@@ -238,20 +238,15 @@ export default function ComparisonStatsPanel({
           KIRI (6 KOLOM): HEXAGONAL 6-AXIS ATTRIBUTE RADAR OVERVIEW
           ======================================================== */}
       <div className="lg:col-span-6 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] p-4 sm:p-5 flex flex-col justify-between gap-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-              Overview Atribut 6 Pilar
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Skor relatif 0–100 berbasis data fundamental & performa aktual ({activeRangeLabel}).
-            </p>
-          </div>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
+            Profil 6 Aspek ({activeRangeLabel})
+          </h2>
           <button
             type="button"
             onClick={() => setShowRadarInfo((prev) => !prev)}
-            aria-label="Pelajari perhitungan atribut"
-            title="Pelajari dasar perhitungan skor"
+            aria-label="Cara baca radar 6 aspek"
+            title="Lihat arti 6 aspek"
             className={`w-7 h-7 rounded-full border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
               showRadarInfo
                 ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-950"
@@ -305,12 +300,12 @@ export default function ComparisonStatsPanel({
         {showRadarInfo && (
           <div className="rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-white/[0.025] p-3 space-y-1.5 text-[11px]">
             <p className="font-semibold text-slate-900 dark:text-white">
-              Dasar Pemetaan 6 Atribut (Skala 0–100)
+              Arti 6 Aspek (Skor 0 sampai 100)
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-slate-600 dark:text-slate-400">
               {RADAR_AXES.map((ax) => (
                 <p key={ax.key}>
-                  <strong className="text-slate-800 dark:text-slate-200">{ax.key}</strong>:{" "}
+                  <strong className="text-slate-800 dark:text-slate-200">{ax.label}</strong>:{" "}
                   {ax.formula}
                 </p>
               ))}
@@ -321,10 +316,10 @@ export default function ComparisonStatsPanel({
         {/* Hexagonal SVG Radar Chart */}
         <div className="w-full flex items-center justify-center my-auto">
           <svg
-            viewBox="0 0 340 296"
-            className="w-full max-w-[360px] h-auto select-none"
+            viewBox="0 0 384 306"
+            className="w-full max-w-[390px] h-auto select-none"
             role="img"
-            aria-label="Diagram radar 6 pilar komparasi saham"
+            aria-label="Diagram radar 6 aspek komparasi saham"
           >
             {/* Ring Hexagon Konsentris */}
             {ringLevels.map((lvl) => {
@@ -452,7 +447,7 @@ export default function ComparisonStatsPanel({
                       fontWeight="500"
                       fill={isDarkMode ? "#94a3b8" : "#64748b"}
                     >
-                      {ax.key}
+                      {ax.shortLabel || ax.label}
                     </tspan>
                   </text>
                 </g>
@@ -461,53 +456,38 @@ export default function ComparisonStatsPanel({
           </svg>
         </div>
 
-        {/* Footer Detail Atribut (Klik sudut atau ringkasan emiten fokus) */}
-        <div className="pt-3 border-t border-slate-100 dark:border-white/[0.06] text-[11px] text-slate-600 dark:text-slate-400">
-          {activeAxisMeta ? (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-900 dark:text-white">
-                  Detail {activeAxisMeta.label} ({activeAxisMeta.key})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedAxisKey(null)}
-                  className="text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+        {/* Detail Aspek (hanya muncul saat sudut diklik) */}
+        {activeAxisMeta && (
+          <div className="pt-3 border-t border-slate-100 dark:border-white/[0.06] text-[11px] text-slate-600 dark:text-slate-400 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-slate-900 dark:text-white">
+                Detail {activeAxisMeta.label}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedAxisKey(null)}
+                className="text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+            <div className="space-y-1">
+              {radarProfiles.map((prof) => (
+                <div
+                  key={prof.symbol}
+                  className="flex items-center justify-between gap-2 font-mono tabular-nums"
                 >
-                  Tutup
-                </button>
-              </div>
-              <div className="space-y-1">
-                {radarProfiles.map((prof) => (
-                  <div
-                    key={prof.symbol}
-                    className="flex items-center justify-between gap-2 font-mono tabular-nums"
-                  >
-                    <span className="font-semibold text-slate-900 dark:text-white">
-                      {prof.symbol} ({prof.scores[activeAxisMeta.key] || "-"})
-                    </span>
-                    <span className="text-slate-500 dark:text-slate-400 truncate">
-                      {prof.basis[activeAxisMeta.key]}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                  <span className="font-semibold text-slate-900 dark:text-white">
+                    {prof.symbol} ({prof.scores[activeAxisMeta.key] || "-"})
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400 truncate">
+                    {prof.basis[activeAxisMeta.key]}
+                  </span>
+                </div>
+              ))}
             </div>
-          ) : (
-            <div className="flex items-center justify-between gap-2">
-              <span>
-                Fokus:{" "}
-                <strong className="text-slate-900 dark:text-white">
-                  {activeFocusProfile?.symbol}
-                </strong>{" "}
-                ({activeFocusProfile?.basis?.VAL})
-              </span>
-              <span className="text-slate-400 dark:text-slate-500 shrink-0">
-                Klik label sudut untuk detail
-              </span>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* ========================================================
@@ -515,22 +495,9 @@ export default function ComparisonStatsPanel({
           ======================================================== */}
       <div className="lg:col-span-6 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] p-4 sm:p-5 flex flex-col justify-between gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
-              {rightTab === "grouped"
-                ? "Perbandingan Rasio (Grouped Bar)"
-                : rightTab === "bars"
-                  ? "Komparasi Rasio per Metrik"
-                  : "Peta Risiko vs Return"}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {rightTab === "grouped"
-                ? activeGroup.note
-                : rightTab === "bars"
-                  ? activeBarMetric.note
-                  : `Posisi return periode ${activeRangeLabel} terhadap volatilitas tahunan.`}
-            </p>
-          </div>
+          <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
+            {rightTab === "scatter" ? `Risiko vs Return (${activeRangeLabel})` : "Bandingkan Rasio"}
+          </h2>
 
           <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-100 dark:bg-white/[0.04] p-0.5 self-start shrink-0">
             <button
@@ -564,7 +531,7 @@ export default function ComparisonStatsPanel({
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
               }`}
             >
-              Risiko vs Return
+              Risiko &amp; Return
             </button>
           </div>
         </div>
@@ -811,14 +778,11 @@ export default function ComparisonStatsPanel({
           </div>
         )}
 
-        <div className="pt-3 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-          <span>
-            Periode laporan: {stocks[0]?.fundamentals?.financialPeriod || "FY Audit"}
-          </span>
-          <span>
-            {rightTab === "scatter" ? "Kiri-atas: return tinggi, risiko rendah" : "Sumber: Statistik IDX"}
-          </span>
-        </div>
+        {rightTab === "scatter" && (
+          <p className="pt-2 border-t border-slate-100 dark:border-white/[0.06] text-[11px] text-slate-400 dark:text-slate-500">
+            Posisi kiri atas menandakan imbal hasil lebih tinggi dengan fluktuasi harga lebih tenang.
+          </p>
+        )}
       </div>
     </section>
   );
