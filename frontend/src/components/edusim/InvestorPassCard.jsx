@@ -134,7 +134,7 @@ export default function InvestorPassCard({
                   aria-current={active ? "page" : undefined}
                   className={`edusim-nav-item relative w-full min-h-[38px] px-3 rounded-xl text-xs flex items-center justify-between gap-2 cursor-pointer ${
                     active
-                      ? "edusim-nav-item-active bg-white/95 dark:bg-[#E3252F] text-slate-900 dark:text-white font-bold shadow-xs border border-slate-200/70 dark:border-white/15"
+                      ? "edusim-nav-item-active bg-slate-700 dark:bg-zinc-100 text-white dark:text-zinc-900 font-bold shadow-xs border border-slate-700 dark:border-zinc-100"
                       : "text-slate-600 dark:text-[#A1A1AA] hover:bg-white/55 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white font-medium border border-transparent"
                   }`}
                 >
@@ -143,7 +143,7 @@ export default function InvestorPassCard({
                       <IconComp
                         className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
                           active
-                            ? "text-[#3B82F6] dark:text-white scale-105"
+                            ? "text-white dark:text-slate-950 scale-105"
                             : "text-slate-400 dark:text-[#71717A]"
                         }`}
                         aria-hidden="true"
@@ -155,7 +155,7 @@ export default function InvestorPassCard({
                     <span
                       className={`edusim-mono tabular-nums text-[10px] font-semibold px-1.5 py-0.5 rounded-md shrink-0 transition-colors ${
                         active
-                          ? "bg-slate-100 text-slate-700 dark:bg-black/25 dark:text-white"
+                          ? "bg-white/15 text-white dark:bg-slate-900/10 dark:text-slate-950"
                           : "text-slate-400 dark:text-[#71717A]"
                       }`}
                     >
@@ -170,7 +170,7 @@ export default function InvestorPassCard({
 
         {/* Profil Ringkas: Hanya Ikon Inisial & Nama Pengguna */}
         <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-full bg-slate-900 dark:bg-[#E3252F] text-white flex items-center justify-center text-[11px] font-bold shrink-0">
+          <div className="w-8 h-8 rounded-full bg-slate-700 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center text-[11px] font-bold shrink-0">
             {initials}
           </div>
           <p className="text-xs font-bold text-slate-900 dark:text-white truncate min-w-0">

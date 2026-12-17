@@ -34,7 +34,7 @@
     --card-foreground: 240 10% 6%;
     --popover: 0 0% 100%;
     --popover-foreground: 240 10% 6%;
-    --primary: 240 6% 10%;
+    --primary: 215 25% 27%;
     --primary-foreground: 0 0% 98%;
     --secondary: 240 5% 96%;
     --secondary-foreground: 240 6% 10%;
@@ -226,4 +226,29 @@
 .scrollbar-none {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Global Light-Mode Soft Dark Slate Accent (menghindari tombol/pill hitam pekat di seluruh halaman) */
+:root:not(.dark) .bg-slate-900,
+:root:not(.dark) .bg-slate-950,
+:root:not(.dark) .bg-zinc-900,
+:root:not(.dark) .bg-zinc-950,
+:root:not(.dark) .bg-neutral-900,
+:root:not(.dark) .bg-neutral-950 {
+  background-color: #334155;
+}
+
+:root:not(.dark) .hover\:bg-slate-800:hover,
+:root:not(.dark) .hover\:bg-slate-900:hover,
+:root:not(.dark) .hover\:bg-slate-950:hover,
+:root:not(.dark) .hover\:bg-zinc-800:hover,
+:root:not(.dark) .hover\:bg-zinc-900:hover {
+  background-color: #1e293b;
+}
+
+:root:not(.dark) .border-slate-900,
+:root:not(.dark) .border-slate-950,
+:root:not(.dark) .border-zinc-900,
+:root:not(.dark) .border-zinc-950 {
+  border-color: #334155;
 }

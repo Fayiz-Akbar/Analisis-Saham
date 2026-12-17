@@ -137,26 +137,33 @@
   clip-path: inset(0 50% 0 0);
 }
 
-/* Smooth Soft-Glow Action Buttons */
+/* Soft Monochrome High-Contrast Action Buttons (Light: Soft Dark Slate, Dark: Crisp White) */
 .edusim-btn-primary {
-  background: linear-gradient(180deg, var(--es-coral) 0%, var(--es-coral-hover) 100%);
+  background: linear-gradient(180deg, #3b4a62 0%, #2c384b 100%);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 8px 20px -6px rgba(240, 96, 85, 0.48);
+  border: 1px solid #334155;
+  box-shadow: 0 8px 18px -8px rgba(51, 65, 85, 0.28);
   border-radius: 12px;
-  transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease, filter 160ms ease;
 }
 
 .dark .edusim-btn-primary {
-  background: linear-gradient(180deg, #ea2d37 0%, #c81d26 100%);
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 22px -6px rgba(227, 37, 47, 0.5);
+  background: #f4f4f5;
+  color: #18181b;
+  border-color: #f4f4f5;
+  box-shadow: 0 8px 20px -8px rgba(255, 255, 255, 0.2);
 }
 
 .edusim-btn-primary:hover:not(:disabled) {
   transform: translateY(-1px);
-  filter: brightness(1.04);
-  box-shadow: 0 12px 24px -6px rgba(227, 37, 47, 0.52);
+  filter: brightness(1.06);
+  box-shadow: 0 10px 22px -8px rgba(51, 65, 85, 0.34);
+}
+
+.dark .edusim-btn-primary:hover:not(:disabled) {
+  background: #ffffff;
+  filter: none;
+  box-shadow: 0 10px 22px -8px rgba(255, 255, 255, 0.26);
 }
 
 .edusim-btn-primary:active:not(:disabled) {
@@ -164,22 +171,29 @@
 }
 
 .edusim-btn-cobalt {
-  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  background: linear-gradient(180deg, #3b4a62 0%, #2c384b 100%);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.45);
+  border: 1px solid #334155;
+  box-shadow: 0 8px 18px -8px rgba(51, 65, 85, 0.28);
   border-radius: 12px;
-  transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease, filter 160ms ease;
 }
 
 .dark .edusim-btn-cobalt {
-  background: linear-gradient(180deg, #ea2d37 0%, #c81d26 100%);
-  box-shadow: 0 8px 20px -6px rgba(227, 37, 47, 0.45);
+  background: #f4f4f5;
+  color: #18181b;
+  border-color: #f4f4f5;
+  box-shadow: 0 8px 20px -8px rgba(255, 255, 255, 0.2);
 }
 
 .edusim-btn-cobalt:hover:not(:disabled) {
   transform: translateY(-1px);
-  filter: brightness(1.04);
+  filter: brightness(1.06);
+}
+
+.dark .edusim-btn-cobalt:hover:not(:disabled) {
+  background: #ffffff;
+  filter: none;
 }
 
 .edusim-btn-secondary {

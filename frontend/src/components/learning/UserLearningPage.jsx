@@ -367,7 +367,7 @@ export default function UserLearningPage({
     if (isAuthLoading) {
       return (
         <div
-          className="min-h-screen bg-slate-50 dark:bg-[#080808] flex items-center justify-center px-4"
+          className="min-h-screen bg-transparent flex items-center justify-center px-4"
           aria-busy="true"
           aria-label="Memeriksa sesi login"
         >
@@ -387,7 +387,7 @@ export default function UserLearningPage({
         quizModuleId: activeQuizModuleId,
       };
       return (
-        <div className="min-h-screen bg-slate-50 dark:bg-[#080808] text-slate-900 dark:text-slate-100 flex items-center justify-center px-4 py-12">
+        <div className="min-h-screen bg-transparent text-slate-900 dark:text-slate-100 flex items-center justify-center px-4 py-12">
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222] p-6 sm:p-8 space-y-5 text-center">
             <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-[#181818] border border-slate-200 dark:border-[#272727] flex items-center justify-center mx-auto">
               <Lock
@@ -498,7 +498,7 @@ export default function UserLearningPage({
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-[#080808] text-slate-900 dark:text-slate-100">
+    <div className="min-h-[calc(100vh-4rem)] bg-transparent text-slate-900 dark:text-slate-100">
       {activeView === "checking" ? (
         <div
           className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-6 animate-pulse"

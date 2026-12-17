@@ -15,8 +15,22 @@ const formatRpShort = (val) => {
   return `Rp ${Math.round(num).toLocaleString("id-ID")}`;
 };
 
+const SIMULATION_NAV_ITEMS = [
+  { id: "simulasi", label: "Simulasi Investasi", Icon: CandlestickChart },
+  { id: "simulasi-dca", label: "Simulasi DCA", Icon: BarChart3 },
+  { id: "simulasi-historis", label: "Backtest Historis", Icon: History },
+];
+
+const PORTFOLIO_NAV_ITEMS = [
+  { id: "portofolio", label: "Portofolio", Icon: Briefcase },
+  { id: "portfolio-health", label: "Health Score", Icon: Activity },
+];
+
+const PORTFOLIO_TABS = new Set(["portofolio", "portfolio-health"]);
+
 /**
- * Sidebar Lanyard Glassmorphism ringkas untuk ekosistem Simulasi & Portofolio.
+ * Sidebar Lanyard Glassmorphism ringkas untuk ekosistem Simulasi & Portofolio
+ * dengan daftar navigasi terpisah sesuai menu aktif.
  */
 export default function SimulationPassSidebar({
   activeTab = "simulasi",
@@ -29,20 +43,22 @@ export default function SimulationPassSidebar({
   onCloseMobile = null,
 }) {
   const { user } = useAuth();
-
-  const navItems = [
-    { id: "simulasi", label: "Simulasi Investasi", Icon: CandlestickChart },
-    { id: "simulasi-dca", label: "Simulasi DCA", Icon: BarChart3 },
-    { id: "simulasi-historis", label: "Backtest Historis", Icon: History },
-    { id: "portofolio", label: "Portofolio", Icon: Briefcase },
-    { id: "portfolio-health", label: "Health Score", Icon: Activity },
-  ];
+  const isPortfolioScope = PORTFOLIO_TABS.has(activeTab);
+  const navItems = isPortfolioScope ? PORTFOLIO_NAV_ITEMS : SIMULATION_NAV_ITEMS;
 
   return (
     <InvestorPassCard
       passTitle="INVESTPEDIA · IDX80"
       editionLabel="2026/27"
-      badgeLabel={user ? "MODAL VIRTUAL" : "SIMULASI"}
+      badgeLabel={
+        isPortfolioScope
+          ? user
+            ? "PORTOFOLIO VIRTUAL"
+            : "PORTOFOLIO"
+          : user
+            ? "MODAL VIRTUAL"
+            : "SIMULASI"
+      }
       highlightCode={
         cashBalance !== null ? formatRpShort(cashBalance) : "1 Lot = 100 Lbr"
       }

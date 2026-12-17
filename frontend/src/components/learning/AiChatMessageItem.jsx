@@ -44,6 +44,7 @@ export default function AiChatMessageItem({ message, onSelectStock = null }) {
 
   const isUser = message.role === "user";
   const timeLabel = formatChatTime(message.createdAt);
+  const attachments = Array.isArray(message.attachments) ? message.attachments : [];
 
   const handleCopy = async () => {
     try {
@@ -85,7 +86,6 @@ export default function AiChatMessageItem({ message, onSelectStock = null }) {
   const blocks = parseMarkdownBlocks(message.text);
   const sources = Array.isArray(message.sources) ? message.sources : [];
   const stocksAnalyzed = Array.isArray(message.stocksAnalyzed) ? message.stocksAnalyzed : [];
-  const attachments = Array.isArray(message.attachments) ? message.attachments : [];
   const sourceBadge =
     message.source === "GEMINI_LLM"
       ? {

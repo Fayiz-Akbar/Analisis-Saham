@@ -119,7 +119,7 @@ export default function PortfolioHealthPage({
           className="edusim-btn-secondary min-h-[42px] px-3 text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
         >
           <Menu className="w-4 h-4" aria-hidden="true" />
-          <span>Simulasi Pass</span>
+          <span>Portofolio Pass</span>
         </button>
         <span className="edusim-mono text-xs font-bold text-[#182436] dark:text-white">
           Health Score (PHS)
