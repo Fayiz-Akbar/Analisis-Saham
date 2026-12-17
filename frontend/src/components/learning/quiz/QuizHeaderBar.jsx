@@ -34,7 +34,7 @@ export default function QuizHeaderBar({
   const levelText = LEVEL_LABEL_MAP[moduleLevel] || "Kurikulum";
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#0b0b0b]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#222222]">
+    <header className="sticky top-0 z-30 bg-[#FFFDF7]/95 dark:bg-[#0e0e0e]/95 backdrop-blur-md border-b-[1.5px] border-[#182436]/20 dark:border-white/15">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
         {/* Kiri: Tombol kembali dan identitas modul */}
         <div className="flex items-center gap-3 min-w-0">
@@ -111,7 +111,7 @@ export default function QuizHeaderBar({
                 ? "bg-emerald-500"
                 : progressPct === 100
                   ? "bg-emerald-500"
-                  : "bg-[#e3252f]"
+                  : "bg-[#1D4ED8] dark:bg-[#E3252F]"
             }`}
             style={{ width: `${isResultView ? 100 : progressPct}%` }}
           />

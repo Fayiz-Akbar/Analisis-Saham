@@ -44,7 +44,7 @@ export default function VirtualOrderTicket({
   return (
     <aside
       aria-label={`Panel order virtual ${symbol}`}
-      className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] overflow-hidden lg:sticky lg:top-20"
+      className="edusim-paper overflow-hidden xl:sticky xl:top-20"
     >
       {/* Underline tabs bergaya broker profesional agar kontras jelas dengan tombol eksekusi */}
       <div

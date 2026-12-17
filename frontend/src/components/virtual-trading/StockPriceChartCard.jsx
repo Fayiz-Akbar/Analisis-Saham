@@ -93,7 +93,7 @@ export default function StockPriceChartCard({
   return (
     <section
       aria-label={`Grafik harga acuan ${symbol}`}
-      className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-5 sm:p-6 space-y-5"
+      className="edusim-paper p-5 sm:p-6 space-y-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">

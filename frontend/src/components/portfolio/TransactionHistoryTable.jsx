@@ -35,7 +35,7 @@ export default function TransactionHistoryTable({
   return (
     <section
       aria-label="Tabel riwayat transaksi virtual kronologis"
-      className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-5 space-y-4"
+      className="edusim-paper p-5 space-y-4"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h2 className="text-sm font-bold text-slate-950 dark:text-white">

@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Lock } from "lucide-react";
+import { Menu } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { stocksApi, virtualTradeApi } from "../../services/apiClient";
+import { IdxSkylineIllustration, InvestMascotIllustration } from "../edusim/EduSimAssets";
+import SimulationPassSidebar from "../simulation/SimulationPassSidebar";
 import MarketWatchlistRail from "./MarketWatchlistRail";
 import StockPriceChartCard from "./StockPriceChartCard";
 import VirtualAccountStrip from "./VirtualAccountStrip";
@@ -9,7 +11,8 @@ import VirtualOrderTicket from "./VirtualOrderTicket";
 import VirtualPortfolioTabs from "./VirtualPortfolioTabs";
 
 export default function VirtualTradingPage({ onSelectStock = null, onNavigateTab = null }) {
-  const { isAuthenticated, isLoading: isAuthLoading, openAuthModal } = useAuth();
+  const { user, isAuthenticated, isLoading: isAuthLoading, openAuthModal } = useAuth();
+  const [mobilePassOpen, setMobilePassOpen] = useState(false);
   const [balanceData, setBalanceData] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [stocks, setStocks] = useState([]);
@@ -150,12 +153,12 @@ export default function VirtualTradingPage({ onSelectStock = null, onNavigateTab
 
   if (isAuthLoading) {
     return (
-      <div className="max-w-7xl mx-auto py-8 animate-pulse space-y-5">
-        <div className="h-32 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222]" />
+      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-pulse space-y-5">
+        <div className="h-32 edusim-paper" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-3 h-96 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222]" />
-          <div className="lg:col-span-5 h-96 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222]" />
-          <div className="lg:col-span-4 h-96 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222]" />
+          <div className="lg:col-span-3 h-96 edusim-paper" />
+          <div className="lg:col-span-5 h-96 edusim-paper" />
+          <div className="lg:col-span-4 h-96 edusim-paper" />
         </div>
       </div>
     );
@@ -163,26 +166,29 @@ export default function VirtualTradingPage({ onSelectStock = null, onNavigateTab
 
   if (!isAuthenticated) {
     return (
-      <div className="max-w-md mx-auto py-16 px-4">
-        <div className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-7 text-center space-y-5">
-          <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-[#181818] border border-slate-200 dark:border-[#2a2a2a] flex items-center justify-center mx-auto">
-            <Lock className="w-5 h-5 text-slate-700 dark:text-slate-300" aria-hidden="true" />
+      <div className="max-w-lg mx-auto py-14 px-4">
+        <div className="edusim-paper p-7 sm:p-8 text-center space-y-5">
+          <div className="flex justify-center">
+            <InvestMascotIllustration variant="investor" className="w-24 h-24" />
           </div>
           <div className="space-y-2">
-            <h1 className="text-lg font-bold text-slate-950 dark:text-white">
-              Masuk untuk Mulai Simulasi Trading
+            <span className="edusim-mono text-[11px] font-bold uppercase tracking-widest text-[#1D4ED8] dark:text-[#FF555E]">
+              SIMULASI MODAL VIRTUAL BEI
+            </span>
+            <h1 className="edusim-display text-xl sm:text-2xl font-extrabold text-[#182436] dark:text-white">
+              Masuk untuk Mulai Simulasi Investasi
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#52627A] dark:text-[#A1A1AA] leading-relaxed">
               Setiap akun investor memperoleh modal virtual awal Rp 10.000.000 untuk berlatih transaksi saham BEI berbasis satuan lot.
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-2.5 justify-center">
+          <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-1">
             <button
               type="button"
               onClick={() =>
                 openAuthModal("login", { returnRoute: { tab: "simulasi" } })
               }
-              className="min-h-[44px] px-5 rounded-xl bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold cursor-pointer"
+              className="edusim-btn-primary min-h-[44px] px-5 text-xs font-bold cursor-pointer"
             >
               Masuk Akun
             </button>
@@ -191,7 +197,7 @@ export default function VirtualTradingPage({ onSelectStock = null, onNavigateTab
               onClick={() =>
                 openAuthModal("register", { returnRoute: { tab: "simulasi" } })
               }
-              className="min-h-[44px] px-5 rounded-xl border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#151515] text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+              className="edusim-btn-secondary min-h-[44px] px-5 text-xs font-bold cursor-pointer"
             >
               Daftar Akun Baru
             </button>
@@ -203,70 +209,113 @@ export default function VirtualTradingPage({ onSelectStock = null, onNavigateTab
 
   const holdings = balanceData?.holdings || [];
   const cashBalance = quote?.userCashBalance ?? balanceData?.virtualBalance ?? 0;
+  const firstName = String(user?.name || "Investor").trim().split(/\s+/)[0] || "Investor";
 
   return (
-    <div className="max-w-[1440px] mx-auto space-y-5 pb-16">
-      <VirtualAccountStrip
-        balanceData={balanceData}
-        isRefreshing={isLoadingDesk || isLoadingQuote}
-        onRefresh={triggerRefresh}
-        onOpenDcaSimulation={onNavigateTab ? () => onNavigateTab("simulasi-dca") : null}
-      />
-
-      {deskError && (
-        <div
-          role="alert"
-          className="rounded-xl bg-rose-50 dark:bg-[#2a0e12] border border-rose-200 dark:border-[#4c151c] p-4 flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-[#f87171]"
+    <div className="max-w-[1380px] mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 pb-20">
+      {/* Bar Mobile untuk Simulasi Pass */}
+      <div className="lg:hidden mb-4 flex items-center justify-between gap-2 pb-3 border-b border-[#182436]/15 dark:border-white/15">
+        <button
+          type="button"
+          onClick={() => setMobilePassOpen(true)}
+          className="edusim-btn-secondary min-h-[42px] px-3 text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
         >
-          <span>{deskError}</span>
-          <button
-            type="button"
-            onClick={triggerRefresh}
-            className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-semibold cursor-pointer"
-          >
-            Coba Lagi
-          </button>
-        </div>
-      )}
+          <Menu className="w-4 h-4" aria-hidden="true" />
+          <span>Simulasi Pass</span>
+        </button>
+        <span className="edusim-mono text-xs font-bold text-[#182436] dark:text-white">
+          Transaksi Virtual
+        </span>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-3 min-w-0 order-2 lg:order-1">
-          <MarketWatchlistRail
-            stocks={stocks}
-            holdings={holdings}
-            selectedSymbol={selectedSymbol}
-            onSelectSymbol={handleSelectSymbol}
-          />
-        </div>
+      <div className="flex flex-col lg:flex-row items-start gap-6 lg:gap-7">
+        <SimulationPassSidebar
+          activeTab="simulasi"
+          onNavigateTab={onNavigateTab}
+          cashBalance={cashBalance}
+          ticketTitle="1 Lot = 100 Lembar"
+          ticketMeta="Order BEI · Tanpa Short"
+          mobileOpen={mobilePassOpen}
+          onCloseMobile={() => setMobilePassOpen(false)}
+        />
 
-        <div className="lg:col-span-5 min-w-0 space-y-5 order-1 lg:order-2">
-          <StockPriceChartCard
-            symbol={selectedSymbol}
-            quote={quote}
-            isLoadingQuote={isLoadingQuote}
-            onSelectStock={onSelectStock}
-          />
-          <VirtualPortfolioTabs
-            holdings={holdings}
-            transactions={transactions}
-            onQuickTrade={handleQuickTrade}
-          />
-        </div>
+        <div className="flex-1 min-w-0 w-full space-y-5">
+          {/* Header Sapaan Ringkas + Skyline Modern BEI */}
+          <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1">
+            <div className="space-y-1 min-w-0">
+              <h1 className="edusim-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white leading-tight">
+                Halo, {firstName}.
+              </h1>
+              <p className="text-sm text-slate-500 dark:text-[#A1A1AA]">
+                Simulasi order beli &amp; jual saham IDX80 berbasis lot.
+              </p>
+            </div>
+            <IdxSkylineIllustration className="w-52 sm:w-60 h-auto self-end" />
+          </header>
 
-        <div className="lg:col-span-4 min-w-0 order-3">
-          <VirtualOrderTicket
-            symbol={selectedSymbol}
-            quote={quote}
-            transactionType={transactionType}
-            onChangeType={handleChangeType}
-            lots={lots}
-            onChangeLots={setLots}
-            cashBalance={cashBalance}
-            isSubmitting={isSubmitting}
-            orderError={orderError}
-            orderSuccess={orderSuccess}
-            onSubmit={handleExecute}
+          <VirtualAccountStrip
+            balanceData={balanceData}
+            isRefreshing={isLoadingDesk || isLoadingQuote}
+            onRefresh={triggerRefresh}
+            onOpenDcaSimulation={onNavigateTab ? () => onNavigateTab("simulasi-dca") : null}
           />
+
+          {deskError && (
+            <div
+              role="alert"
+              className="edusim-paper border-rose-500/50 bg-rose-50 dark:bg-[#240b0f] p-4 flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-[#f87171]"
+            >
+              <span>{deskError}</span>
+              <button
+                type="button"
+                onClick={triggerRefresh}
+                className="edusim-btn-primary px-3 py-1.5 font-bold cursor-pointer"
+              >
+                Coba Lagi
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <div className="xl:col-span-3 min-w-0 order-2 xl:order-1">
+              <MarketWatchlistRail
+                stocks={stocks}
+                holdings={holdings}
+                selectedSymbol={selectedSymbol}
+                onSelectSymbol={handleSelectSymbol}
+              />
+            </div>
+
+            <div className="xl:col-span-5 min-w-0 space-y-5 order-1 xl:order-2">
+              <StockPriceChartCard
+                symbol={selectedSymbol}
+                quote={quote}
+                isLoadingQuote={isLoadingQuote}
+                onSelectStock={onSelectStock}
+              />
+              <VirtualPortfolioTabs
+                holdings={holdings}
+                transactions={transactions}
+                onQuickTrade={handleQuickTrade}
+              />
+            </div>
+
+            <div className="xl:col-span-4 min-w-0 order-3">
+              <VirtualOrderTicket
+                symbol={selectedSymbol}
+                quote={quote}
+                transactionType={transactionType}
+                onChangeType={handleChangeType}
+                lots={lots}
+                onChangeLots={setLots}
+                cashBalance={cashBalance}
+                isSubmitting={isSubmitting}
+                orderError={orderError}
+                orderSuccess={orderSuccess}
+                onSubmit={handleExecute}
+              />
+            </div>
+          </div>
         </div>
       </div>
     </div>

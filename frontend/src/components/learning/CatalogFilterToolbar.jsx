@@ -22,7 +22,7 @@ export default function CatalogFilterToolbar({
     <section
       id="indeks-silabus"
       aria-label="Filter dan indeks modul"
-      className="scroll-mt-20 pb-4 border-b border-slate-200 dark:border-[#242424] flex flex-col md:flex-row md:items-center justify-between gap-3"
+      className="scroll-mt-20 pb-4 border-b border-[#182436]/15 dark:border-white/15 flex flex-col md:flex-row md:items-center justify-between gap-3"
     >
       {/* Tab Tingkat */}
       <div
@@ -41,10 +41,10 @@ export default function CatalogFilterToolbar({
               role="tab"
               aria-selected={active}
               onClick={() => onLevelFilterChange(tab.id)}
-              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
+              className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
                 active
-                  ? "bg-slate-950 text-white dark:bg-white dark:text-slate-950"
-                  : "bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500"
+                  ? "bg-[#F06055] border-[#F06055] text-white dark:bg-[#E3252F] dark:border-[#E3252F]"
+                  : "bg-white/80 dark:bg-white/[0.04] border-slate-200/80 dark:border-white/12 text-slate-700 dark:text-[#D4D4D8] hover:bg-white dark:hover:bg-white/[0.08]"
               }`}
             >
               <span>{tab.label}</span>
@@ -52,8 +52,8 @@ export default function CatalogFilterToolbar({
                 <span
                   className={`font-mono tabular-nums text-[11px] ${
                     active
-                      ? "text-slate-300 dark:text-slate-600"
-                      : "text-slate-400 dark:text-slate-500"
+                      ? "text-white/85"
+                      : "text-[#52627A] dark:text-[#A1A1AA]"
                   }`}
                 >
                   {count}
@@ -80,7 +80,7 @@ export default function CatalogFilterToolbar({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Cari topik..."
-            className="w-full min-h-[40px] pl-9 pr-8 rounded-lg text-xs bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#e3252f]/30 focus:border-slate-500 dark:focus:border-slate-400"
+            className="w-full min-h-[40px] pl-9 pr-8 rounded-[6px] text-xs bg-[#FFFDF7] dark:bg-[#121212] border-[1.5px] border-[#182436]/25 dark:border-white/25 text-[#182436] dark:text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#E3252F]"
           />
           {searchQuery && (
             <button
@@ -97,7 +97,7 @@ export default function CatalogFilterToolbar({
         <div
           role="group"
           aria-label="Mode tampilan"
-          className="inline-flex rounded-lg border border-slate-200 dark:border-[#242424] bg-white dark:bg-[#101010] p-0.5 gap-0.5"
+          className="inline-flex rounded-[6px] border-[1.5px] border-[#182436]/25 dark:border-white/25 bg-[#FFFDF7] dark:bg-[#121212] p-0.5 gap-0.5"
         >
           <button
             type="button"
