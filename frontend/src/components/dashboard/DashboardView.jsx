@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import {
   MarketOverviewSection,
 } from "@/components/ui/stock-market-tracker-chart";
+import { stocksApi } from "@/services/apiClient";
 import TopMoversSection from "./TopMoversSection";
 import LatestNewsSection from "./LatestNewsSection";
 import SectorFolderSection from "./SectorFolderSection";
@@ -78,8 +79,7 @@ export default function DashboardView({ onSelectStock, onOpenCategoryTable }) {
         // 1. Ambil data ticker-tape terkini dengan sparkline
         let tickerMap = new Map();
         try {
-          const tapeRes = await fetch("http://localhost:5000/api/stocks/ticker-tape");
-          const tapeJson = await tapeRes.json();
+          const tapeJson = await stocksApi.getTickerTape();
           if (tapeJson.success && Array.isArray(tapeJson.data)) {
             tapeJson.data.forEach((item) => tickerMap.set(item.symbol, item));
           }
@@ -88,8 +88,7 @@ export default function DashboardView({ onSelectStock, onOpenCategoryTable }) {
         }
 
         // 2. Ambil seluruh katalog 80 saham IDX80
-        const res = await fetch("http://localhost:5000/api/stocks?limit=80");
-        const json = await res.json();
+        const json = await stocksApi.listStocks({ limit: 80 });
 
         if (isMounted && json.success && Array.isArray(json.data)) {
           // Gabungkan data

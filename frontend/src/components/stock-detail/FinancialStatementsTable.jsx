@@ -14,6 +14,7 @@ import {
 } from "recharts";
 import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { stocksApi } from "@/services/apiClient";
 import {
   Card,
   CardContent,
@@ -65,8 +66,8 @@ export default function FinancialStatementsTable({
     let isMounted = true;
     setLocalLoading(true);
 
-    fetch(`http://localhost:5000/api/stocks/${sym}/financial-history`)
-      .then((res) => res.json())
+    stocksApi
+      .getFinancialHistory(sym)
       .then((json) => {
         if (isMounted && json.success && json.data) {
           setLocalHistory(json.data);

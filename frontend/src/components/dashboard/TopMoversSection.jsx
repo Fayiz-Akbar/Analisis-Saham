@@ -1,4 +1,5 @@
 import React from "react";
+import { stocksApi } from "@/services/apiClient";
 
 /**
  * Format angka ke standar Indonesia (titik sebagai ribuan)
@@ -128,8 +129,8 @@ function StockHoverCard({
     }
 
     let isMounted = true;
-    fetch(`http://localhost:5000/api/stocks/${stock.symbol}/history?range=1d&interval=5m`)
-      .then((res) => res.json())
+    stocksApi
+      .getHistory(stock.symbol, "1d", { interval: "5m" })
       .then((json) => {
         if (
           isMounted &&

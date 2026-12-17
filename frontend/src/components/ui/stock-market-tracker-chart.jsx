@@ -8,6 +8,7 @@ import {
   CrosshairMode,
   LineStyle,
 } from "lightweight-charts";
+import { stocksApi } from "@/services/apiClient";
 
 /**
  * Format angka ke standar finansial Indonesia:
@@ -128,8 +129,7 @@ export const Idx80TickerTapeBar = ({ className = "" }) => {
     let isMounted = true;
     async function fetchTape() {
       try {
-        const res = await fetch("http://localhost:5000/api/stocks/ticker-tape");
-        const json = await res.json();
+        const json = await stocksApi.getTickerTape();
         if (isMounted && json.success && Array.isArray(json.data) && json.data.length > 0) {
           setTapeItems(
             json.data.map((item) => ({
@@ -568,9 +568,7 @@ export const HeroMarketChart = ({ className = "" }) => {
     async function fetchMarketData() {
       setIsLoading(true);
       try {
-        const url = `http://localhost:5000/api/stocks/market-overview?symbol=${selectedIndex}&period=${selectedPeriod}`;
-        const res = await fetch(url);
-        const json = await res.json();
+        const json = await stocksApi.getMarketOverview(selectedIndex, selectedPeriod);
         if (isMounted && json.success && json.data) {
           setMarketData(json.data);
         }

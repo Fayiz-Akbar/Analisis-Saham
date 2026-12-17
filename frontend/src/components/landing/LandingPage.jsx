@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { stocksApi } from "../../services/apiClient";
 import LandingCurriculumShowcase from "./LandingCurriculumShowcase";
 import StockChartBackdrop from "./StockChartBackdrop";
 import {
@@ -280,13 +281,9 @@ export default function LandingPage({
 
     async function loadLiveStocks() {
       try {
-        const [tapeRes, catalogRes] = await Promise.all([
-          fetch("http://localhost:5000/api/stocks/ticker-tape"),
-          fetch("http://localhost:5000/api/stocks?limit=80"),
-        ]);
         const [tapeJson, catalogJson] = await Promise.all([
-          tapeRes.json(),
-          catalogRes.json(),
+          stocksApi.getTickerTape(),
+          stocksApi.listStocks({ limit: 80 }),
         ]);
 
         if (!isMounted) return;

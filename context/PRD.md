@@ -46,7 +46,7 @@ Membangun platform web terpadu yang menyediakan perangkat analisis fundamental s
 8. Membangun simulator investasi historis dan simulator Dollar-Cost Averaging (DCA) dengan *Realistic Lot Mode* (perhitungan lot penuh dan akumulasi sisa kas bulanan) yang terisolasi dari saldo transaksi virtual utama.
 9. Menyediakan portal Administrator untuk mengelola materi pembelajaran (CRUD modul & level) dan kuis evaluasi (CRUD soal, pilihan, kunci, pembahasan, dan indikator materi).
 10. Menyediakan Stock Screener multi-kriteria dan fitur Stock Comparison berdampingan (2–4 saham) dengan visualisasi grafik interaktif.
-11. Mengimplementasikan strategi multi-tier caching (PostgreSQL JSONB & Redis) guna meminimalkan latensi respons dan menghemat kuota external API.
+11. Mengimplementasikan strategi caching berbasis PostgreSQL JSONB (`api_cache` & `news_sentiment` / `news_cache`) dengan mekanisme TTL guna meminimalkan latensi respons dan menghemat kuota external API.
 
 ---
 
@@ -58,7 +58,7 @@ Membangun platform web terpadu yang menyediakan perangkat analisis fundamental s
 - **RQ3**: Bagaimana merancang transaksi saham virtual, pengelolaan portofolio virtual, dan simulasi DCA realistis berbasis lot, serta menerapkan Portfolio Health Score (PHS) berdasarkan indikator ROI dan volatilitas imbal hasil?
 - **RQ4**: Bagaimana mengintegrasikan market data, historical prices, 4 pilar rasio fundamental, dan berita emiten berlabel sentimen ke dalam antarmuka analisis yang terpadu?
 - **RQ5**: Seberapa konsisten dan akurat respons context-grounded AI terhadap data numerik fundamental dan materi pembelajaran yang disuntikkan backend?
-- **RQ6**: Bagaimana penerapan strategi caching multi-tier (PostgreSQL JSONB & Redis) dapat menekan latensi respons dan konsumsi kuota API eksternal?
+- **RQ6**: Bagaimana penerapan strategi caching PostgreSQL JSONB (`api_cache`) dapat menekan latensi respons dan konsumsi kuota API eksternal?
 - **RQ7**: Bagaimana fitur Stock Comparison dan Stock Screener multi-kriteria dapat membantu investor dalam melakukan riset komparatif emiten sejenis secara efisien?
 
 ## 2.2 Academic & Performance KPI
@@ -109,7 +109,7 @@ Membangun platform web terpadu yang menyediakan perangkat analisis fundamental s
 - Stock Screener multi-kriteria dan Stock Comparison berdampingan (2–4 saham).
 - Agregasi berita pasar modal dan emiten dengan label sentimen (`[Positif]`, `[Netral]`, `[Negatif]`).
 - Portal Administrator untuk manajemen modul materi dan kuis evaluasi.
-- Arsitektur caching multi-tier (PostgreSQL JSONB & Redis) dengan mekanisme graceful fallback.
+- Arsitektur caching berbasis PostgreSQL JSONB (`api_cache`) dengan TTL per endpoint dan mekanisme graceful fallback.
 
 ## 4.2 Out of Scope
 - Integrasi ke rekening bank nyata, Rekening Dana Nasabah (RDN), atau broker efek/sekuritas.
@@ -277,8 +277,7 @@ Sesuai Tabel 5 pada Draf Sempro:
 - **Runtime Environment**: Node.js (LTS), JavaScript (ES6+)
 - **Backend Framework**: Express.js (RESTful API architecture)
 - **Object-Relational Mapping (ORM)**: Prisma ORM (schema migrations & queries)
-- **Database Management System**: PostgreSQL (relational tables & JSONB cache)
-- **In-Memory Cache & Session**: Redis
+- **Database & Cache Store**: PostgreSQL 17 (tabel relasional, `api_cache` JSONB dengan `expires_at`, dan `news_sentiment` / `news_cache`)
 - **Frontend Framework**: React.js
 - **Styling**: Tailwind CSS
 - **Data Visualization & Charts**: TradingView Lightweight Charts & Recharts

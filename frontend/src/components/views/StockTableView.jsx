@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useWatchlist } from "@/lib/watchlist";
+import { stocksApi } from "@/services/apiClient";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -355,8 +356,8 @@ export default function StockTableView({
     let isMounted = true;
     const qs = buildScreenerQueryString(appliedFilters, "marketCap", "desc");
 
-    fetch(`http://localhost:5000/api/stocks/screener?${qs}`)
-      .then((res) => res.json())
+    stocksApi
+      .getScreener(qs)
       .then((json) => {
         if (!isMounted) return;
         if (json.success && json.data) {

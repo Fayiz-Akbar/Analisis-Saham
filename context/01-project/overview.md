@@ -72,7 +72,7 @@ Learn  ──>  Quiz & Feedback  ──>  Analyze  ──>  Compare  ──>  Vi
 - Evaluasi pemahaman kuis berbantuan LLM (indikator capaian & umpan balik materi tanpa mengubah nilai kuis).
 - AI Investment Tutor interaktif berbasis context grounding materi edukasi.
 - Portal Administrator untuk pengelolaan modul materi dan kuis evaluasi.
-- Multi-tier caching (PostgreSQL JSONB & Redis) untuk optimasi API eksternal.
+- Caching berbasis PostgreSQL JSONB (`api_cache` & `news_cache` dengan TTL `expires_at`) untuk optimasi API eksternal.
 
 ### 4.2 Out of Scope
 - Integrasi ke rekening bank atau rekening dana nasabah (RDN).
@@ -90,7 +90,7 @@ Learn  ──>  Quiz & Feedback  ──>  Analyze  ──>  Compare  ──>  Vi
 2. **Context-Grounded LLM & Feedback Evaluator**: Menggunakan model LLM (Gemini API) untuk menyusun evaluasi pemahaman kuis dan AI Tutor berbasis konteks materi faktual tanpa risiko halusinasi atau pengubahan nilai deterministik.
 3. **Portfolio Health Score (PHS)**: Mengembangkan indikator komposit evaluasi portofolio virtual berdasarkan kombinasi Return on Investment (ROI) untuk performa dan volatilitas imbal hasil untuk risiko fluktuasi, dilengkapi aturan kecukupan data ($n \ge 2$).
 4. **Realistic Lot-Based Investment Simulation**: Memodelkan simulasi akumulasi berkala (DCA) yang akurat sesuai aturan satuan lot 100 lembar dan perputaran sisa kas bulanan (*cash rollover*).
-5. **Multi-Tier API Caching Strategy**: Menganalisis dampak caching PostgreSQL JSONB & Redis terhadap konsumsi kuota API eksternal (Yahoo Finance) dan latensi respons backend.
+5. **API Caching Strategy (PostgreSQL JSONB)**: Menganalisis dampak caching `api_cache` di PostgreSQL JSONB terhadap konsumsi kuota API eksternal (Yahoo Finance) dan latensi respons backend.
 
 ### 5.2 Research Questions (RQ)
 - **RQ1**: Bagaimana merancang dan membangun sistem edukasi investasi saham berbasis web yang menyediakan materi bertingkat, kuis evaluasi, dan AI Investment Tutor berbasis context-grounded LLM?

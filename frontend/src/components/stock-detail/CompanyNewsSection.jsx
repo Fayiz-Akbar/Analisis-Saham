@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Clock, ArrowRight, RefreshCw, AlertCircle } from "lucide-react";
 import { PublisherLogo, SentimentLabel } from "../dashboard/LatestNewsSection";
+import { stocksApi } from "../../services/apiClient";
 
 /**
  * Berita Emiten & Klasifikasi Sentimen
@@ -22,8 +23,7 @@ export default function CompanyNewsSection({ symbol, companyName }) {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch(`http://localhost:5000/api/stocks/${symbol}/news?limit=9`);
-      const json = await res.json();
+      const json = await stocksApi.getNews(symbol, 9);
       if (json.success && Array.isArray(json.data)) {
         setNews(json.data);
       } else {

@@ -13,6 +13,7 @@ import {
   ChevronRight,
   ExternalLink,
 } from "lucide-react";
+import { newsApi } from "@/services/apiClient";
 
 /**
  * Fallback topic image jika foto berita gagal dimuat
@@ -194,8 +195,7 @@ export default function LatestNewsSection({ className = "" }) {
 
   const fetchNewsData = async (limit = 20) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/news/latest?limit=${limit}`);
-      const json = await res.json();
+      const json = await newsApi.getLatest(limit);
       if (json.success && Array.isArray(json.data)) {
         return json.data;
       }

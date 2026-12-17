@@ -2,7 +2,17 @@
  * Centralized API Client untuk komunikasi Frontend <-> Backend Express API
  */
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
+const rawApiBase =
+  import.meta.env?.VITE_API_BASE_URL ||
+  (import.meta.env?.VITE_API_URL
+    ? `${String(import.meta.env.VITE_API_URL).replace(/\/+$/, "")}/api`
+    : "");
+
+export const API_BASE_URL = (rawApiBase || "http://localhost:5000/api").replace(
+  /\/+$/,
+  ""
+);
+export const API_ORIGIN = API_BASE_URL.replace(/\/api$/i, "");
 export const AUTH_TOKEN_STORAGE_KEY = "investai_auth_token";
 export const AUTH_USER_STORAGE_KEY = "investai_auth_user";
 
@@ -339,6 +349,12 @@ export const stocksApi = {
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
     return apiRequest(`/stocks/search${suffix}`, { signal: options.signal });
   },
+  getTickerTape: (options = {}) =>
+    apiRequest("/stocks/ticker-tape", { signal: options.signal }),
+  getQuote: (symbol, options = {}) =>
+    apiRequest(`/stocks/${encodeURIComponent(symbol)}/quote`, {
+      signal: options.signal,
+    }),
   getHistory: (symbol, range = "1mo", options = {}) => {
     const qs = new URLSearchParams();
     if (range) qs.set("range", range);
@@ -348,6 +364,31 @@ export const stocksApi = {
       { signal: options.signal }
     );
   },
+  getFinancialHistory: (symbol, options = {}) =>
+    apiRequest(`/stocks/${encodeURIComponent(symbol)}/financial-history`, {
+      signal: options.signal,
+    }),
+  getNews: (symbol, limit = 9, options = {}) =>
+    apiRequest(
+      `/stocks/${encodeURIComponent(symbol)}/news?limit=${encodeURIComponent(limit)}`,
+      { signal: options.signal }
+    ),
+  getMarketOverview: (symbol = "IHSG", period = "1m", options = {}) =>
+    apiRequest(
+      `/stocks/market-overview?symbol=${encodeURIComponent(symbol)}&period=${encodeURIComponent(period)}`,
+      { signal: options.signal }
+    ),
+  getScreener: (queryString = "", options = {}) =>
+    apiRequest(`/stocks/screener${queryString ? `?${queryString}` : ""}`, {
+      signal: options.signal,
+    }),
+};
+
+export const newsApi = {
+  getLatest: (limit = 20, options = {}) =>
+    apiRequest(`/news/latest?limit=${encodeURIComponent(limit)}`, {
+      signal: options.signal,
+    }),
 };
 
 export const simulationApi = {

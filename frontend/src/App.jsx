@@ -2,6 +2,7 @@ import React, { Component, useState, useEffect, useCallback, useRef, Suspense, l
 // Context Autentikasi & RBAC + Watchlist Personal
 import { AuthProvider } from "./context/AuthContext";
 import { WatchlistProvider } from "./context/WatchlistContext";
+import { stocksApi } from "./services/apiClient";
 
 // Layout Components
 import AppHeader from "./components/layout/AppHeader";
@@ -472,11 +473,10 @@ export default function App() {
 
       try {
         if (isSymbolSwitch) {
-          const [quoteRes, histRes] = await Promise.all([
-            fetch(`http://localhost:5000/api/stocks/${selectedSymbol}/quote`),
-            fetch(`http://localhost:5000/api/stocks/${selectedSymbol}/history?range=${timeRange}`),
+          const [quoteJson, histJson] = await Promise.all([
+            stocksApi.getQuote(selectedSymbol),
+            stocksApi.getHistory(selectedSymbol, timeRange),
           ]);
-          const [quoteJson, histJson] = await Promise.all([quoteRes.json(), histRes.json()]);
 
           if (!isMounted) return;
 
@@ -492,10 +492,7 @@ export default function App() {
             loadedHistoryKeyRef.current = historyKey;
           }
         } else {
-          const histRes = await fetch(
-            `http://localhost:5000/api/stocks/${selectedSymbol}/history?range=${timeRange}`
-          );
-          const histJson = await histRes.json();
+          const histJson = await stocksApi.getHistory(selectedSymbol, timeRange);
           if (isMounted && histJson.success) {
             setCandles(histJson.data.candles || []);
             loadedHistoryKeyRef.current = historyKey;
@@ -504,7 +501,7 @@ export default function App() {
       } catch (err) {
         console.error("Gagal memuat data saham:", err);
         if (isMounted && isSymbolSwitch) {
-          setLoadError("Koneksi ke backend gagal. Pastikan backend aktif.");
+          setLoadError(err?.message || "Koneksi ke backend gagal. Pastikan backend aktif.");
         }
       } finally {
         if (isMounted && isSymbolSwitch) {

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import SearchFilterTabs from "./SearchFilterTabs";
 import SearchResultItem from "./SearchResultItem";
+import { stocksApi } from "../../services/apiClient";
 
 export default function SearchModal({
   isOpen,
@@ -70,11 +71,9 @@ export default function SearchModal({
   const fetchStocks = async (searchQuery) => {
     try {
       setIsLoading(true);
-      const url = searchQuery
-        ? `http://localhost:5000/api/stocks/search?q=${encodeURIComponent(searchQuery)}`
-        : `http://localhost:5000/api/stocks?limit=80`;
-      const res = await fetch(url);
-      const data = await res.json();
+      const data = searchQuery
+        ? await stocksApi.searchStocks(searchQuery)
+        : await stocksApi.listStocks({ limit: 80 });
       if (data.success && Array.isArray(data.data)) {
         setResults(data.data);
         setSelectedIndex(0);

@@ -6,6 +6,7 @@ import {
   HistogramSeries,
   ColorType,
 } from "lightweight-charts";
+import { stocksApi } from "../../services/apiClient";
 
 
 export default function TradingViewChart({
@@ -51,8 +52,7 @@ export default function TradingViewChart({
 
     try {
       isLoadingHistoryRef.current = true;
-      const res = await fetch(`http://localhost:5000/api/stocks/${symbol}/history?range=${nextRange}`);
-      const json = await res.json();
+      const json = await stocksApi.getHistory(symbol, nextRange);
 
       if (json.success && Array.isArray(json.data?.candles) && json.data.candles.length > 0) {
         currentRangeRef.current = nextRange;

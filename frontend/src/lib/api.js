@@ -1,10 +1,10 @@
+import { API_ORIGIN, stocksApi } from "@/services/apiClient";
+
 /**
- * Konfigurasi base URL API terpusat agar kompatibel dengan development lokal,
- * pengujian LAN/mobile, maupun deployment produksi via VITE_API_URL.
+ * Konfigurasi origin API terpusat agar kompatibel dengan development lokal,
+ * pengujian LAN/mobile, maupun deployment produksi via VITE_API_BASE_URL / VITE_API_URL.
  */
-export const API_BASE_URL = (
-  import.meta.env?.VITE_API_URL || "http://localhost:5000"
-).replace(/\/+$/, "");
+export const API_BASE_URL = API_ORIGIN;
 
 let idx80Cache = null;
 let idx80CacheAt = 0;
@@ -21,8 +21,8 @@ export async function fetchIdx80Catalog({ signal } = {}) {
   }
 
   if (!idx80Inflight) {
-    idx80Inflight = fetch(`${API_BASE_URL}/api/stocks?limit=80`)
-      .then((res) => res.json())
+    idx80Inflight = stocksApi
+      .listStocks({ limit: 80 })
       .then((json) => {
         if (json?.success && Array.isArray(json.data)) {
           idx80Cache = json.data;
