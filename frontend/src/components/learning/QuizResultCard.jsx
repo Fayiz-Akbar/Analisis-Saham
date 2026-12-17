@@ -31,7 +31,7 @@ export default function QuizResultCard({
       className={`edusim-paper p-5 sm:p-7 space-y-5 ${
         passed
           ? "border-emerald-600/60 dark:border-emerald-500/40"
-          : "border-amber-600/60 dark:border-[#E3252F]/50"
+          : "border-amber-600/60 dark:border-white/25"
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -112,7 +112,7 @@ export default function QuizResultCard({
             <button
               type="button"
               onClick={onBackToMaterial}
-              className="min-h-[42px] px-3.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white/90 hover:bg-white dark:bg-[#141414] dark:hover:bg-[#1d1d1d] text-slate-800 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+              className="min-h-[42px] px-3.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white/90 hover:bg-white dark:bg-[#0f172a] dark:hover:bg-[#162033] text-slate-800 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{backLabel}</span>

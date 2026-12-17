@@ -67,7 +67,7 @@ export default function QuizNavigatorSidebar({
                     ? "bg-slate-950 border-slate-950 text-white dark:bg-white dark:border-white dark:text-slate-950"
                     : isAnswered
                       ? "bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399]"
-                      : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700 dark:bg-[#161616] dark:hover:bg-[#1e1e1e] dark:border-[#282828] dark:text-slate-300"
+                      : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700 dark:bg-[#162033] dark:hover:bg-[#162033] dark:border-[#243247] dark:text-slate-300"
                 }`}
               >
                 <span className="text-xs font-mono font-bold leading-none">
@@ -82,7 +82,7 @@ export default function QuizNavigatorSidebar({
         </div>
 
         {/* Legenda status */}
-        <div className="pt-3 border-t border-slate-100 dark:border-[#1c1c1c] flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="pt-3 border-t border-slate-100 dark:border-[#1e293b] flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-500 dark:text-slate-400">
           <div className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm bg-slate-950 dark:bg-white shrink-0" aria-hidden="true" />
             <span>Sedang dibuka</span>
@@ -156,7 +156,7 @@ export default function QuizNavigatorSidebar({
         </button>
 
         {quizAttempts.length > 0 && (
-          <div className="pt-3 border-t border-slate-100 dark:border-[#1c1c1c]">
+          <div className="pt-3 border-t border-slate-100 dark:border-[#1e293b]">
             <button
               type="button"
               onClick={() => setShowHistory((prev) => !prev)}
@@ -184,7 +184,7 @@ export default function QuizNavigatorSidebar({
                   return (
                     <div
                       key={att.id}
-                      className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-[#151515] border border-slate-200/70 dark:border-[#242424] text-[11px]"
+                      className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-[#0f172a] border border-slate-200/70 dark:border-[#243247] text-[11px]"
                     >
                       <span className="text-slate-600 dark:text-slate-300 truncate">
                         {dateLabel || `Percobaan #${attemptNum}`}

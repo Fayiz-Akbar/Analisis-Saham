@@ -41,7 +41,7 @@ export default function VirtualPortfolioTabs({
       <div
         role="tablist"
         aria-label="Tab portofolio simulasi"
-        className="px-5 pt-3 border-b border-slate-200 dark:border-[#222222] flex items-center gap-5"
+        className="px-5 pt-3 border-b border-slate-200 dark:border-[#243247] flex items-center gap-5"
       >
         <button
           type="button"
@@ -87,14 +87,14 @@ export default function VirtualPortfolioTabs({
               {holdings.map((h) => (
                 <div
                   key={h.id}
-                  className="rounded-xl bg-slate-50 dark:bg-[#151515] border border-slate-200/80 dark:border-[#242424] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="rounded-xl bg-slate-50 dark:bg-[#0f172a] border border-slate-200/80 dark:border-[#243247] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-extrabold font-mono text-slate-950 dark:text-white">
                         {h.symbol}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1e1e1e] border border-slate-200 dark:border-[#2c2c2c] text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300">
+                      <span className="px-1.5 py-0.5 rounded bg-white dark:bg-[#162033] border border-slate-200 dark:border-[#2c2c2c] text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300">
                         {h.lots} Lot
                       </span>
                       <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -152,7 +152,7 @@ export default function VirtualPortfolioTabs({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-[#222222] text-[11px] text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-slate-200 dark:border-[#243247] text-[11px] text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3 font-semibold">Waktu & Emiten</th>
                   <th className="py-2 px-3 font-semibold">Tipe</th>
                   <th className="py-2 px-3 font-semibold text-right">Lot</th>

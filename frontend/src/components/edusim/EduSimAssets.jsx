@@ -20,9 +20,9 @@ export function LanyardClipRibbon({ className = "" }) {
             <stop offset="100%" stopColor="#60A5FA" />
           </linearGradient>
           <linearGradient id="esStrapDark" x1="20" y1="0" x2="60" y2="34" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#E3252F" />
-            <stop offset="50%" stopColor="#18181B" />
-            <stop offset="100%" stopColor="#F4F4F5" />
+            <stop offset="0%" stopColor="#38BDF8" />
+            <stop offset="50%" stopColor="#34D399" />
+            <stop offset="100%" stopColor="#818CF8" />
           </linearGradient>
           <linearGradient id="esMetalLight" x1="28" y1="24" x2="52" y2="62" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#F1F5F9" />
@@ -300,7 +300,7 @@ export function ModuleProgressOrbit({
       type="button"
       onClick={() => setMode((prev) => (prev === "progress" ? "quiz" : "progress"))}
       title="Klik untuk beralih tampilan progres materi dan skor kuis"
-      className={`group relative inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F06055] dark:focus-visible:ring-[#E3252F] transition-transform duration-200 hover:scale-[1.04] active:scale-[0.98] cursor-pointer shrink-0 ${className}`}
+      className={`group relative inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F06055] dark:focus-visible:ring-white transition-transform duration-200 hover:scale-[1.04] active:scale-[0.98] cursor-pointer shrink-0 ${className}`}
     >
       <svg viewBox="0 0 100 100" className="w-full h-full" fill="none" aria-hidden="true">
         {/* Track dasar halus */}
@@ -318,8 +318,8 @@ export function ModuleProgressOrbit({
           r={radius}
           className={
             mode === "quiz"
-              ? "stroke-emerald-500 dark:stroke-white transition-[stroke-dashoffset] duration-500 ease-out"
-              : "stroke-[#F06055] dark:stroke-[#E3252F] transition-[stroke-dashoffset] duration-500 ease-out"
+              ? "stroke-emerald-500 dark:stroke-emerald-400 transition-[stroke-dashoffset] duration-500 ease-out"
+              : "stroke-[#F06055] dark:stroke-sky-400 transition-[stroke-dashoffset] duration-500 ease-out"
           }
           strokeWidth="6"
           strokeLinecap="round"
@@ -335,8 +335,8 @@ export function ModuleProgressOrbit({
             r="3"
             className={
               mode === "quiz"
-                ? "fill-emerald-500 dark:fill-white"
-                : "fill-[#3B82F6] dark:fill-[#E3252F]"
+                ? "fill-emerald-500 dark:fill-emerald-300"
+                : "fill-[#3B82F6] dark:fill-emerald-400"
             }
           />
         </g>
@@ -364,11 +364,11 @@ export function LotMatrixVisual({ className = "w-36 h-36", showCaption = true })
     for (let col = 0; col < 10; col += 1) {
       const idx = row * 10 + col;
       // Gradasi pastel lembut di light mode; merah-putih-abu halus di dark mode
-      let cls = "fill-sky-400/80 dark:fill-white/75";
-      if (row < 3 && col < 7) cls = "fill-emerald-400/85 dark:fill-white/90";
-      else if (col >= 7 && row < 6) cls = "fill-amber-400/85 dark:fill-[#E3252F]/85";
-      else if (row >= 7 && col >= 5) cls = "fill-rose-400/85 dark:fill-[#E3252F]";
-      else if (row >= 6 && col < 5) cls = "fill-sky-400/80 dark:fill-white/45";
+      let cls = "fill-sky-400/80 dark:fill-sky-400/75";
+      if (row < 3 && col < 7) cls = "fill-emerald-400/85 dark:fill-emerald-400/85";
+      else if (col >= 7 && row < 6) cls = "fill-amber-400/85 dark:fill-amber-400/80";
+      else if (row >= 7 && col >= 5) cls = "fill-rose-400/85 dark:fill-indigo-400/85";
+      else if (row >= 6 && col < 5) cls = "fill-sky-400/80 dark:fill-sky-300/50";
       dots.push({ idx, x: 10 + col * 10, y: 10 + row * 10, cls });
     }
   }
@@ -423,10 +423,10 @@ export function InvestMascotIllustration({
           {/* Buku modern terbuka & kurva analitik */}
           <rect x="24" y="30" width="24" height="38" rx="5" className="fill-white dark:fill-[#161619] stroke-slate-300 dark:stroke-white/25" strokeWidth="1.5" />
           <rect x="52" y="30" width="24" height="38" rx="5" className="fill-white dark:fill-[#161619] stroke-slate-300 dark:stroke-white/25" strokeWidth="1.5" />
-          <line x1="30" y1="41" x2="42" y2="41" className="stroke-sky-400 dark:stroke-white/60" strokeWidth="2.5" strokeLinecap="round" />
-          <line x1="30" y1="49" x2="40" y2="49" className="stroke-slate-300 dark:stroke-white/25" strokeWidth="2.5" strokeLinecap="round" />
-          <line x1="30" y1="57" x2="38" y2="57" className="stroke-slate-300 dark:stroke-white/25" strokeWidth="2.5" strokeLinecap="round" />
-          <path d="M57 58 L 62 50 L 66 53 L 72 42" className="stroke-emerald-500 dark:stroke-[#E3252F]" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          <line x1="30" y1="41" x2="42" y2="41" className="stroke-sky-400 dark:stroke-sky-400" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="30" y1="49" x2="40" y2="49" className="stroke-slate-300 dark:stroke-slate-500" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="30" y1="57" x2="38" y2="57" className="stroke-slate-300 dark:stroke-slate-600" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M57 58 L 62 50 L 66 53 L 72 42" className="stroke-emerald-500 dark:stroke-emerald-400" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         </g>
       )}
 
@@ -436,10 +436,10 @@ export function InvestMascotIllustration({
           <rect x="22" y="26" width="56" height="48" rx="10" className="fill-white dark:fill-[#151518] stroke-slate-200 dark:stroke-white/20" strokeWidth="1.5" />
           <line x1="34" y1="39" x2="34" y2="63" className="stroke-emerald-500 dark:stroke-white/80" strokeWidth="2" strokeLinecap="round" />
           <rect x="30" y="45" width="8" height="13" rx="3" className="fill-emerald-400 dark:fill-white" />
-          <line x1="50" y1="34" x2="50" y2="60" className="stroke-rose-400 dark:stroke-[#E3252F]" strokeWidth="2" strokeLinecap="round" />
-          <rect x="46" y="40" width="8" height="14" rx="3" className="fill-rose-400 dark:fill-[#E3252F]" />
+          <line x1="50" y1="34" x2="50" y2="60" className="stroke-rose-400 dark:stroke-white/60" strokeWidth="2" strokeLinecap="round" />
+          <rect x="46" y="40" width="8" height="14" rx="3" className="fill-rose-400 dark:fill-white/60" />
           <line x1="66" y1="32" x2="66" y2="58" className="stroke-blue-500 dark:stroke-white/80" strokeWidth="2" strokeLinecap="round" />
-          <rect x="62" y="36" width="8" height="16" rx="3" className="fill-blue-500 dark:fill-[#E3252F]" />
+          <rect x="62" y="36" width="8" height="16" rx="3" className="fill-blue-500 dark:fill-white/85" />
         </g>
       )}
 
@@ -451,7 +451,7 @@ export function InvestMascotIllustration({
             cx="50"
             cy="50"
             r="28"
-            className="stroke-emerald-500 dark:stroke-[#E3252F]"
+            className="stroke-emerald-500 dark:stroke-emerald-400"
             strokeWidth="6"
             strokeDasharray="145 180"
             strokeLinecap="round"
@@ -466,8 +466,8 @@ export function InvestMascotIllustration({
           {/* Kurva akumulasi DCA halus */}
           <rect x="20" y="24" width="60" height="52" rx="12" className="fill-white dark:fill-[#151518] stroke-slate-200 dark:stroke-white/20" strokeWidth="1.5" />
           <path d="M28 62 L 72 44" className="stroke-slate-300 dark:stroke-white/30" strokeWidth="2" strokeDasharray="4 4" strokeLinecap="round" />
-          <path d="M28 62 C 38 58, 48 56, 56 46 C 62 39, 68 38, 73 34" className="stroke-emerald-500 dark:stroke-[#E3252F]" strokeWidth="3" strokeLinecap="round" />
-          <circle cx="73" cy="34" r="4" className="fill-emerald-500 dark:fill-[#E3252F]" />
+          <path d="M28 62 C 38 58, 48 56, 56 46 C 62 39, 68 38, 73 34" className="stroke-emerald-500 dark:stroke-emerald-400" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="73" cy="34" r="4" className="fill-emerald-500 dark:fill-emerald-400" />
         </g>
       )}
     </svg>
@@ -484,18 +484,18 @@ export function PixelTicketEmblem({ variant = "hourglass", className = "w-7 h-7"
       {variant === "candles" ? (
         <g strokeLinecap="round">
           <line x1="9" y1="8" x2="9" y2="20" className="stroke-emerald-600 dark:stroke-white" strokeWidth="2.2" />
-          <line x1="14" y1="10" x2="14" y2="19" className="stroke-rose-500 dark:stroke-[#E3252F]" strokeWidth="2.2" />
+          <line x1="14" y1="10" x2="14" y2="19" className="stroke-rose-500 dark:stroke-white/60" strokeWidth="2.2" />
           <line x1="19" y1="7" x2="19" y2="18" className="stroke-blue-500 dark:stroke-white" strokeWidth="2.2" />
         </g>
       ) : variant === "coins" ? (
         <g>
-          <circle cx="12" cy="15" r="5" className="fill-amber-400/80 dark:fill-[#E3252F]" />
+          <circle cx="12" cy="15" r="5" className="fill-amber-400/80 dark:fill-white/60" />
           <circle cx="17" cy="12" r="4.5" className="fill-emerald-400/85 dark:fill-white/85" />
         </g>
       ) : variant === "shield" ? (
-        <path d="M14 6L8 8.5v5c0 4 2.7 6.8 6 8.5 3.3-1.7 6-4.5 6-8.5v-5L14 6z" className="stroke-emerald-600 dark:stroke-[#E3252F]" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M14 6L8 8.5v5c0 4 2.7 6.8 6 8.5 3.3-1.7 6-4.5 6-8.5v-5L14 6z" className="stroke-emerald-600 dark:stroke-white" strokeWidth="2" strokeLinejoin="round" />
       ) : (
-        <path d="M9 14l3.5 3.5L19.5 10" className="stroke-[#F06055] dark:stroke-[#E3252F]" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M9 14l3.5 3.5L19.5 10" className="stroke-[#F06055] dark:stroke-white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
       )}
     </svg>
   );

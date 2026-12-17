@@ -1,5 +1,5 @@
 import React from "react";
-import { Activity, ArrowRightLeft, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
+import { RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 
 const formatRupiah = (amount) => {
   const num = Number(amount) || 0;
@@ -20,8 +20,6 @@ export default function PortfolioMetricStrip({
   summary,
   isRefreshing = false,
   onRefresh,
-  onOpenSimulation = null,
-  onOpenHealthScore = null,
 }) {
   const totalValue = Number(summary?.totalPortfolioValue ?? 0);
   const cashBalance = Number(summary?.cashBalance ?? 0);
@@ -53,7 +51,7 @@ export default function PortfolioMetricStrip({
           <button
             type="button"
             onClick={onRefresh}
-            className="min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-[#272727] bg-slate-50 hover:bg-slate-100 dark:bg-[#151515] dark:hover:bg-[#1d1d1d] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="edusim-btn-secondary min-h-[38px] px-3 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`}
@@ -61,28 +59,6 @@ export default function PortfolioMetricStrip({
             />
             <span>Segarkan</span>
           </button>
-
-          {onOpenHealthScore && (
-            <button
-              type="button"
-              onClick={onOpenHealthScore}
-              className="min-h-[38px] px-3.5 rounded-lg border border-slate-200 dark:border-[#272727] bg-white hover:bg-slate-50 dark:bg-[#141414] dark:hover:bg-[#1d1d1d] text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Activity className="w-3.5 h-3.5 text-[#e3252f]" aria-hidden="true" />
-              <span>Audit Health Score</span>
-            </button>
-          )}
-
-          {onOpenSimulation && (
-            <button
-              type="button"
-              onClick={onOpenSimulation}
-              className="min-h-[38px] px-3.5 rounded-lg bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <ArrowRightLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Transaksi Virtual</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -115,7 +91,7 @@ export default function PortfolioMetricStrip({
           </div>
         </div>
 
-        <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 lg:pt-0 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-[#222222] lg:pl-6">
+        <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 lg:pt-0 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-[#243247] lg:pl-6">
           <div className="min-w-0">
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
               Kas Virtual

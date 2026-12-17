@@ -47,7 +47,7 @@ export default function ProgressBarWidget({
           aria-valuenow={overall.percentage}
           aria-valuemin={0}
           aria-valuemax={100}
-          className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#1f1f1f] overflow-hidden"
+          className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#162033] overflow-hidden"
         >
           <div
             className="h-full bg-emerald-600 dark:bg-emerald-500 transition-[width] duration-300"
@@ -78,7 +78,7 @@ export default function ProgressBarWidget({
         aria-valuenow={overall.percentage}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#1f1f1f] overflow-hidden"
+        className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#162033] overflow-hidden"
       >
         <div
           className="h-full bg-emerald-600 dark:bg-emerald-500 transition-[width] duration-300"

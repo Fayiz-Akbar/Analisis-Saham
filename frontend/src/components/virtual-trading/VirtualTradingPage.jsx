@@ -172,7 +172,7 @@ export default function VirtualTradingPage({ onSelectStock = null, onNavigateTab
             <InvestMascotIllustration variant="investor" className="w-24 h-24" />
           </div>
           <div className="space-y-2">
-            <span className="edusim-mono text-[11px] font-bold uppercase tracking-widest text-[#1D4ED8] dark:text-[#FF555E]">
+            <span className="edusim-mono text-[11px] font-bold uppercase tracking-widest text-[#1D4ED8] dark:text-white">
               SIMULASI MODAL VIRTUAL BEI
             </span>
             <h1 className="edusim-display text-xl sm:text-2xl font-extrabold text-[#182436] dark:text-white">

@@ -18,7 +18,7 @@ export default function CatalogInteractiveVisual({
       <div
         aria-busy="true"
         aria-label="Memuat grafik konsep interaktif"
-        className="h-72 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] animate-pulse motion-reduce:animate-none"
+        className="h-72 rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] animate-pulse motion-reduce:animate-none"
       />
     );
   }
@@ -54,7 +54,7 @@ export default function CatalogInteractiveVisual({
               onClick={() => onSelectLevel(lvl)}
               className={`min-h-[36px] px-3 rounded-[6px] text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
                 active
-                  ? "bg-[#1D4ED8] text-white dark:bg-[#E3252F] dark:text-white"
+                  ? "bg-slate-700 text-white dark:bg-zinc-100 dark:text-zinc-900"
                   : "text-[#52627A] dark:text-[#A1A1AA] hover:bg-black/5 dark:hover:bg-white/[0.06]"
               }`}
             >
@@ -234,7 +234,7 @@ export default function CatalogInteractiveVisual({
 
       {/* Footer Ringkas */}
       {activeVol && (
-        <div className="px-5 py-3 border-t border-[#182436]/15 dark:border-white/10 bg-[#F6F9FE] dark:bg-[#141414] flex items-center justify-between gap-2 text-xs">
+        <div className="px-5 py-3 border-t border-[#182436]/15 dark:border-white/10 bg-[#F6F9FE] dark:bg-[#0f172a] flex items-center justify-between gap-2 text-xs">
           <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
             Level {activeVol.meta.label} · {activeVol.modules.length} modul · {activeVol.totalMinutes} mnt
           </span>

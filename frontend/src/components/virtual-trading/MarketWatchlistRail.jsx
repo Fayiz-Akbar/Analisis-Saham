@@ -48,18 +48,18 @@ export default function MarketWatchlistRail({
       aria-label="Daftar emiten IDX80 untuk simulasi"
       className="edusim-paper overflow-hidden flex flex-col xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6.5rem)]"
     >
-      <div className="p-3.5 border-b border-slate-200 dark:border-[#202020] space-y-2.5">
+      <div className="p-3.5 border-b border-slate-200 dark:border-[#243247] space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Pasar IDX80
           </h2>
-          <div className="inline-flex rounded-lg bg-slate-100 dark:bg-[#161616] p-0.5 border border-slate-200 dark:border-[#252525]">
+          <div className="inline-flex rounded-lg bg-slate-100 dark:bg-[#162033] p-0.5 border border-slate-200 dark:border-[#243247]">
             <button
               type="button"
               onClick={() => setFilterTab("all")}
               className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
                 filterTab === "all"
-                  ? "bg-white dark:bg-[#242424] text-slate-950 dark:text-white"
+                  ? "bg-white dark:bg-[#1e293b] text-slate-950 dark:text-white"
                   : "text-slate-500 dark:text-slate-400"
               }`}
             >
@@ -70,7 +70,7 @@ export default function MarketWatchlistRail({
               onClick={() => setFilterTab("owned")}
               className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
                 filterTab === "owned"
-                  ? "bg-white dark:bg-[#242424] text-slate-950 dark:text-white"
+                  ? "bg-white dark:bg-[#1e293b] text-slate-950 dark:text-white"
                   : "text-slate-500 dark:text-slate-400"
               }`}
             >
@@ -90,7 +90,7 @@ export default function MarketWatchlistRail({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari ticker atau emiten..."
             aria-label="Cari emiten IDX80"
-            className="w-full min-h-[38px] pl-8 pr-3 rounded-lg border border-slate-200 dark:border-[#262626] bg-slate-50 dark:bg-[#151515] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-slate-500"
+            className="w-full min-h-[38px] pl-8 pr-3 rounded-lg border border-slate-200 dark:border-[#243247] bg-slate-50 dark:bg-[#0f172a] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-slate-500"
           />
         </div>
       </div>
@@ -115,10 +115,10 @@ export default function MarketWatchlistRail({
                 type="button"
                 onClick={() => onSelectSymbol(st.symbol)}
                 aria-current={isSelected ? "true" : undefined}
-                className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#e3252f] ${
+                className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400 ${
                   isSelected
-                    ? "bg-slate-950/[0.05] dark:bg-white/[0.06] border-l-2 border-l-[#e3252f]"
-                    : "hover:bg-slate-50 dark:hover:bg-[#161616] border-l-2 border-l-transparent"
+                    ? "bg-slate-950/[0.05] dark:bg-sky-500/[0.1] border-l-2 border-l-slate-700 dark:border-l-sky-400"
+                    : "hover:bg-slate-50 dark:hover:bg-[#162033] border-l-2 border-l-transparent"
                 }`}
               >
                 <div className="min-w-0">

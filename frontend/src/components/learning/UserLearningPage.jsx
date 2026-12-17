@@ -371,9 +371,9 @@ export default function UserLearningPage({
           aria-busy="true"
           aria-label="Memeriksa sesi login"
         >
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-8 space-y-4 animate-pulse">
-            <div className="h-6 w-48 rounded bg-slate-200 dark:bg-[#222222] mx-auto" />
-            <div className="h-24 rounded-xl bg-slate-100 dark:bg-[#181818]" />
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-8 space-y-4 animate-pulse">
+            <div className="h-6 w-48 rounded bg-slate-200 dark:bg-[#1e293b] mx-auto" />
+            <div className="h-24 rounded-xl bg-slate-100 dark:bg-[#162033]" />
           </div>
         </div>
       );
@@ -388,8 +388,8 @@ export default function UserLearningPage({
       };
       return (
         <div className="min-h-screen bg-transparent text-slate-900 dark:text-slate-100 flex items-center justify-center px-4 py-12">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222] p-6 sm:p-8 space-y-5 text-center">
-            <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-[#181818] border border-slate-200 dark:border-[#272727] flex items-center justify-center mx-auto">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0b111b] border border-slate-200 dark:border-[#243247] p-6 sm:p-8 space-y-5 text-center">
+            <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-[#162033] border border-slate-200 dark:border-[#243247] flex items-center justify-center mx-auto">
               <Lock
                 className="w-5 h-5 text-slate-700 dark:text-slate-300"
                 aria-hidden="true"
@@ -416,13 +416,13 @@ export default function UserLearningPage({
               <button
                 type="button"
                 onClick={() => openAuthModal("register", { returnRoute: quizReturnRoute })}
-                className="min-h-[44px] px-5 rounded-xl border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#141414] hover:bg-slate-50 dark:hover:bg-[#1a1a1a] text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+                className="min-h-[44px] px-5 rounded-xl border border-slate-200 dark:border-[#243247] bg-white dark:bg-[#0f172a] hover:bg-slate-50 dark:hover:bg-[#162033] text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
               >
                 Daftar Akun
               </button>
             </div>
 
-            <div className="pt-2 border-t border-slate-100 dark:border-[#1c1c1c]">
+            <div className="pt-2 border-t border-slate-100 dark:border-[#1e293b]">
               <a
                 href="/learn/catalog"
                 onClick={(e) => {
@@ -528,13 +528,13 @@ export default function UserLearningPage({
             aria-busy="true"
             aria-label="Memeriksa sesi login"
           >
-            <div className="h-8 w-56 rounded bg-slate-200 dark:bg-[#222222]" />
+            <div className="h-8 w-56 rounded bg-slate-200 dark:bg-[#1e293b]" />
             <div className="h-64 rounded-2xl bg-white dark:bg-[#101218] border border-slate-200 dark:border-[#222736]" />
           </div>
         ) : !isAuthenticated ? (
           <div className="max-w-md mx-auto px-4 py-16">
-            <div className="rounded-xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222] p-6 sm:p-8 space-y-5 text-center">
-              <div className="w-11 h-11 rounded-lg bg-slate-100 dark:bg-[#181818] border border-slate-200 dark:border-[#272727] flex items-center justify-center mx-auto">
+            <div className="rounded-xl bg-white dark:bg-[#0b111b] border border-slate-200 dark:border-[#243247] p-6 sm:p-8 space-y-5 text-center">
+              <div className="w-11 h-11 rounded-lg bg-slate-100 dark:bg-[#162033] border border-slate-200 dark:border-[#243247] flex items-center justify-center mx-auto">
                 <Lock
                   className="w-5 h-5 text-slate-700 dark:text-slate-300"
                   aria-hidden="true"
@@ -561,13 +561,13 @@ export default function UserLearningPage({
                 <button
                   type="button"
                   onClick={() => openAuthModal("register")}
-                  className="min-h-[44px] px-5 rounded-lg border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#141414] hover:bg-slate-50 dark:hover:bg-[#1a1a1a] text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+                  className="min-h-[44px] px-5 rounded-lg border border-slate-200 dark:border-[#243247] bg-white dark:bg-[#0f172a] hover:bg-slate-50 dark:hover:bg-[#162033] text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
                 >
                   Daftar Akun
                 </button>
               </div>
 
-              <div className="pt-2 border-t border-slate-100 dark:border-[#1c1c1c]">
+              <div className="pt-2 border-t border-slate-100 dark:border-[#1e293b]">
                 <a
                   href="/learn/catalog"
                   onClick={(e) => {
@@ -610,13 +610,13 @@ export default function UserLearningPage({
           aria-busy="true"
           aria-label="Memeriksa sesi login"
         >
-          <div className="h-6 w-48 rounded bg-slate-200 dark:bg-[#222222]" />
-          <div className="h-44 rounded-xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222]" />
+          <div className="h-6 w-48 rounded bg-slate-200 dark:bg-[#1e293b]" />
+          <div className="h-44 rounded-xl bg-white dark:bg-[#0b111b] border border-slate-200 dark:border-[#243247]" />
         </div>
       ) : !isAuthenticated ? (
         <div className="max-w-md mx-auto px-4 py-16">
-          <div className="rounded-xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222] p-6 sm:p-8 space-y-5 text-center">
-            <div className="w-11 h-11 rounded-lg bg-slate-100 dark:bg-[#181818] border border-slate-200 dark:border-[#272727] flex items-center justify-center mx-auto">
+          <div className="rounded-xl bg-white dark:bg-[#0b111b] border border-slate-200 dark:border-[#243247] p-6 sm:p-8 space-y-5 text-center">
+            <div className="w-11 h-11 rounded-lg bg-slate-100 dark:bg-[#162033] border border-slate-200 dark:border-[#243247] flex items-center justify-center mx-auto">
               <Lock
                 className="w-5 h-5 text-slate-700 dark:text-slate-300"
                 aria-hidden="true"
@@ -648,13 +648,13 @@ export default function UserLearningPage({
               <button
                 type="button"
                 onClick={() => openAuthModal("register")}
-                className="min-h-[44px] px-5 rounded-lg border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#141414] hover:bg-slate-50 dark:hover:bg-[#1a1a1a] text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+                className="min-h-[44px] px-5 rounded-lg border border-slate-200 dark:border-[#243247] bg-white dark:bg-[#0f172a] hover:bg-slate-50 dark:hover:bg-[#162033] text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
               >
                 Daftar Akun
               </button>
             </div>
 
-            <div className="pt-2 border-t border-slate-100 dark:border-[#1c1c1c]">
+            <div className="pt-2 border-t border-slate-100 dark:border-[#1e293b]">
               <a
                 href="/learn"
                 onClick={(e) => {

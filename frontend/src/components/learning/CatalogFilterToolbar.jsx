@@ -43,7 +43,7 @@ export default function CatalogFilterToolbar({
               onClick={() => onLevelFilterChange(tab.id)}
               className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f] ${
                 active
-                  ? "bg-[#F06055] border-[#F06055] text-white dark:bg-[#E3252F] dark:border-[#E3252F]"
+                  ? "bg-slate-700 border-slate-700 text-white dark:bg-zinc-100 dark:border-zinc-100 dark:text-zinc-900"
                   : "bg-white/80 dark:bg-white/[0.04] border-slate-200/80 dark:border-white/12 text-slate-700 dark:text-[#D4D4D8] hover:bg-white dark:hover:bg-white/[0.08]"
               }`}
             >
@@ -80,7 +80,7 @@ export default function CatalogFilterToolbar({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Cari topik..."
-            className="w-full min-h-[40px] pl-9 pr-8 rounded-[6px] text-xs bg-[#FFFDF7] dark:bg-[#121212] border-[1.5px] border-[#182436]/25 dark:border-white/25 text-[#182436] dark:text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#E3252F]"
+            className="w-full min-h-[40px] pl-9 pr-8 rounded-[6px] text-xs bg-[#FFFDF7] dark:bg-[#0f172a] border-[1.5px] border-[#182436]/25 dark:border-white/25 text-[#182436] dark:text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#1D4ED8] dark:focus:border-white/50"
           />
           {searchQuery && (
             <button
@@ -97,7 +97,7 @@ export default function CatalogFilterToolbar({
         <div
           role="group"
           aria-label="Mode tampilan"
-          className="inline-flex rounded-[6px] border-[1.5px] border-[#182436]/25 dark:border-white/25 bg-[#FFFDF7] dark:bg-[#121212] p-0.5 gap-0.5"
+          className="inline-flex rounded-[6px] border-[1.5px] border-[#182436]/25 dark:border-white/25 bg-[#FFFDF7] dark:bg-[#0f172a] p-0.5 gap-0.5"
         >
           <button
             type="button"

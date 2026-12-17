@@ -105,7 +105,7 @@ export default function PortfolioVolatilityTrendChart({ snapshots = [] }) {
                   {slot.recorded ? (
                     <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                   ) : slot.idx === snapshots.length ? (
-                    <CalendarDays className="w-4 h-4 text-[#F06055] dark:text-[#E3252F]" aria-hidden="true" />
+                    <CalendarDays className="w-4 h-4 text-[#F06055] dark:text-white" aria-hidden="true" />
                   ) : (
                     <Clock className="w-4 h-4" aria-hidden="true" />
                   )}

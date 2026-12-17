@@ -85,7 +85,7 @@ export function renderRichInlineText(rawText) {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2a2a2a] font-mono text-[12px] text-slate-800 dark:text-slate-200"
+          className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#162033] border border-slate-200 dark:border-[#243247] font-mono text-[12px] text-slate-800 dark:text-slate-200"
         >
           {part.slice(1, -1)}
         </code>
@@ -206,7 +206,7 @@ const CALLOUT_STYLES = {
     icon: BookOpen,
     label: "Catatan",
     container:
-      "bg-slate-50 dark:bg-[#121212] border-slate-200 dark:border-[#262626] border-l-4 border-l-slate-500",
+      "bg-slate-50 dark:bg-[#0f172a] border-slate-200 dark:border-[#243247] border-l-4 border-l-slate-500",
     titleColor: "text-slate-900 dark:text-slate-100",
   },
   tip: {
@@ -234,7 +234,7 @@ const CALLOUT_STYLES = {
     icon: CheckCircle2,
     label: "Kesimpulan Materi",
     container:
-      "bg-slate-100/80 dark:bg-[#141414] border-slate-300 dark:border-[#2a2a2a] border-l-4 border-l-slate-900 dark:border-l-white",
+      "bg-slate-100/80 dark:bg-[#0f172a] border-slate-300 dark:border-[#243247] border-l-4 border-l-slate-900 dark:border-l-white",
     titleColor: "text-slate-900 dark:text-white",
   },
 };
@@ -251,8 +251,8 @@ function CodeBlockRenderer({ block }) {
   };
 
   return (
-    <div className="my-4 rounded-xl overflow-hidden border border-slate-200 dark:border-[#262626] bg-slate-50 dark:bg-[#0d0d0d] text-slate-900 dark:text-slate-100">
-      <div className="px-4 py-2 bg-slate-100 dark:bg-[#141414] border-b border-slate-200 dark:border-[#242424] flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+    <div className="my-4 rounded-xl overflow-hidden border border-slate-200 dark:border-[#243247] bg-slate-50 dark:bg-[#0b111b] text-slate-900 dark:text-slate-100">
+      <div className="px-4 py-2 bg-slate-100 dark:bg-[#0f172a] border-b border-slate-200 dark:border-[#243247] flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
         <span className="font-mono uppercase tracking-wider text-[11px] font-semibold">
           {block.language || "code"}
         </span>
@@ -278,7 +278,7 @@ function CodeBlockRenderer({ block }) {
         <code>{block.code}</code>
       </pre>
       {block.caption && (
-        <div className="px-4 py-2 border-t border-slate-200 dark:border-[#242424] text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="px-4 py-2 border-t border-slate-200 dark:border-[#243247] text-[11px] text-slate-500 dark:text-slate-400">
           {block.caption}
         </div>
       )}
@@ -327,14 +327,14 @@ function InteractiveQuizBlockRenderer({ block }) {
           ];
 
   return (
-    <div className="my-5 p-5 rounded-xl bg-slate-50 dark:bg-[#111111] border border-slate-200 dark:border-[#262626] space-y-4">
+    <div className="my-5 p-5 rounded-xl bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div className="inline-flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
           <HelpCircle className="w-4 h-4 text-[#e3252f]" />
           <span>Uji Pemahaman Singkat</span>
         </div>
         {block.indicatorConcept && (
-          <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2a2a2a] text-slate-600 dark:text-slate-400">
+          <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-white dark:bg-[#162033] border border-slate-200 dark:border-[#243247] text-slate-600 dark:text-slate-400">
             {block.indicatorConcept}
           </span>
         )}
@@ -352,7 +352,7 @@ function InteractiveQuizBlockRenderer({ block }) {
             value={shortInput}
             onChange={(e) => setShortInput(e.target.value)}
             placeholder="Ketik jawaban singkat Anda..."
-            className="w-full h-10 px-3.5 rounded-lg text-sm bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-[#2a2a2a] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-slate-900 dark:focus:border-slate-400"
+            className="w-full h-10 px-3.5 rounded-lg text-sm bg-white dark:bg-[#0b111b] border border-slate-200 dark:border-[#243247] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-slate-900 dark:focus:border-slate-400"
           />
         </div>
       ) : (
@@ -364,7 +364,7 @@ function InteractiveQuizBlockRenderer({ block }) {
               String(block.correctAnswer || "A").toUpperCase();
 
             let styleClass =
-              "bg-white dark:bg-[#0b0b0b] border-slate-200 dark:border-[#262626] text-slate-800 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-600";
+              "bg-white dark:bg-[#0b111b] border-slate-200 dark:border-[#243247] text-slate-800 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-600";
 
             if (!isSubmitted && active) {
               styleClass =
@@ -421,7 +421,7 @@ function InteractiveQuizBlockRenderer({ block }) {
               setSelectedAnswer("");
               setShortInput("");
             }}
-            className="h-8 px-3 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#2a2a2a] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1a1a1a] cursor-pointer"
+            className="h-8 px-3 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#243247] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#162033] cursor-pointer"
           >
             Coba Lagi
           </button>
@@ -459,9 +459,9 @@ function AccordionBlockRenderer({ block }) {
   };
 
   return (
-    <div className="my-4 rounded-xl border border-slate-200 dark:border-[#262626] overflow-hidden divide-y divide-slate-200 dark:divide-[#262626]">
+    <div className="my-4 rounded-xl border border-slate-200 dark:border-[#243247] overflow-hidden divide-y divide-slate-200 dark:divide-[#262626]">
       {block.title && (
-        <div className="px-4 py-2.5 bg-slate-50 dark:bg-[#141414] text-xs font-semibold text-slate-700 dark:text-slate-300">
+        <div className="px-4 py-2.5 bg-slate-50 dark:bg-[#0f172a] text-xs font-semibold text-slate-700 dark:text-slate-300">
           {block.title}
         </div>
       )}
@@ -469,7 +469,7 @@ function AccordionBlockRenderer({ block }) {
         const itemId = item.id || `acc-${idx}`;
         const isOpen = Boolean(openIds[itemId]);
         return (
-          <div key={itemId} className="bg-white dark:bg-[#0d0d0d]">
+          <div key={itemId} className="bg-white dark:bg-[#0b111b]">
             <button
               type="button"
               onClick={() => toggleItem(itemId)}
@@ -483,7 +483,7 @@ function AccordionBlockRenderer({ block }) {
               )}
             </button>
             {isOpen && (
-              <div className="px-4 pb-3.5 pt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-100 dark:border-[#1c1c1c]">
+              <div className="px-4 pb-3.5 pt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-100 dark:border-[#1e293b]">
                 {renderRichInlineText(item.content)}
               </div>
             )}
@@ -514,7 +514,7 @@ export default function StructuredLessonRenderer({
 
   if (!blocks || blocks.length === 0) {
     return (
-      <div className="p-8 rounded-xl border border-dashed border-slate-200 dark:border-[#262626] text-center text-xs text-slate-400">
+      <div className="p-8 rounded-xl border border-dashed border-slate-200 dark:border-[#243247] text-center text-xs text-slate-400">
         Belum ada blok konten pada materi ini.
       </div>
     );
@@ -564,7 +564,7 @@ export default function StructuredLessonRenderer({
               <h3
                 key={key}
                 id={key}
-                className={`text-lg sm:text-xl font-semibold tracking-tight text-slate-900 dark:text-white pt-4 pb-1.5 border-b border-slate-200/80 dark:border-[#222222] ${alignClass}`}
+                className={`text-lg sm:text-xl font-semibold tracking-tight text-slate-900 dark:text-white pt-4 pb-1.5 border-b border-slate-200/80 dark:border-[#243247] ${alignClass}`}
               >
                 {renderRichInlineText(textBody)}
               </h3>
@@ -586,7 +586,7 @@ export default function StructuredLessonRenderer({
                 <ol key={key} className="space-y-2 pl-1 my-2">
                   {items.map((item, idx) => (
                     <li key={idx} className="flex items-start gap-3">
-                      <span className="w-5 h-5 rounded bg-slate-100 dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2a2a2a] text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0 mt-0.5">
+                      <span className="w-5 h-5 rounded bg-slate-100 dark:bg-[#162033] border border-slate-200 dark:border-[#243247] text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0 mt-0.5">
                         {idx + 1}
                       </span>
                       <span className="flex-1 leading-relaxed">{renderRichInlineText(item)}</span>
@@ -630,7 +630,7 @@ export default function StructuredLessonRenderer({
             return (
               <div
                 key={key}
-                className="my-5 p-5 rounded-xl bg-slate-50 dark:bg-[#0d0d0d] border border-slate-200 dark:border-[#262626] text-slate-900 dark:text-slate-100 space-y-3"
+                className="my-5 p-5 rounded-xl bg-slate-50 dark:bg-[#0b111b] border border-slate-200 dark:border-[#243247] text-slate-900 dark:text-slate-100 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -665,11 +665,11 @@ export default function StructuredLessonRenderer({
             const rows = Array.isArray(block.rows) ? block.rows : [];
             return (
               <div key={key} className="my-5 space-y-2">
-                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-[#262626]">
+                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-[#243247]">
                   <table className="w-full text-left border-collapse text-xs sm:text-sm">
                     {block.hasHeader !== false && headers.length > 0 && (
                       <thead>
-                        <tr className="bg-slate-50 dark:bg-[#141414] border-b border-slate-200 dark:border-[#262626] text-slate-700 dark:text-slate-200 font-semibold">
+                        <tr className="bg-slate-50 dark:bg-[#0f172a] border-b border-slate-200 dark:border-[#243247] text-slate-700 dark:text-slate-200 font-semibold">
                           {headers.map((h, hIdx) => (
                             <th key={hIdx} className="py-3 px-4">
                               {h}
@@ -678,7 +678,7 @@ export default function StructuredLessonRenderer({
                         </tr>
                       </thead>
                     )}
-                    <tbody className="divide-y divide-slate-200/80 dark:divide-[#202020] bg-white dark:bg-[#0b0b0b]">
+                    <tbody className="divide-y divide-slate-200/80 dark:divide-[#202020] bg-white dark:bg-[#0b111b]">
                       {rows.map((row, rIdx) => (
                         <tr
                           key={rIdx}
@@ -723,7 +723,7 @@ export default function StructuredLessonRenderer({
 
             return (
               <figure key={key} className={`my-5 ${sizeWidth} ${alignWrap} space-y-2`}>
-                <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-[#262626] bg-slate-100 dark:bg-[#121212] aspect-video">
+                <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-[#243247] bg-slate-100 dark:bg-[#0f172a] aspect-video">
                   <img
                     src={safeImg}
                     alt={block.alt || block.caption || "Ilustrasi materi"}
@@ -751,7 +751,7 @@ export default function StructuredLessonRenderer({
             return (
               <div
                 key={key}
-                className="my-5 rounded-xl overflow-hidden border border-slate-200 dark:border-[#262626] bg-slate-950"
+                className="my-5 rounded-xl overflow-hidden border border-slate-200 dark:border-[#243247] bg-slate-950"
               >
                 {ytMatch ? (
                   <div className="aspect-video w-full">
@@ -801,7 +801,7 @@ export default function StructuredLessonRenderer({
             return (
               <div
                 key={key}
-                className="my-4 p-4 rounded-xl bg-slate-50 dark:bg-[#121212] border border-slate-200 dark:border-[#262626] flex items-center justify-between gap-3"
+                className="my-4 p-4 rounded-xl bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <FileText className="w-5 h-5 text-slate-500 shrink-0" aria-hidden="true" />
@@ -821,7 +821,7 @@ export default function StructuredLessonRenderer({
                     href={safeAttachmentUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="h-8 px-3 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#2a2a2a] bg-white dark:bg-[#1a1a1a] text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    className="h-8 px-3 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#243247] bg-white dark:bg-[#162033] text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
                   >
                     <span>Unduh</span>
                     <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -860,7 +860,7 @@ export default function StructuredLessonRenderer({
             return (
               <div
                 key={key}
-                className="my-5 p-5 rounded-xl bg-slate-50/70 dark:bg-[#101010] border border-slate-200 dark:border-[#242424] space-y-4"
+                className="my-5 p-5 rounded-xl bg-slate-50/70 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] space-y-4"
               >
                 {block.title && (
                   <h4 className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
@@ -893,14 +893,14 @@ export default function StructuredLessonRenderer({
                 •••
               </div>
             ) : (
-              <hr key={key} className="my-6 border-slate-200 dark:border-[#242424]" />
+              <hr key={key} className="my-6 border-slate-200 dark:border-[#243247]" />
             );
 
           case "related":
             return (
               <div
                 key={key}
-                className="my-5 p-4 rounded-xl bg-slate-50 dark:bg-[#111111] border border-slate-200 dark:border-[#242424] space-y-2.5"
+                className="my-5 p-4 rounded-xl bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] space-y-2.5"
               >
                 <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   {block.title || "Materi Terkait"}
@@ -911,7 +911,7 @@ export default function StructuredLessonRenderer({
                       key={iIdx}
                       type="button"
                       onClick={() => onSelectRelatedSlug && it.slug && onSelectRelatedSlug(it.slug)}
-                      className="p-3 rounded-lg bg-white dark:bg-[#161616] border border-slate-200 dark:border-[#272727] hover:border-slate-400 text-left transition-colors cursor-pointer"
+                      className="p-3 rounded-lg bg-white dark:bg-[#162033] border border-slate-200 dark:border-[#243247] hover:border-slate-400 text-left transition-colors cursor-pointer"
                     >
                       <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                         {it.title}

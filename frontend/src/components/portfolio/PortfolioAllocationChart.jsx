@@ -108,7 +108,7 @@ export default function PortfolioAllocationChart({
             }}
             className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
               mode === "sector"
-                ? "bg-white dark:bg-[#E3252F] text-slate-950 dark:text-white shadow-xs"
+                ? "bg-slate-700 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-xs"
                 : "text-slate-500 dark:text-[#A1A1AA] hover:text-slate-900 dark:hover:text-white"
             }`}
           >
@@ -123,7 +123,7 @@ export default function PortfolioAllocationChart({
             }}
             className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
               mode === "asset"
-                ? "bg-white dark:bg-[#E3252F] text-slate-950 dark:text-white shadow-xs"
+                ? "bg-slate-700 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-xs"
                 : "text-slate-500 dark:text-[#A1A1AA] hover:text-slate-900 dark:hover:text-white"
             }`}
           >

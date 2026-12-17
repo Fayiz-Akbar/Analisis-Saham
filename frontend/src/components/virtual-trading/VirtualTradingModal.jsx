@@ -138,9 +138,9 @@ export default function VirtualTradingModal({
         role="dialog"
         aria-modal="true"
         aria-label={`Simulasi Transaksi Virtual ${symbol}`}
-        className="relative z-10 w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] flex flex-col"
+        className="relative z-10 w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] flex flex-col"
       >
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#222222] flex items-start justify-between gap-3">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#243247] flex items-start justify-between gap-3">
           <div className="space-y-0.5 min-w-0">
             <h2 className="text-base sm:text-lg font-bold text-slate-950 dark:text-white truncate">
               Order Virtual {symbol}
@@ -156,7 +156,7 @@ export default function VirtualTradingModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup modal"
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1b1b1b] cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#162033] cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -164,7 +164,7 @@ export default function VirtualTradingModal({
 
         <div className="p-5 space-y-4">
           {!isAuthenticated ? (
-            <div className="rounded-xl bg-slate-50 dark:bg-[#141414] border border-slate-200 dark:border-[#242424] p-5 text-center space-y-3">
+            <div className="rounded-xl bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-5 text-center space-y-3">
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                 Masuk ke akun investor Anda untuk menggunakan saldo modal virtual Rp 10.000.000 dan mencatat portofolio simulasi.
               </p>
@@ -190,7 +190,7 @@ export default function VirtualTradingModal({
               <div
                 role="tablist"
                 aria-label="Pilih tipe transaksi"
-                className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-[#161616] border border-slate-200 dark:border-[#252525]"
+                className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-[#162033] border border-slate-200 dark:border-[#243247]"
               >
                 <button
                   type="button"
@@ -230,7 +230,7 @@ export default function VirtualTradingModal({
 
               {/* Info saldo & posisi */}
               <div className="grid grid-cols-2 gap-2.5 text-xs">
-                <div className="rounded-xl bg-slate-50 dark:bg-[#141414] border border-slate-200 dark:border-[#242424] p-3">
+                <div className="rounded-xl bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-3">
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
                     Saldo Kas Virtual
                   </div>
@@ -238,7 +238,7 @@ export default function VirtualTradingModal({
                     {formatRupiah(cashBalance)}
                   </div>
                 </div>
-                <div className="rounded-xl bg-slate-50 dark:bg-[#141414] border border-slate-200 dark:border-[#242424] p-3">
+                <div className="rounded-xl bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-3">
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
                     Kepemilikan {symbol}
                   </div>
@@ -272,7 +272,7 @@ export default function VirtualTradingModal({
                     type="button"
                     aria-label="Kurangi 1 lot"
                     onClick={() => setLots((prev) => Math.max(1, (Number(prev) || 1) - 1))}
-                    className="w-11 h-11 rounded-xl border border-slate-200 dark:border-[#272727] bg-slate-50 dark:bg-[#161616] flex items-center justify-center text-slate-800 dark:text-slate-200 cursor-pointer"
+                    className="w-11 h-11 rounded-xl border border-slate-200 dark:border-[#243247] bg-slate-50 dark:bg-[#162033] flex items-center justify-center text-slate-800 dark:text-slate-200 cursor-pointer"
                   >
                     <Minus className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -284,13 +284,13 @@ export default function VirtualTradingModal({
                     step={1}
                     value={lots}
                     onChange={(e) => setLots(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                    className="flex-1 h-11 px-3 rounded-xl border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#141414] text-center font-mono text-base font-bold tabular-nums text-slate-950 dark:text-white focus:outline-none focus:border-slate-500"
+                    className="flex-1 h-11 px-3 rounded-xl border border-slate-200 dark:border-[#243247] bg-white dark:bg-[#0f172a] text-center font-mono text-base font-bold tabular-nums text-slate-950 dark:text-white focus:outline-none focus:border-slate-500"
                   />
                   <button
                     type="button"
                     aria-label="Tambah 1 lot"
                     onClick={() => setLots((prev) => (Number(prev) || 1) + 1)}
-                    className="w-11 h-11 rounded-xl border border-slate-200 dark:border-[#272727] bg-slate-50 dark:bg-[#161616] flex items-center justify-center text-slate-800 dark:text-slate-200 cursor-pointer"
+                    className="w-11 h-11 rounded-xl border border-slate-200 dark:border-[#243247] bg-slate-50 dark:bg-[#162033] flex items-center justify-center text-slate-800 dark:text-slate-200 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -307,7 +307,7 @@ export default function VirtualTradingModal({
                       key={chip.label}
                       type="button"
                       onClick={chip.action}
-                      className="min-h-[34px] rounded-lg border border-slate-200 dark:border-[#262626] bg-slate-50 hover:bg-slate-100 dark:bg-[#151515] dark:hover:bg-[#1d1d1d] text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+                      className="min-h-[34px] rounded-lg border border-slate-200 dark:border-[#243247] bg-slate-50 hover:bg-slate-100 dark:bg-[#0f172a] dark:hover:bg-[#162033] text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
                     >
                       {chip.label}
                     </button>

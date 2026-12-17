@@ -38,30 +38,31 @@
 }
 
 .dark .edusim-scope {
-  --es-canvas: #080808;
-  --es-grid-line: rgba(255, 255, 255, 0.036);
-  --es-glass-bg: rgba(18, 18, 20, 0.72);
-  --es-glass-card: rgba(16, 16, 18, 0.86);
-  --es-glass-inset: rgba(255, 255, 255, 0.04);
-  --es-glass-border: rgba(255, 255, 255, 0.11);
-  --es-hairline: rgba(255, 255, 255, 0.09);
-  --es-ticket-bg: rgba(227, 37, 47, 0.12);
-  --es-ticket-border: rgba(227, 37, 47, 0.4);
+  --es-canvas: #090d14;
+  --es-grid-line: rgba(148, 163, 184, 0.055);
+  --es-glass-bg: rgba(15, 22, 34, 0.76);
+  --es-glass-card: rgba(16, 23, 36, 0.84);
+  --es-glass-inset: rgba(148, 163, 184, 0.06);
+  --es-glass-border: rgba(148, 163, 184, 0.16);
+  --es-hairline: rgba(148, 163, 184, 0.13);
+  --es-ticket-bg: rgba(56, 189, 248, 0.09);
+  --es-ticket-border: rgba(125, 211, 252, 0.25);
   --es-ink: #f8fafc;
-  --es-ink-muted: #a1a1aa;
-  --es-coral: #e3252f;
-  --es-coral-hover: #f0323c;
-  --es-cobalt: #e3252f;
-  --es-cobalt-hover: #f0323c;
-  --es-shadow-card: 0 14px 36px -14px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
-  --es-shadow-glass: 0 22px 48px -16px rgba(0, 0, 0, 0.82), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  --es-ink-muted: #94a3b8;
+  --es-coral: #38bdf8;
+  --es-coral-hover: #7dd3fc;
+  --es-cobalt: #34d399;
+  --es-cobalt-hover: #6ee7b7;
+  --es-shadow-card: 0 14px 36px -14px rgba(2, 6, 23, 0.78), 0 1px 0 rgba(148, 163, 184, 0.08) inset;
+  --es-shadow-glass: 0 22px 48px -16px rgba(2, 6, 23, 0.85), 0 1px 0 rgba(148, 163, 184, 0.11) inset;
 
   background-image:
     linear-gradient(to right, var(--es-grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--es-grid-line) 1px, transparent 1px),
-    radial-gradient(ellipse 52% 42% at 86% 10%, rgba(255, 255, 255, 0.045), transparent 65%),
-    radial-gradient(ellipse 46% 38% at 12% 84%, rgba(227, 37, 47, 0.06), transparent 65%);
-  background-size: 28px 28px, 28px 28px, 100% 100%, 100% 100%;
+    radial-gradient(ellipse 56% 44% at 14% 12%, rgba(56, 189, 248, 0.11), transparent 65%),
+    radial-gradient(ellipse 50% 42% at 86% 14%, rgba(16, 185, 129, 0.09), transparent 65%),
+    radial-gradient(ellipse 48% 42% at 54% 88%, rgba(99, 102, 241, 0.09), transparent 65%);
+  background-size: 28px 28px, 28px 28px, 100% 100%, 100% 100%, 100% 100%;
 }
 
 /* Typography helpers */

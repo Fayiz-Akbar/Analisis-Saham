@@ -53,7 +53,7 @@ export default function HoldingsTable({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter ticker atau sektor..."
               aria-label="Filter kepemilikan saham"
-              className="w-full min-h-[36px] pl-8 pr-3 rounded-lg border border-slate-200 dark:border-[#262626] bg-slate-50 dark:bg-[#151515] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-slate-500"
+              className="w-full min-h-[36px] pl-8 pr-3 rounded-lg border border-slate-200 dark:border-[#243247] bg-slate-50 dark:bg-[#0f172a] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-slate-500"
             />
           </div>
         )}
@@ -76,7 +76,7 @@ export default function HoldingsTable({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-[#222222] text-[11px] text-slate-500 dark:text-slate-400">
+              <tr className="border-b border-slate-200 dark:border-[#243247] text-[11px] text-slate-500 dark:text-slate-400">
                 <th className="py-2.5 pr-3 font-semibold">Emiten</th>
                 <th className="py-2.5 px-3 font-semibold text-right">Lot (Lembar)</th>
                 <th className="py-2.5 px-3 font-semibold text-right">Avg Price</th>

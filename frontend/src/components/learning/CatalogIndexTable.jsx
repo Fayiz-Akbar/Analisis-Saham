@@ -12,8 +12,8 @@ export default function CatalogIndexTable({
 }) {
   return (
     <section aria-label="Indeks ringkas modul kurikulum">
-      <div className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] overflow-hidden">
-        <div className="hidden md:grid md:grid-cols-12 gap-4 px-5 py-3 bg-slate-50 dark:bg-[#14161d] border-b border-slate-200 dark:border-[#242424] text-xs font-semibold text-slate-600 dark:text-slate-400">
+      <div className="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] overflow-hidden">
+        <div className="hidden md:grid md:grid-cols-12 gap-4 px-5 py-3 bg-slate-50 dark:bg-[#14161d] border-b border-slate-200 dark:border-[#243247] text-xs font-semibold text-slate-600 dark:text-slate-400">
           <div className="md:col-span-1">Kode</div>
           <div className="md:col-span-5">Judul Modul</div>
           <div className="md:col-span-2">Tingkat</div>

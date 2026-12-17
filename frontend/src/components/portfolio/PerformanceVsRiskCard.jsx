@@ -58,7 +58,7 @@ function FormulaExplorer({ health }) {
     <div className="rounded-2xl bg-slate-50/85 dark:bg-white/[0.03] border border-slate-200/75 dark:border-white/[0.08] p-4 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-white">
-          <Sigma className="w-3.5 h-3.5 text-[#3B82F6] dark:text-[#E3252F]" aria-hidden="true" />
+          <Sigma className="w-3.5 h-3.5 text-[#3B82F6] dark:text-white" aria-hidden="true" />
           <span>Rumus &amp; Perhitungan</span>
         </div>
 
@@ -78,7 +78,7 @@ function FormulaExplorer({ health }) {
                 onClick={() => setActiveFormula(tab.id)}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                   active
-                    ? "bg-[#3B82F6] dark:bg-[#E3252F] text-white shadow-xs"
+                    ? "bg-slate-700 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-xs"
                     : "text-slate-500 dark:text-[#A1A1AA] hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
@@ -334,7 +334,7 @@ export default function PerformanceVsRiskCard({ health }) {
           <div className="h-1.5 w-full rounded-full bg-slate-200/75 dark:bg-white/10 overflow-hidden">
             <div
               className={`h-full rounded-full transition-[width] duration-500 ${
-                roiPositive ? "bg-emerald-500" : "bg-[#F06055] dark:bg-[#E3252F]"
+                roiPositive ? "bg-emerald-500" : "bg-[#F06055] dark:bg-rose-400"
               }`}
               style={{ width: `${Math.max(4, Math.min(100, roiScore))}%` }}
             />
@@ -369,7 +369,7 @@ export default function PerformanceVsRiskCard({ health }) {
 
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-extrabold edusim-mono tabular-nums text-slate-900 dark:text-white inline-flex items-center gap-1.5">
-              <Activity className="w-5 h-5 text-amber-500 dark:text-[#E3252F]" aria-hidden="true" />
+              <Activity className="w-5 h-5 text-amber-500 dark:text-white" aria-hidden="true" />
               <span>
                 {hasVol
                   ? `${Number(volatilityPct).toLocaleString("id-ID", {
@@ -383,7 +383,7 @@ export default function PerformanceVsRiskCard({ health }) {
 
           <div className="h-1.5 w-full rounded-full bg-slate-200/75 dark:bg-white/10 overflow-hidden">
             <div
-              className="h-full rounded-full bg-amber-400 dark:bg-[#E3252F] transition-[width] duration-500"
+              className="h-full rounded-full bg-amber-400 dark:bg-amber-400 transition-[width] duration-500"
               style={{
                 width: hasVol
                   ? `${Math.max(4, Math.min(100, volScore ?? 0))}%`

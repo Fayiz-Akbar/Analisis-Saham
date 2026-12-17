@@ -198,7 +198,7 @@ export default function LearningWorkspaceView({
             ? `${mod.percent}%`
             : "Tersedia";
     const statusClass = mod.isLocked
-      ? "bg-slate-100 border-slate-200 text-slate-500 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-400"
+      ? "bg-slate-100 border-slate-200 text-slate-500 dark:bg-[#162033] dark:border-[#243247] dark:text-slate-400"
       : mod.status === "COMPLETED" && mod.quizPassed
         ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399]"
         : mod.status === "IN_PROGRESS" ||
@@ -271,7 +271,7 @@ export default function LearningWorkspaceView({
               onClick={() => onOpenLesson(mod.targetSlug)}
               className={`min-h-[40px] px-4 text-xs font-bold inline-flex items-center gap-1.5 ${
                 mod.isLocked
-                  ? "rounded-[6px] bg-slate-100 border border-slate-300 text-slate-400 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-500 cursor-not-allowed"
+                  ? "rounded-[6px] bg-slate-100 border border-slate-300 text-slate-400 dark:bg-[#162033] dark:border-[#243247] dark:text-slate-500 cursor-not-allowed"
                   : "edusim-btn-primary cursor-pointer"
               }`}
             >
@@ -413,7 +413,7 @@ export default function LearningWorkspaceView({
                 >
                   <div className="space-y-3 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-[#E3252F]/15 text-[#E3252F] dark:text-[#FF555E] text-[10px] font-bold uppercase tracking-wider">
+                      <span className="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-sky-500/15 text-[#E3252F] dark:text-sky-300 text-[10px] font-bold uppercase tracking-wider">
                         Langkah Berikutnya
                       </span>
                       <span className="edusim-mono text-xs text-slate-400 dark:text-[#A1A1AA]">
@@ -426,10 +426,10 @@ export default function LearningWorkspaceView({
                     </h2>
 
                     <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      <span className="px-3 py-1 rounded-full bg-sky-50 dark:bg-white/[0.06] text-sky-700 dark:text-white edusim-mono text-xs font-semibold">
+                      <span className="px-3 py-1 rounded-full bg-sky-50 dark:bg-indigo-500/15 text-sky-700 dark:text-indigo-300 edusim-mono text-xs font-semibold">
                         Materi {nextStepModule.completedInMod}/{nextStepModule.totalInMod}
                       </span>
-                      <span className="px-3 py-1 rounded-full bg-emerald-50 dark:bg-[#E3252F]/15 text-emerald-700 dark:text-[#FF555E] edusim-mono text-xs font-semibold">
+                      <span className="px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 edusim-mono text-xs font-semibold">
                         Syarat Lulus {nextStepModule.passingThreshold}%
                       </span>
                     </div>
@@ -479,14 +479,14 @@ export default function LearningWorkspaceView({
                       <h2 className="edusim-heading text-sm font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
                         Status Kurikulum
                       </h2>
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-white/[0.08] text-emerald-700 dark:text-white edusim-mono text-[11px] font-bold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 edusim-mono text-[11px] font-bold">
                         {overall.percentage}%
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveSection("progres")}
-                      className="text-xs font-semibold text-[#3B82F6] dark:text-[#FF555E] hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-[#3B82F6] dark:text-sky-400 hover:underline cursor-pointer"
                     >
                       Lihat semua
                     </button>
@@ -503,9 +503,9 @@ export default function LearningWorkspaceView({
                           ? Math.round((b.completedLessons / b.totalLessons) * 100)
                           : 0;
                       const barColors = [
-                        "bg-sky-400 dark:bg-white",
-                        "bg-emerald-400 dark:bg-[#E3252F]",
-                        "bg-amber-400 dark:bg-white/70",
+                        "bg-sky-400 dark:bg-sky-400",
+                        "bg-emerald-400 dark:bg-emerald-400",
+                        "bg-amber-400 dark:bg-amber-400",
                       ];
                       return (
                         <button
@@ -518,7 +518,7 @@ export default function LearningWorkspaceView({
                           className="w-full text-left group space-y-1.5 cursor-pointer"
                         >
                           <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="font-semibold text-slate-800 dark:text-white group-hover:text-[#3B82F6] dark:group-hover:text-[#FF555E] transition-colors">
+                            <span className="font-semibold text-slate-800 dark:text-white group-hover:text-[#3B82F6] dark:group-hover:text-sky-300 transition-colors">
                               Tingkat {LEVEL_DETAILS[lvl].shortLabel}
                             </span>
                             <span className="edusim-mono tabular-nums text-[11px] font-semibold text-slate-500 dark:text-[#A1A1AA]">
@@ -544,7 +544,7 @@ export default function LearningWorkspaceView({
                       Pendamping
                     </h3>
                     <CalendarCheck2
-                      className="w-4 h-4 text-slate-400 dark:text-[#E3252F]"
+                      className="w-4 h-4 text-slate-400 dark:text-sky-400"
                       aria-hidden="true"
                     />
                   </div>
@@ -596,7 +596,7 @@ export default function LearningWorkspaceView({
                   <button
                     type="button"
                     onClick={() => setActiveSection("modul")}
-                    className="text-xs font-semibold text-[#3B82F6] dark:text-[#FF555E] hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#3B82F6] dark:text-white hover:underline cursor-pointer"
                   >
                     Lihat semua
                   </button>
@@ -651,8 +651,8 @@ export default function LearningWorkspaceView({
                       onClick={() => setProgressStatusFilter(tab.id)}
                       className={`min-h-[38px] px-3 rounded-[6px] text-xs font-bold cursor-pointer border-[1.5px] transition-colors ${
                         progressStatusFilter === tab.id
-                          ? "bg-[#1D4ED8] border-[#0F172A] text-white dark:bg-[#E3252F] dark:border-white/30"
-                          : "bg-[#FFFDF7] border-[#182436]/25 text-[#182436] dark:bg-[#121212] dark:border-white/20 dark:text-[#D4D4D8]"
+                          ? "bg-slate-700 border-slate-700 text-white dark:bg-zinc-100 dark:border-zinc-100 dark:text-zinc-900"
+                          : "bg-[#FFFDF7] border-[#182436]/25 text-[#182436] dark:bg-[#0f172a] dark:border-white/20 dark:text-[#D4D4D8]"
                       }`}
                     >
                       {tab.label}
@@ -683,9 +683,9 @@ export default function LearningWorkspaceView({
                               {mod.completedInMod}/{mod.totalInMod} ({mod.percent}%)
                             </span>
                           </div>
-                          <div className="h-2 w-full rounded-[3px] bg-[#DCE8FC] dark:bg-[#1F1F1F] overflow-hidden border border-[#182436]/15 dark:border-white/10">
+                          <div className="h-2 w-full rounded-[3px] bg-[#DCE8FC] dark:bg-[#162033] overflow-hidden border border-[#182436]/15 dark:border-white/10">
                             <div
-                              className="h-full bg-[#1D4ED8] dark:bg-[#E3252F] transition-[width] duration-300"
+                              className="h-full bg-[#1D4ED8] dark:bg-sky-400 transition-[width] duration-300"
                               style={{ width: `${mod.percent}%` }}
                             />
                           </div>
@@ -699,7 +699,7 @@ export default function LearningWorkspaceView({
                           onClick={() => onToggleModuleCompleted(mod)}
                           className={`min-h-[38px] px-3 rounded-[6px] border-[1.5px] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 ${
                             mod.isLocked
-                              ? "bg-slate-100 dark:bg-[#171717] border-slate-300 dark:border-[#262626] text-slate-400 cursor-not-allowed"
+                              ? "bg-slate-100 dark:bg-[#162033] border-slate-300 dark:border-[#243247] text-slate-400 cursor-not-allowed"
                               : mod.status === "COMPLETED"
                                 ? "bg-emerald-50 border-emerald-600 text-emerald-800 dark:bg-[#062c19] dark:border-[#34d399] dark:text-[#34d399] cursor-pointer"
                                 : "edusim-btn-secondary cursor-pointer"
@@ -724,7 +724,7 @@ export default function LearningWorkspaceView({
                           onClick={() => onOpenLesson(mod.targetSlug)}
                           className={`min-h-[38px] px-3.5 text-xs font-bold inline-flex items-center gap-1.5 ${
                             mod.isLocked
-                              ? "rounded-[6px] bg-slate-100 border border-slate-300 text-slate-400 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-500 cursor-not-allowed"
+                              ? "rounded-[6px] bg-slate-100 border border-slate-300 text-slate-400 dark:bg-[#162033] dark:border-[#243247] dark:text-slate-500 cursor-not-allowed"
                               : "edusim-btn-primary cursor-pointer"
                           }`}
                         >
@@ -764,7 +764,7 @@ export default function LearningWorkspaceView({
                       value={moduleSearch}
                       onChange={(e) => setModuleSearch(e.target.value)}
                       placeholder="Cari modul..."
-                      className="w-full h-10 pl-8 pr-8 rounded-[6px] text-xs bg-[#FFFDF7] dark:bg-[#121212] border-[1.5px] border-[#182436]/30 dark:border-white/25 text-[#182436] dark:text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#E3252F]"
+                      className="w-full h-10 pl-8 pr-8 rounded-[6px] text-xs bg-[#FFFDF7] dark:bg-[#0f172a] border-[1.5px] border-[#182436]/30 dark:border-white/25 text-[#182436] dark:text-white placeholder:text-[#64748B] focus:outline-none focus:border-[#1D4ED8] dark:focus:border-white/50"
                     />
                     {moduleSearch && (
                       <button
@@ -797,8 +797,8 @@ export default function LearningWorkspaceView({
                         onClick={() => setModuleLevelFilter(tab.id)}
                         className={`min-h-[38px] px-3 rounded-[6px] border-[1.5px] text-xs font-bold cursor-pointer transition-colors ${
                           moduleLevelFilter === tab.id
-                            ? "bg-[#1D4ED8] border-[#0F172A] text-white dark:bg-[#E3252F] dark:border-white/30"
-                            : "bg-[#FFFDF7] border-[#182436]/25 text-[#182436] dark:bg-[#121212] dark:border-white/20 dark:text-[#D4D4D8]"
+                            ? "bg-slate-700 border-slate-700 text-white dark:bg-zinc-100 dark:border-zinc-100 dark:text-zinc-900"
+                            : "bg-[#FFFDF7] border-[#182436]/25 text-[#182436] dark:bg-[#0f172a] dark:border-white/20 dark:text-[#D4D4D8]"
                         }`}
                       >
                         {tab.label}

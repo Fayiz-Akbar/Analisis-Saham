@@ -164,24 +164,24 @@ export default function ModuleQuizPage({
             aria-busy="true"
             aria-label="Memuat soal evaluasi modul"
           >
-            <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-8 space-y-6">
-              <div className="h-5 w-32 rounded bg-slate-200 dark:bg-[#222222]" />
+            <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-8 space-y-6">
+              <div className="h-5 w-32 rounded bg-slate-200 dark:bg-[#1e293b]" />
               <div className="space-y-2.5">
-                <div className="h-7 w-full rounded bg-slate-200 dark:bg-[#222222]" />
-                <div className="h-7 w-4/5 rounded bg-slate-200 dark:bg-[#222222]" />
+                <div className="h-7 w-full rounded bg-slate-200 dark:bg-[#1e293b]" />
+                <div className="h-7 w-4/5 rounded bg-slate-200 dark:bg-[#1e293b]" />
               </div>
               <div className="space-y-3 pt-2">
                 {[0, 1, 2, 3].map((item) => (
                   <div
                     key={item}
-                    className="h-16 rounded-xl bg-slate-100 dark:bg-[#171717] border border-slate-200/70 dark:border-[#242424]"
+                    className="h-16 rounded-xl bg-slate-100 dark:bg-[#162033] border border-slate-200/70 dark:border-[#243247]"
                   />
                 ))}
               </div>
             </div>
             <div className="lg:col-span-4 space-y-4">
-              <div className="h-48 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222]" />
-              <div className="h-44 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222]" />
+              <div className="h-48 rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247]" />
+              <div className="h-44 rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247]" />
             </div>
           </div>
         )}
@@ -189,8 +189,8 @@ export default function ModuleQuizPage({
         {/* State 2: Error / Modul Terkunci */}
         {!isLoadingQuiz && quizError && (
           <div className="max-w-lg mx-auto px-4 py-16">
-            <div className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-7 sm:p-8 text-center space-y-5">
-              <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-[#181818] border border-slate-200 dark:border-[#2a2a2a] flex items-center justify-center mx-auto">
+            <div className="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-7 sm:p-8 text-center space-y-5">
+              <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-[#162033] border border-slate-200 dark:border-[#243247] flex items-center justify-center mx-auto">
                 {quizErrorCode === "MODULE_LOCKED" ? (
                   <Lock className="w-5 h-5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                 ) : (
@@ -253,7 +253,7 @@ export default function ModuleQuizPage({
                 <button
                   type="button"
                   onClick={onExitQuiz}
-                  className="min-h-[42px] px-4 rounded-xl border border-slate-200 dark:border-[#272727] bg-slate-50 hover:bg-slate-100 dark:bg-[#161616] dark:hover:bg-[#1f1f1f] text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[42px] px-4 rounded-xl border border-slate-200 dark:border-[#243247] bg-slate-50 hover:bg-slate-100 dark:bg-[#162033] dark:hover:bg-[#162033] text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                   <span>{backLabel}</span>
@@ -266,7 +266,7 @@ export default function ModuleQuizPage({
         {/* State 3: Kosong (belum ada soal) */}
         {!isLoadingQuiz && !quizError && totalQuestions === 0 && (
           <div className="max-w-lg mx-auto px-4 py-16">
-            <div className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-8 text-center space-y-4">
+            <div className="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-8 text-center space-y-4">
               <h2 className="text-base font-bold text-slate-950 dark:text-white">
                 Belum Ada Soal Evaluasi
               </h2>
@@ -341,7 +341,7 @@ export default function ModuleQuizPage({
             {quizAttempts.length > 0 && (
               <section
                 aria-label="Riwayat percobaan kuis"
-                className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-5 space-y-3"
+                className="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-5 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-slate-950 dark:text-white inline-flex items-center gap-2">
@@ -362,7 +362,7 @@ export default function ModuleQuizPage({
                     return (
                       <div
                         key={att.id}
-                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#151515] border border-slate-200/80 dark:border-[#242424] text-xs"
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0f172a] border border-slate-200/80 dark:border-[#243247] text-xs"
                       >
                         <span className="text-slate-600 dark:text-slate-300">
                           {dateLabel || `Percobaan #${attemptNum}`}

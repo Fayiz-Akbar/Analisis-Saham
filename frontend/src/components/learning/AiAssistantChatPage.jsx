@@ -286,7 +286,7 @@ export default function AiAssistantChatPage({
   );
 
   return (
-    <div className="h-[calc(100vh-6.75rem)] min-h-[560px] flex bg-slate-50 dark:bg-[#080808] border-t border-slate-200 dark:border-[#1f222b] overflow-hidden">
+    <div className="h-[calc(100vh-6.75rem)] min-h-[560px] flex bg-slate-50 dark:bg-[#0b111b] border-t border-slate-200 dark:border-[#1f222b] overflow-hidden">
       <AiChatSidebar
         threads={threads}
         activeThreadId={activeThread?.id}

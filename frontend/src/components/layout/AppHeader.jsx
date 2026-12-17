@@ -70,7 +70,7 @@ export default function AppHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#080808]/95 border-b border-slate-200 dark:border-[#272727] backdrop-blur-md transition-colors shadow-xs dark:shadow-none">
+      <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#0b111b]/95 border-b border-slate-200 dark:border-[#243247] backdrop-blur-md transition-colors shadow-xs dark:shadow-none">
       <div className="max-w-full lg:max-w-[98%] mx-auto px-3 sm:px-4 lg:px-6 h-14 lg:h-16 flex items-center justify-between gap-2 sm:gap-3">
         {/* ========================================================
             KIRI: Logo Investpedia Resmi (Dukungan Light & Dark Mode)
@@ -125,7 +125,7 @@ export default function AppHeader({
               className={`hidden sm:flex h-9 px-3 rounded-lg border text-xs font-bold items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === "admin"
                   ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950 border-slate-900 dark:border-white"
-                  : "bg-slate-100 dark:bg-[#161922] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#272727] hover:border-slate-400 dark:hover:border-slate-500"
+                  : "bg-slate-100 dark:bg-[#161922] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#243247] hover:border-slate-400 dark:hover:border-slate-500"
               }`}
               title={activeTab === "admin" ? "Beralih ke Sistem Utama (Publik)" : "Beralih ke Portal Administrator"}
             >
@@ -196,7 +196,7 @@ export default function AppHeader({
               <button
                 type="button"
                 onClick={() => setShowAuthMenu(!showAuthMenu)}
-                className="h-9 px-3 rounded-lg border border-slate-200 dark:border-[#2a2a2a] bg-white hover:bg-slate-100 dark:bg-[#141414] dark:hover:bg-[#1f1f1f] text-slate-900 dark:text-white flex items-center gap-2 transition-colors cursor-pointer"
+                className="h-9 px-3 rounded-lg border border-slate-200 dark:border-[#243247] bg-white hover:bg-slate-100 dark:bg-[#0f172a] dark:hover:bg-[#162033] text-slate-900 dark:text-white flex items-center gap-2 transition-colors cursor-pointer"
                 title="Profil Pengguna & Autentikasi"
                 aria-label="Akun Pengguna"
                 aria-expanded={showAuthMenu}
@@ -224,8 +224,8 @@ export default function AppHeader({
               </button>
 
               {showAuthMenu && (
-                <div className="absolute right-0 mt-2 w-[min(17.5rem,calc(100vw-24px))] rounded-xl border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#111111] shadow-lg dark:shadow-none p-3.5 z-50 text-xs space-y-3">
-                  <div className="border-b border-slate-200 dark:border-[#272727] pb-3 space-y-0.5">
+                <div className="absolute right-0 mt-2 w-[min(17.5rem,calc(100vw-24px))] rounded-xl border border-slate-200 dark:border-[#243247] bg-white dark:bg-[#0f172a] shadow-lg dark:shadow-none p-3.5 z-50 text-xs space-y-3">
+                  <div className="border-b border-slate-200 dark:border-[#243247] pb-3 space-y-0.5">
                     <p className="font-semibold text-slate-900 dark:text-white text-sm truncate">
                       {user?.name}
                     </p>
@@ -258,7 +258,7 @@ export default function AppHeader({
                         logout();
                         setShowAuthMenu(false);
                       }}
-                      className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 dark:bg-transparent dark:hover:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-[#272727] transition-colors flex items-center gap-2 cursor-pointer"
+                      className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 dark:bg-transparent dark:hover:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-[#243247] transition-colors flex items-center gap-2 cursor-pointer"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       <span>Keluar</span>
@@ -318,10 +318,10 @@ export default function AppHeader({
           {/* Panel Drawer Kanan */}
           <aside
             aria-label="Menu Navigasi Mobile"
-            className="relative z-10 w-[min(300px,82vw)] h-dvh bg-white dark:bg-[#0d0f14] border-l border-slate-200 dark:border-[#272727] shadow-2xl flex flex-col"
+            className="relative z-10 w-[min(300px,82vw)] h-dvh bg-white dark:bg-[#0d0f14] border-l border-slate-200 dark:border-[#243247] shadow-2xl flex flex-col"
           >
             {/* Header Drawer */}
-            <div className="h-14 px-4 border-b border-slate-200 dark:border-[#272727] flex items-center justify-between shrink-0">
+            <div className="h-14 px-4 border-b border-slate-200 dark:border-[#243247] flex items-center justify-between shrink-0">
               <img
                 src={darkMode ? "/investpedia-full-dark.png" : "/investpedia-full.png"}
                 alt="Investpedia"
@@ -331,7 +331,7 @@ export default function AppHeader({
                 type="button"
                 onClick={() => setShowMobileNav(false)}
                 aria-label="Tutup menu navigasi"
-                className="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-[#141720] dark:hover:bg-white/[0.08] border border-slate-200 dark:border-[#272727] flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-[#141720] dark:hover:bg-white/[0.08] border border-slate-200 dark:border-[#243247] flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -363,7 +363,7 @@ export default function AppHeader({
             </nav>
 
             {/* Footer Drawer: Login / Status Akun */}
-            <div className="p-3.5 border-t border-slate-200 dark:border-[#272727] bg-slate-50/70 dark:bg-black/20 space-y-2 shrink-0">
+            <div className="p-3.5 border-t border-slate-200 dark:border-[#243247] bg-slate-50/70 dark:bg-black/20 space-y-2 shrink-0">
               {isAuthenticated ? (
                 <>
                   <div className="px-1 space-y-0.5">
@@ -394,7 +394,7 @@ export default function AppHeader({
                       logout();
                       setShowMobileNav(false);
                     }}
-                    className="w-full h-10 px-3 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 dark:bg-[#141720] dark:hover:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-[#272727] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full h-10 px-3 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 dark:bg-[#141720] dark:hover:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-[#243247] transition-colors flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Keluar</span>

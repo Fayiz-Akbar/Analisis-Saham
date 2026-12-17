@@ -85,7 +85,7 @@ export default function PortfolioHealthPage({
             <InvestMascotIllustration variant="trophy" className="w-24 h-24" />
           </div>
           <div className="space-y-2">
-            <span className="edusim-mono text-[11px] font-bold uppercase tracking-widest text-[#1D4ED8] dark:text-[#FF555E]">
+            <span className="edusim-mono text-[11px] font-bold uppercase tracking-widest text-[#1D4ED8] dark:text-white">
               AUDIT KESEHATAN PORTOFOLIO
             </span>
             <h1 className="edusim-display text-xl sm:text-2xl font-extrabold text-[#182436] dark:text-white">
@@ -146,7 +146,7 @@ export default function PortfolioHealthPage({
                 <button
                   type="button"
                   onClick={onBackToPortfolio}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3B82F6] dark:text-[#FF555E] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3B82F6] dark:text-white hover:underline cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Portofolio</span>

@@ -115,7 +115,7 @@ export default function StockPriceChartCard({
               <h2 className="text-lg sm:text-xl font-extrabold font-mono text-slate-950 dark:text-white leading-none">
                 {symbol}
               </h2>
-              <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-[#1a1a1a] border border-slate-200 dark:border-[#2a2a2a] text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+              <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-[#162033] border border-slate-200 dark:border-[#243247] text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                 {quote?.sector || "IDX80"}
               </span>
             </div>
@@ -129,7 +129,7 @@ export default function StockPriceChartCard({
           <button
             type="button"
             onClick={() => onSelectStock(symbol)}
-            className="min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#272727] bg-slate-50 hover:bg-slate-100 dark:bg-[#161616] dark:hover:bg-[#1f1f1f] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer shrink-0"
+            className="min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#243247] bg-slate-50 hover:bg-slate-100 dark:bg-[#162033] dark:hover:bg-[#162033] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer shrink-0"
           >
             <span>Analisis Fundamental</span>
             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -139,7 +139,7 @@ export default function StockPriceChartCard({
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         {isLoadingQuote && !quote ? (
-          <div className="h-9 w-44 rounded-lg bg-slate-200 dark:bg-[#1d1d1d] animate-pulse" />
+          <div className="h-9 w-44 rounded-lg bg-slate-200 dark:bg-[#162033] animate-pulse" />
         ) : (
           <div className="flex flex-wrap items-baseline gap-2.5">
             <span className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-slate-950 dark:text-white leading-none">
@@ -169,7 +169,7 @@ export default function StockPriceChartCard({
         <div
           role="group"
           aria-label="Rentang waktu grafik"
-          className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-[#161616] border border-slate-200 dark:border-[#262626]"
+          className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-[#162033] border border-slate-200 dark:border-[#243247]"
         >
           {RANGES.map((item) => (
             <button
@@ -179,7 +179,7 @@ export default function StockPriceChartCard({
               onClick={() => setRange(item.id)}
               className={`min-h-[30px] px-2.5 rounded-md text-xs font-mono font-semibold transition-colors cursor-pointer ${
                 range === item.id
-                  ? "bg-white dark:bg-[#262626] text-slate-950 dark:text-white"
+                  ? "bg-white dark:bg-[#1e293b] text-slate-950 dark:text-white"
                   : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
@@ -191,7 +191,7 @@ export default function StockPriceChartCard({
 
       <div className="h-52 w-full">
         {isLoadingChart ? (
-          <div className="h-full w-full rounded-xl bg-slate-100 dark:bg-[#161616] animate-pulse" />
+          <div className="h-full w-full rounded-xl bg-slate-100 dark:bg-[#162033] animate-pulse" />
         ) : series.length > 1 ? (
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={series} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
@@ -215,13 +215,13 @@ export default function StockPriceChartCard({
             </AreaChart>
           </ResponsiveContainer>
         ) : (
-          <div className="h-full w-full rounded-xl border border-dashed border-slate-200 dark:border-[#262626] flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+          <div className="h-full w-full rounded-xl border border-dashed border-slate-200 dark:border-[#243247] flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
             Data historis grafik sedang tidak tersedia untuk {symbol}.
           </div>
         )}
       </div>
 
-      <div className="pt-3 border-t border-slate-100 dark:border-[#1c1c1c]">
+      <div className="pt-3 border-t border-slate-100 dark:border-[#1e293b]">
         <MarketPriceReferenceBadge
           priceSource={quote?.priceSource}
           priceTimestamp={quote?.priceTimestamp}

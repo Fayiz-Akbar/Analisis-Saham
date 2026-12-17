@@ -50,7 +50,7 @@ export default function VirtualOrderTicket({
       <div
         role="tablist"
         aria-label="Pilih tipe transaksi order"
-        className="grid grid-cols-2 border-b border-slate-200 dark:border-[#222222]"
+        className="grid grid-cols-2 border-b border-slate-200 dark:border-[#243247]"
       >
         <button
           type="button"
@@ -81,7 +81,7 @@ export default function VirtualOrderTicket({
       </div>
 
       <form onSubmit={onSubmit} className="p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2 text-xs pb-3 border-b border-slate-100 dark:border-[#1c1c1c]">
+        <div className="flex items-center justify-between gap-2 text-xs pb-3 border-b border-slate-100 dark:border-[#1e293b]">
           <span className="text-slate-500 dark:text-slate-400">
             {isBuy ? "Kas Tersedia" : `Kepemilikan ${symbol}`}
           </span>
@@ -114,7 +114,7 @@ export default function VirtualOrderTicket({
               type="button"
               aria-label="Kurangi 1 lot"
               onClick={() => onChangeLots(Math.max(1, safeLots - 1))}
-              className="w-11 h-11 rounded-xl border border-slate-200 dark:border-[#272727] bg-slate-50 hover:bg-slate-100 dark:bg-[#161616] dark:hover:bg-[#1f1f1f] flex items-center justify-center text-slate-800 dark:text-slate-200 cursor-pointer"
+              className="w-11 h-11 rounded-xl border border-slate-200 dark:border-[#243247] bg-slate-50 hover:bg-slate-100 dark:bg-[#162033] dark:hover:bg-[#162033] flex items-center justify-center text-slate-800 dark:text-slate-200 cursor-pointer"
             >
               <Minus className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -128,13 +128,13 @@ export default function VirtualOrderTicket({
               onChange={(e) =>
                 onChangeLots(Math.max(1, parseInt(e.target.value, 10) || 1))
               }
-              className="flex-1 h-11 px-3 rounded-xl border border-slate-200 dark:border-[#272727] bg-white dark:bg-[#141414] text-center font-mono text-base font-bold tabular-nums text-slate-950 dark:text-white focus:outline-none focus:border-slate-500"
+              className="flex-1 h-11 px-3 rounded-xl border border-slate-200 dark:border-[#243247] bg-white dark:bg-[#0f172a] text-center font-mono text-base font-bold tabular-nums text-slate-950 dark:text-white focus:outline-none focus:border-slate-500"
             />
             <button
               type="button"
               aria-label="Tambah 1 lot"
               onClick={() => onChangeLots(safeLots + 1)}
-              className="w-11 h-11 rounded-xl border border-slate-200 dark:border-[#272727] bg-slate-50 hover:bg-slate-100 dark:bg-[#161616] dark:hover:bg-[#1f1f1f] flex items-center justify-center text-slate-800 dark:text-slate-200 cursor-pointer"
+              className="w-11 h-11 rounded-xl border border-slate-200 dark:border-[#243247] bg-slate-50 hover:bg-slate-100 dark:bg-[#162033] dark:hover:bg-[#162033] flex items-center justify-center text-slate-800 dark:text-slate-200 cursor-pointer"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -151,7 +151,7 @@ export default function VirtualOrderTicket({
                 key={chip.label}
                 type="button"
                 onClick={chip.action}
-                className="min-h-[34px] rounded-lg border border-slate-200 dark:border-[#262626] bg-slate-50 hover:bg-slate-100 dark:bg-[#151515] dark:hover:bg-[#1e1e1e] text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+                className="min-h-[34px] rounded-lg border border-slate-200 dark:border-[#243247] bg-slate-50 hover:bg-slate-100 dark:bg-[#0f172a] dark:hover:bg-[#162033] text-[11px] font-mono font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
               >
                 {chip.label}
               </button>

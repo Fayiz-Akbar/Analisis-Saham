@@ -17,7 +17,7 @@ function ModuleStatusTag({ isAuthenticated, modStatus, isUnlocked = true }) {
   }
   if (isUnlocked === false) {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold bg-slate-100 border-slate-200 text-slate-500 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-400">
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold bg-slate-100 border-slate-200 text-slate-500 dark:bg-[#162033] dark:border-[#243247] dark:text-slate-400">
         <Lock className="w-3 h-3" aria-hidden="true" />
         <span>Terkunci</span>
       </span>
@@ -155,7 +155,7 @@ export default function CatalogModuleCard({
           id={`syllabus-${mod.id}`}
           className="border-t border-[#182436]/15 dark:border-white/15 bg-[#F6F9FE] dark:bg-[#0c0d11] px-4 sm:px-5 py-3"
         >
-          <div className="divide-y divide-[#182436]/10 dark:divide-white/10 rounded-[6px] border border-[#182436]/20 dark:border-white/15 bg-[#FFFDF7] dark:bg-[#101010] overflow-hidden">
+          <div className="divide-y divide-[#182436]/10 dark:divide-white/10 rounded-[6px] border border-[#182436]/20 dark:border-white/15 bg-[#FFFDF7] dark:bg-[#0f172a] overflow-hidden">
             {mod.displayLessons.map((les) => {
               const done =
                 isAuthenticated && les.effectiveStatus === "COMPLETED";

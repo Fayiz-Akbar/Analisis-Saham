@@ -15,16 +15,16 @@ function OptionButton({ option, isSelected, onSelect }) {
       role="radio"
       aria-checked={isSelected}
       onClick={() => onSelect(option.key)}
-      className={`group w-full min-h-[64px] px-4 sm:px-5 py-4 rounded-2xl border text-left flex items-start gap-4 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F06055] dark:focus-visible:ring-[#E3252F] ${
+      className={`group w-full min-h-[64px] px-4 sm:px-5 py-4 rounded-2xl border text-left flex items-start gap-4 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F06055] dark:focus-visible:ring-white ${
         isSelected
-          ? "bg-sky-50/80 dark:bg-[#E3252F]/15 border-[#3B82F6] dark:border-[#E3252F] text-slate-900 dark:text-white shadow-xs"
+          ? "bg-sky-50/80 dark:bg-white/[0.08] border-[#3B82F6] dark:border-white/40 text-slate-900 dark:text-white shadow-xs"
           : "bg-white/80 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-[#E4E4E7] hover:border-slate-300 dark:hover:border-white/25"
       }`}
     >
       <span
         className={`w-9 h-9 rounded-xl border text-sm edusim-mono font-bold flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
           isSelected
-            ? "bg-[#3B82F6] dark:bg-[#E3252F] border-transparent text-white"
+            ? "bg-slate-700 dark:bg-zinc-100 border-transparent text-white dark:text-zinc-900"
             : "bg-slate-50 dark:bg-white/[0.05] border-slate-200 dark:border-white/12 text-slate-700 dark:text-slate-300"
         }`}
       >
@@ -39,7 +39,7 @@ function OptionButton({ option, isSelected, onSelect }) {
         className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 mt-2 transition-colors ${
           isSelected
             ? "bg-[#e3252f] border-[#e3252f] text-white"
-            : "border-slate-300 dark:border-[#333333] bg-transparent"
+            : "border-slate-300 dark:border-[#334155] bg-transparent"
         }`}
         aria-hidden="true"
       >
@@ -74,7 +74,7 @@ export default function QuizQuestionCanvas({
   return (
     <div className="space-y-5">
       {/* Strip navigasi cepat untuk layar mobile / tablet */}
-      <div className="lg:hidden rounded-xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] p-3 flex items-center justify-between gap-2.5">
+      <div className="lg:hidden rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-3 flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
           {questions.map((q, idx) => {
             const isActive = idx === safeIndex;
@@ -91,7 +91,7 @@ export default function QuizQuestionCanvas({
                     ? "bg-slate-950 border-slate-950 text-white dark:bg-white dark:border-white dark:text-slate-950"
                     : isAnswered
                       ? "bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399]"
-                      : "bg-slate-50 border-slate-200 text-slate-700 dark:bg-[#161616] dark:border-[#292929] dark:text-slate-300"
+                      : "bg-slate-50 border-slate-200 text-slate-700 dark:bg-[#162033] dark:border-[#243247] dark:text-slate-300"
                 }`}
               >
                 {String(idx + 1).padStart(2, "0")}
@@ -132,7 +132,7 @@ export default function QuizQuestionCanvas({
         id={`quiz-question-${activeQuestion.id}`}
         className="edusim-paper p-5 sm:p-8 lg:p-10 space-y-7"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-slate-100 dark:border-[#1d1d1d]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-slate-100 dark:border-[#1e293b]">
           <div className="flex items-center gap-3">
             <span
               className="w-1 h-6 rounded-full bg-[#e3252f] shrink-0"
@@ -153,7 +153,7 @@ export default function QuizQuestionCanvas({
               Terjawab ({selectedKey})
             </span>
           ) : (
-            <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-[#181818] border border-slate-200 dark:border-[#262626] text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-[#162033] border border-slate-200 dark:border-[#243247] text-xs font-medium text-slate-500 dark:text-slate-400">
               Belum dijawab
             </span>
           )}
@@ -186,12 +186,12 @@ export default function QuizQuestionCanvas({
 
       {/* Bar navigasi bawah */}
       <div className="space-y-2.5">
-        <div className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#222222] px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <button
             type="button"
             disabled={safeIndex <= 0}
             onClick={() => onSelectIndex(safeIndex - 1)}
-            className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[#272727] bg-slate-50 hover:bg-slate-100 dark:bg-[#161616] dark:hover:bg-[#1f1f1f] text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+            className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[#243247] bg-slate-50 hover:bg-slate-100 dark:bg-[#162033] dark:hover:bg-[#162033] text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Soal Sebelumnya</span>

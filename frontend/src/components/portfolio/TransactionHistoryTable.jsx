@@ -46,7 +46,7 @@ export default function TransactionHistoryTable({
           <div
             role="group"
             aria-label="Filter tipe transaksi"
-            className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-[#161616] border border-slate-200 dark:border-[#262626]"
+            className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-[#162033] border border-slate-200 dark:border-[#243247]"
           >
             {[
               { id: "ALL", label: "Semua" },
@@ -60,7 +60,7 @@ export default function TransactionHistoryTable({
                 onClick={() => onChangeTypeFilter(item.id)}
                 className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                   typeFilter === item.id
-                    ? "bg-white dark:bg-[#242424] text-slate-950 dark:text-white"
+                    ? "bg-white dark:bg-[#1e293b] text-slate-950 dark:text-white"
                     : "text-slate-500 dark:text-slate-400"
                 }`}
               >
@@ -80,7 +80,7 @@ export default function TransactionHistoryTable({
               onChange={(e) => onChangeSymbolFilter(e.target.value.toUpperCase())}
               placeholder="Ticker (cth: BBCA)"
               aria-label="Filter riwayat berdasarkan ticker"
-              className="w-full min-h-[34px] pl-8 pr-3 rounded-lg border border-slate-200 dark:border-[#262626] bg-slate-50 dark:bg-[#151515] text-xs font-mono uppercase text-slate-900 dark:text-white placeholder:normal-case placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:border-slate-500"
+              className="w-full min-h-[34px] pl-8 pr-3 rounded-lg border border-slate-200 dark:border-[#243247] bg-slate-50 dark:bg-[#0f172a] text-xs font-mono uppercase text-slate-900 dark:text-white placeholder:normal-case placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:border-slate-500"
             />
           </div>
         </div>
@@ -91,7 +91,7 @@ export default function TransactionHistoryTable({
           {[0, 1, 2, 3].map((row) => (
             <div
               key={row}
-              className="h-11 rounded-lg bg-slate-100 dark:bg-[#171717]"
+              className="h-11 rounded-lg bg-slate-100 dark:bg-[#162033]"
             />
           ))}
         </div>
@@ -103,7 +103,7 @@ export default function TransactionHistoryTable({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-[#222222] text-[11px] text-slate-500 dark:text-slate-400">
+              <tr className="border-b border-slate-200 dark:border-[#243247] text-[11px] text-slate-500 dark:text-slate-400">
                 <th className="py-2.5 pr-3 font-semibold">Waktu</th>
                 <th className="py-2.5 px-3 font-semibold">Emiten</th>
                 <th className="py-2.5 px-3 font-semibold">Tipe</th>
@@ -179,7 +179,7 @@ export default function TransactionHistoryTable({
       )}
 
       {pagination.totalPages > 1 && (
-        <div className="pt-3 border-t border-slate-100 dark:border-[#1c1c1c] flex items-center justify-between gap-3 text-xs">
+        <div className="pt-3 border-t border-slate-100 dark:border-[#1e293b] flex items-center justify-between gap-3 text-xs">
           <span className="font-mono text-slate-500 dark:text-slate-400">
             Halaman {pagination.page} dari {pagination.totalPages}
           </span>
@@ -188,7 +188,7 @@ export default function TransactionHistoryTable({
               type="button"
               disabled={pagination.page <= 1}
               onClick={() => onChangePage(pagination.page - 1)}
-              className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[#272727] bg-slate-50 dark:bg-[#161616] text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[#243247] bg-slate-50 dark:bg-[#162033] text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Sebelumnya</span>
@@ -197,7 +197,7 @@ export default function TransactionHistoryTable({
               type="button"
               disabled={pagination.page >= pagination.totalPages}
               onClick={() => onChangePage(pagination.page + 1)}
-              className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[#272727] bg-slate-50 dark:bg-[#161616] text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[#243247] bg-slate-50 dark:bg-[#162033] text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <span>Berikutnya</span>
               <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />

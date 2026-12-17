@@ -25,8 +25,8 @@ export default function CatalogVolumeList({
       >
         {[1, 2].map((n) => (
           <div key={n} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-3 h-32 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] animate-pulse motion-reduce:animate-none" />
-            <div className="lg:col-span-9 h-44 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] animate-pulse motion-reduce:animate-none" />
+            <div className="lg:col-span-3 h-32 rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] animate-pulse motion-reduce:animate-none" />
+            <div className="lg:col-span-9 h-44 rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] animate-pulse motion-reduce:animate-none" />
           </div>
         ))}
       </section>
@@ -35,7 +35,7 @@ export default function CatalogVolumeList({
 
   if (filteredModules.length === 0) {
     return (
-      <section className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] p-10 text-center space-y-3">
+      <section className="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-10 text-center space-y-3">
         <BookOpen className="w-6 h-6 text-slate-400 mx-auto" aria-hidden="true" />
         <p className="text-sm font-semibold text-slate-900 dark:text-white">
           {totalModulesCount === 0
@@ -74,7 +74,7 @@ export default function CatalogVolumeList({
       {visibleVolumes.map((vol) => (
         <article
           key={vol.level}
-          className="pt-8 first:pt-0 border-t first:border-t-0 border-slate-200 dark:border-[#242424] grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start"
+          className="pt-8 first:pt-0 border-t first:border-t-0 border-slate-200 dark:border-[#243247] grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start"
         >
           {/* Spine Volume Ringkas di Kiri */}
           <div className="lg:col-span-3 lg:sticky lg:top-24 space-y-2.5">

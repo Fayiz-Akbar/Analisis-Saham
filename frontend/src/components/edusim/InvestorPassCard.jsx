@@ -104,7 +104,7 @@ export default function InvestorPassCard({
             {typeof ticketProgress === "number" && (
               <div className="h-1.5 w-full rounded-full bg-white/75 dark:bg-white/10 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-[#F06055] dark:bg-[#E3252F] transition-[width] duration-500 ease-out"
+                  className="h-full rounded-full bg-[#F06055] dark:bg-gradient-to-r dark:from-sky-400 dark:to-emerald-400 transition-[width] duration-500 ease-out"
                   style={{ width: `${Math.min(100, Math.max(0, ticketProgress))}%` }}
                 />
               </div>

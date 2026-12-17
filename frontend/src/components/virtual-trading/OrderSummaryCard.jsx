@@ -27,7 +27,7 @@ export default function OrderSummaryCard({
       : null;
 
   return (
-    <div className="rounded-xl bg-slate-50 dark:bg-[#141414] border border-slate-200 dark:border-[#242424] p-4 space-y-2.5 text-xs">
+    <div className="rounded-xl bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-4 space-y-2.5 text-xs">
       <div className="flex items-center justify-between gap-2">
         <span className="text-slate-500 dark:text-slate-400">Harga Acuan / Lembar</span>
         <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
@@ -42,7 +42,7 @@ export default function OrderSummaryCard({
         </span>
       </div>
 
-      <div className="pt-2.5 border-t border-slate-200 dark:border-[#242424] flex items-center justify-between gap-2">
+      <div className="pt-2.5 border-t border-slate-200 dark:border-[#243247] flex items-center justify-between gap-2">
         <span className="font-semibold text-slate-800 dark:text-slate-200">
           {isBuy ? "Total Biaya Pembelian" : "Estimasi Dana Diterima"}
         </span>

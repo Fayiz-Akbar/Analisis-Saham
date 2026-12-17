@@ -181,7 +181,7 @@ export default function HistoricalSimulatorPage({ onNavigateTab }) {
                   step={100000}
                   value={initialCapital}
                   onChange={(e) => setInitialCapital(Number(e.target.value) || 0)}
-                  className="w-full h-10 px-3 rounded-[6px] border-[1.5px] border-[#182436]/25 dark:border-white/20 bg-white dark:bg-[#161616] text-sm edusim-mono tabular-nums text-[#182436] dark:text-white focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#E3252F]"
+                  className="w-full h-10 px-3 rounded-[6px] border-[1.5px] border-[#182436]/25 dark:border-white/20 bg-white dark:bg-[#162033] text-sm edusim-mono tabular-nums text-[#182436] dark:text-white focus:outline-none focus:border-[#1D4ED8] dark:focus:border-white/50"
                 />
               </div>
 
@@ -198,7 +198,7 @@ export default function HistoricalSimulatorPage({ onNavigateTab }) {
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full h-10 px-3 rounded-[6px] border-[1.5px] border-[#182436]/25 dark:border-white/20 bg-white dark:bg-[#161616] text-xs edusim-mono text-[#182436] dark:text-white focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#E3252F]"
+                    className="w-full h-10 px-3 rounded-[6px] border-[1.5px] border-[#182436]/25 dark:border-white/20 bg-white dark:bg-[#162033] text-xs edusim-mono text-[#182436] dark:text-white focus:outline-none focus:border-[#1D4ED8] dark:focus:border-white/50"
                   />
                 </div>
 
@@ -214,7 +214,7 @@ export default function HistoricalSimulatorPage({ onNavigateTab }) {
                     type="date"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full h-10 px-3 rounded-[6px] border-[1.5px] border-[#182436]/25 dark:border-white/20 bg-white dark:bg-[#161616] text-xs edusim-mono text-[#182436] dark:text-white focus:outline-none focus:border-[#1D4ED8] dark:focus:border-[#E3252F]"
+                    className="w-full h-10 px-3 rounded-[6px] border-[1.5px] border-[#182436]/25 dark:border-white/20 bg-white dark:bg-[#162033] text-xs edusim-mono text-[#182436] dark:text-white focus:outline-none focus:border-[#1D4ED8] dark:focus:border-white/50"
                   />
                 </div>
               </div>

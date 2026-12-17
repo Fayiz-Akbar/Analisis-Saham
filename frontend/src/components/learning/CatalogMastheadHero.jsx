@@ -43,7 +43,7 @@ export default function CatalogMastheadHero({
         <div className="lg:col-span-5 edusim-paper p-5 sm:p-6 flex flex-col justify-between gap-5 min-w-0">
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-2 min-w-0">
-              <span className="inline-block px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-[#E3252F]/15 text-[#E3252F] dark:text-[#FF555E] text-[10px] font-bold uppercase tracking-wider">
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-white/[0.08] text-[#E3252F] dark:text-white text-[10px] font-bold uppercase tracking-wider">
                 Jalur Terstruktur
               </span>
               <h2 className="edusim-heading text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white leading-snug">

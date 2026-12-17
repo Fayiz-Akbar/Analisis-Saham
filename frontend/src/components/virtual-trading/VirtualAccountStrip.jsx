@@ -1,5 +1,5 @@
 import React from "react";
-import { BarChart3, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
+import { RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 
 const formatRupiah = (amount) => {
   const num = Number(amount) || 0;
@@ -20,7 +20,6 @@ export default function VirtualAccountStrip({
   balanceData,
   isRefreshing = false,
   onRefresh,
-  onOpenDcaSimulation = null,
 }) {
   const cash = Number(balanceData?.virtualBalance ?? 0);
   const stockValue = Number(balanceData?.totalStockMarketValue ?? 0);
@@ -50,16 +49,6 @@ export default function VirtualAccountStrip({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {onOpenDcaSimulation && (
-            <button
-              type="button"
-              onClick={onOpenDcaSimulation}
-              className="edusim-btn-primary min-h-[38px] px-3 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Backtest DCA &amp; Historis</span>
-            </button>
-          )}
           <button
             type="button"
             onClick={onRefresh}
@@ -69,7 +58,7 @@ export default function VirtualAccountStrip({
               className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
-            <span>Segarkan Harga</span>
+            <span>Segarkan</span>
           </button>
         </div>
       </div>
@@ -104,7 +93,7 @@ export default function VirtualAccountStrip({
         </div>
 
         <div className="lg:col-span-7 space-y-3">
-          <div className="grid grid-cols-3 gap-3 sm:gap-5 pt-3 lg:pt-0 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-[#222222] lg:pl-6">
+          <div className="grid grid-cols-3 gap-3 sm:gap-5 pt-3 lg:pt-0 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-[#243247] lg:pl-6">
             <div className="min-w-0">
               <div className="text-[11px] text-slate-500 dark:text-slate-400">
                 Kas Tersedia
@@ -134,7 +123,7 @@ export default function VirtualAccountStrip({
           </div>
 
           <div className="lg:pl-6 space-y-1">
-            <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#1e1e1e] overflow-hidden flex">
+            <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#162033] overflow-hidden flex">
               <div
                 className="h-full bg-emerald-600 dark:bg-[#34d399]"
                 style={{ width: `${equityPct}%` }}

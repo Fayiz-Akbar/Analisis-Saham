@@ -158,7 +158,7 @@ export default function LearningRoadmapView({
 
       {/* Bar Lanjutkan: hanya muncul untuk user login yang masih punya materi belum selesai */}
       {isAuthenticated && recommendedLesson && !isLoading && !error && (
-        <div className="px-4 py-2.5 rounded-lg border border-slate-200 dark:border-[#242424] bg-white dark:bg-[#0e0e0e] flex items-center justify-between gap-3">
+        <div className="px-4 py-2.5 rounded-lg border border-slate-200 dark:border-[#243247] bg-white dark:bg-[#0b111b] flex items-center justify-between gap-3">
           <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 truncate">
             <span className="text-slate-400 dark:text-slate-500 mr-1.5">
               {recommendedLesson.progressStatus === "IN_PROGRESS"
@@ -183,7 +183,7 @@ export default function LearningRoadmapView({
       )}
 
       {/* Filter Tingkat + Pencarian Ringkas */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-[#222222]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-[#243247]">
         <div
           role="tablist"
           aria-label="Filter tingkat pembelajaran"
@@ -246,7 +246,7 @@ export default function LearningRoadmapView({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari topik..."
-            className="w-full h-9 pl-8 pr-8 rounded-lg text-xs bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#242424] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-slate-500 dark:focus:border-slate-500"
+            className="w-full h-9 pl-8 pr-8 rounded-lg text-xs bg-white dark:bg-[#0b111b] border border-slate-200 dark:border-[#243247] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-slate-500 dark:focus:border-slate-500"
           />
           {searchQuery && (
             <button
@@ -267,7 +267,7 @@ export default function LearningRoadmapView({
           {[1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className="h-20 rounded-xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222] animate-pulse"
+              className="h-20 rounded-xl bg-white dark:bg-[#0b111b] border border-slate-200 dark:border-[#243247] animate-pulse"
             />
           ))}
         </div>
@@ -301,7 +301,7 @@ export default function LearningRoadmapView({
 
       {/* Empty */}
       {!isLoading && !error && totalVisibleModules === 0 && (
-        <div className="rounded-xl bg-white dark:bg-[#0e0e0e] border border-slate-200 dark:border-[#222222] p-8 text-center space-y-3">
+        <div className="rounded-xl bg-white dark:bg-[#0b111b] border border-slate-200 dark:border-[#243247] p-8 text-center space-y-3">
           <BookOpen
             className="w-6 h-6 text-slate-400 mx-auto"
             aria-hidden="true"
@@ -354,7 +354,7 @@ export default function LearningRoadmapView({
                 </span>
               </div>
 
-              <div className="rounded-xl border border-slate-200 dark:border-[#222222] bg-white dark:bg-[#0e0e0e] divide-y divide-slate-100 dark:divide-[#1a1a1a] overflow-hidden">
+              <div className="rounded-xl border border-slate-200 dark:border-[#243247] bg-white dark:bg-[#0b111b] divide-y divide-slate-100 dark:divide-[#1a1a1a] overflow-hidden">
                 {track.modules.map((mod) => {
                   const lessons = mod.lessons || [];
                   const isModuleUnlocked =
@@ -408,7 +408,7 @@ export default function LearningRoadmapView({
                                   ? "Selesai dibaca (klik untuk ubah)"
                                   : "Tandai selesai dibaca"
                             }
-                            className="w-10 h-10 -ml-1.5 rounded-lg flex items-center justify-center shrink-0 hover:bg-slate-100 dark:hover:bg-[#1e1e1e] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+                            className="w-10 h-10 -ml-1.5 rounded-lg flex items-center justify-center shrink-0 hover:bg-slate-100 dark:hover:bg-[#162033] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
                           >
                             <StatusMarker
                               status={modStatus}
@@ -467,7 +467,7 @@ export default function LearningRoadmapView({
                               </p>
                             </div>
                             {!isModuleUnlocked && (
-                              <span className="px-2 py-0.5 rounded border border-slate-200 dark:border-[#272727] bg-slate-100 dark:bg-[#161616] text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                              <span className="px-2 py-0.5 rounded border border-slate-200 dark:border-[#243247] bg-slate-100 dark:bg-[#162033] text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
                                 Terkunci
                               </span>
                             )}
@@ -519,7 +519,7 @@ export default function LearningRoadmapView({
                                   e.preventDefault();
                                   onOpenLesson(lesson.slug);
                                 }}
-                                className="min-h-[36px] px-2.5 py-1 rounded-md flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#171717] hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                                className="min-h-[36px] px-2.5 py-1 rounded-md flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#162033] hover:text-slate-900 dark:hover:text-white cursor-pointer"
                               >
                                 <span className="flex items-center gap-2 min-w-0">
                                   <StatusMarker

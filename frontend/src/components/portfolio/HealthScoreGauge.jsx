@@ -5,7 +5,7 @@ const ZONE_META = {
   HIGH_RISK: {
     color: "#F43F5E",
     badgeClass:
-      "bg-rose-50 border-rose-200/80 text-rose-700 dark:bg-[#E3252F]/15 dark:border-[#E3252F]/40 dark:text-[#FF6B73]",
+      "bg-rose-50 border-rose-200/80 text-rose-700 dark:bg-white/[0.08] dark:border-white/25 dark:text-white",
   },
   MODERATE_RISK: {
     color: "#F59E0B",
@@ -155,7 +155,7 @@ export default function HealthScoreGauge({
                     done
                       ? "bg-emerald-50/85 dark:bg-emerald-950/35 border-emerald-200/80 dark:border-emerald-800/50 text-emerald-700 dark:text-[#34d399]"
                       : isNext
-                        ? "bg-rose-50/75 dark:bg-[#E3252F]/12 border-rose-200/80 dark:border-[#E3252F]/40 text-[#E3252F] dark:text-[#FF6B73]"
+                        ? "bg-rose-50/75 dark:bg-white/[0.08] border-rose-200/80 dark:border-white/25 text-[#E3252F] dark:text-white"
                         : "bg-slate-50/80 dark:bg-white/[0.03] border-slate-200/70 dark:border-white/10 text-slate-400 dark:text-[#71717A]"
                   }`}
                 >

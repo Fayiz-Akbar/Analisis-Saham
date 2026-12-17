@@ -69,8 +69,8 @@ export default function ModuleDetailModal({
       aria-labelledby="module-detail-modal-title"
       className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4"
     >
-      <div className="w-full max-w-xl max-h-[88dvh] rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#272727] flex flex-col overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#222222] flex items-center justify-between gap-3">
+      <div className="w-full max-w-xl max-h-[88dvh] rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] flex flex-col overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#243247] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <LearningLevelEmblem level={moduleItem.level} size="sm" />
             <div className="min-w-0">
@@ -90,7 +90,7 @@ export default function ModuleDetailModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup detail modul"
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1c1c1c] shrink-0 cursor-pointer"
+            className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#162033] shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -134,7 +134,7 @@ export default function ModuleDetailModal({
           )}
 
           {objectives.length > 0 && (
-            <div className="rounded-xl bg-slate-50 dark:bg-[#141414] border border-slate-200 dark:border-[#242424] p-4 space-y-2">
+            <div className="rounded-xl bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-4 space-y-2">
               <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                 Tujuan Pembelajaran
               </h3>
@@ -151,7 +151,7 @@ export default function ModuleDetailModal({
               <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                 Daftar Materi
               </h3>
-              <div className="rounded-xl border border-slate-200 dark:border-[#242424] divide-y divide-slate-100 dark:divide-[#1c1c1c] overflow-hidden">
+              <div className="rounded-xl border border-slate-200 dark:border-[#243247] divide-y divide-slate-100 dark:divide-[#1c1c1c] overflow-hidden">
                 {lessons.map((les) => {
                   const done =
                     isAuthenticated &&
@@ -183,7 +183,7 @@ export default function ModuleDetailModal({
                         onClose();
                         onStartLesson(les.slug);
                       }}
-                      className="min-h-[42px] px-3.5 py-2 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-[#161616] text-xs cursor-pointer"
+                      className="min-h-[42px] px-3.5 py-2 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-[#162033] text-xs cursor-pointer"
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
                         {done ? (
@@ -212,11 +212,11 @@ export default function ModuleDetailModal({
           )}
         </div>
 
-        <div className="px-5 py-3.5 border-t border-slate-200 dark:border-[#222222] bg-slate-50/70 dark:bg-[#0c0c0c] flex items-center justify-end gap-2">
+        <div className="px-5 py-3.5 border-t border-slate-200 dark:border-[#243247] bg-slate-50/70 dark:bg-[#0b111b] flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] px-4 rounded-lg border border-slate-200 dark:border-[#272727] text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+            className="min-h-[40px] px-4 rounded-lg border border-slate-200 dark:border-[#243247] text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
           >
             Tutup
           </button>
@@ -230,7 +230,7 @@ export default function ModuleDetailModal({
               }}
               className={`min-h-[40px] px-4 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${
                 isLocked
-                  ? "bg-slate-100 border border-slate-200 text-slate-400 dark:bg-[#171717] dark:border-[#262626] dark:text-slate-500 cursor-not-allowed"
+                  ? "bg-slate-100 border border-slate-200 text-slate-400 dark:bg-[#162033] dark:border-[#243247] dark:text-slate-500 cursor-not-allowed"
                   : "bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 cursor-pointer"
               }`}
             >

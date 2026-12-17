@@ -131,7 +131,7 @@ export default function VirtualPortfolioPage({
             <InvestMascotIllustration variant="compass" className="w-24 h-24" />
           </div>
           <div className="space-y-2">
-            <span className="edusim-mono text-[11px] font-bold uppercase tracking-widest text-[#1D4ED8] dark:text-[#FF555E]">
+            <span className="edusim-mono text-[11px] font-bold uppercase tracking-widest text-[#1D4ED8] dark:text-white">
               PORTOFOLIO VIRTUAL IDX80
             </span>
             <h1 className="edusim-display text-xl sm:text-2xl font-extrabold text-[#182436] dark:text-white">
@@ -189,7 +189,7 @@ export default function VirtualPortfolioPage({
         <SimulationPassSidebar
           activeTab="portofolio"
           onNavigateTab={onNavigateTab}
-          cashBalance={summary?.virtualBalance ?? null}
+          cashBalance={summary?.cashBalance ?? summary?.virtualBalance ?? null}
           ticketTitle={`${summary?.holdings?.length ?? 0} Emiten Aktif`}
           ticketMeta="Alokasi & Riwayat Order"
           mobileOpen={mobilePassOpen}

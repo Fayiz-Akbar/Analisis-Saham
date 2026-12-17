@@ -27,7 +27,7 @@ export default function OfficialExplanationList({ evaluations = [] }) {
           return (
             <article
               key={ev.questionId || idx}
-              className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] p-5 sm:p-6 space-y-3.5"
+              className="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-5 sm:p-6 space-y-3.5"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-2.5 min-w-0 flex-1">
@@ -49,7 +49,7 @@ export default function OfficialExplanationList({ evaluations = [] }) {
 
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   {ev.indicatorConcept && (
-                    <span className="px-2.5 py-0.5 rounded bg-slate-100 dark:bg-[#1c1c1c] border border-slate-200 dark:border-[#2c2c2c] text-[11px] font-mono text-slate-700 dark:text-slate-300">
+                    <span className="px-2.5 py-0.5 rounded bg-slate-100 dark:bg-[#162033] border border-slate-200 dark:border-[#2c2c2c] text-[11px] font-mono text-slate-700 dark:text-slate-300">
                       {ev.indicatorConcept}
                     </span>
                   )}
@@ -66,7 +66,7 @@ export default function OfficialExplanationList({ evaluations = [] }) {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs sm:text-sm sm:pl-7">
-                <div className="rounded-xl bg-slate-50 dark:bg-[#151515] border border-slate-200 dark:border-[#242424] px-3.5 py-2.5">
+                <div className="rounded-xl bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] px-3.5 py-2.5">
                   <span className="text-slate-500 dark:text-slate-400">
                     Jawaban Anda:{" "}
                   </span>
@@ -74,7 +74,7 @@ export default function OfficialExplanationList({ evaluations = [] }) {
                     {selectedKey ? `${selectedKey}${selectedText ? `. ${selectedText}` : ""}` : "Tidak dijawab"}
                   </span>
                 </div>
-                <div className="rounded-xl bg-slate-50 dark:bg-[#151515] border border-slate-200 dark:border-[#242424] px-3.5 py-2.5">
+                <div className="rounded-xl bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] px-3.5 py-2.5">
                   <span className="text-slate-500 dark:text-slate-400">
                     Kunci Resmi:{" "}
                   </span>

@@ -103,7 +103,7 @@ export default function DcaParametersForm({
               onClick={() => onMonthlyAmountChange(preset)}
               className={`px-2 py-1 rounded text-[11px] font-mono tabular-nums transition-colors ${
                 Number(monthlyAmount) === preset
-                  ? "bg-[#3B82F6] dark:bg-[#E3252F] text-white font-semibold"
+                  ? "bg-slate-700 dark:bg-zinc-100 text-white dark:text-zinc-900 font-semibold"
                   : "bg-slate-100/90 text-slate-600 hover:bg-slate-200/80 dark:bg-white/[0.06] dark:text-[#A1A1AA] dark:hover:bg-white/[0.12]"
               }`}
             >

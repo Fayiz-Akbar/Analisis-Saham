@@ -127,7 +127,7 @@ export default function LearningSidebar({
               onBackToRoadmap();
               onCloseMobile();
             }}
-            className="min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-[#272727] bg-slate-50 dark:bg-[#141414] hover:bg-slate-100 dark:hover:bg-[#1a1a1a] text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer"
+            className="min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-[#243247] bg-slate-50 dark:bg-[#0f172a] hover:bg-slate-100 dark:hover:bg-[#162033] text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Kembali ke Roadmap</span>
@@ -138,7 +138,7 @@ export default function LearningSidebar({
               type="button"
               onClick={onCloseMobile}
               aria-label="Tutup daftar materi"
-              className="w-10 h-10 rounded-lg border border-slate-200 dark:border-[#272727] flex items-center justify-center text-slate-600 dark:text-slate-300 lg:hidden cursor-pointer"
+              className="w-10 h-10 rounded-lg border border-slate-200 dark:border-[#243247] flex items-center justify-center text-slate-600 dark:text-slate-300 lg:hidden cursor-pointer"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -164,7 +164,7 @@ export default function LearningSidebar({
                   onCloseMobile();
                 }
               }}
-              className="w-full min-h-[44px] px-3 rounded-lg text-xs font-semibold bg-white dark:bg-[#141414] border border-slate-200 dark:border-[#272727] text-slate-900 dark:text-slate-100 cursor-pointer focus:outline-none focus:border-slate-900 dark:focus:border-slate-400"
+              className="w-full min-h-[44px] px-3 rounded-lg text-xs font-semibold bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] text-slate-900 dark:text-slate-100 cursor-pointer focus:outline-none focus:border-slate-900 dark:focus:border-slate-400"
             >
               {courses.map((course) => {
                 const courseLocked =
@@ -196,7 +196,7 @@ export default function LearningSidebar({
         <div
           role="tablist"
           aria-label="Menu sidebar pembelajaran"
-          className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#161616] border border-slate-200 dark:border-[#242424]"
+          className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#162033] border border-slate-200 dark:border-[#243247]"
         >
           <button
             type="button"
@@ -205,7 +205,7 @@ export default function LearningSidebar({
             onClick={() => setSidebarTab("modules")}
             className={`min-h-[38px] rounded-md text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
               sidebarTab === "modules"
-                ? "bg-white dark:bg-[#222222] text-slate-900 dark:text-white border border-slate-200 dark:border-[#333333]"
+                ? "bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white border border-slate-200 dark:border-[#334155]"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
@@ -220,7 +220,7 @@ export default function LearningSidebar({
             onClick={() => setSidebarTab("notes")}
             className={`min-h-[38px] rounded-md text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
               sidebarTab === "notes"
-                ? "bg-white dark:bg-[#222222] text-slate-900 dark:text-white border border-slate-200 dark:border-[#333333]"
+                ? "bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white border border-slate-200 dark:border-[#334155]"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
@@ -245,7 +245,7 @@ export default function LearningSidebar({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter topik..."
-                className="w-full min-h-[40px] pl-8 pr-3 rounded-lg text-xs bg-slate-50 dark:bg-[#141414] border border-slate-200 dark:border-[#272727] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 dark:focus:border-slate-400"
+                className="w-full min-h-[40px] pl-8 pr-3 rounded-lg text-xs bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 dark:focus:border-slate-400"
               />
             </div>
 
@@ -266,15 +266,15 @@ export default function LearningSidebar({
                     key={mod.id}
                     className={`rounded-lg border overflow-hidden ${
                       isModuleLocked
-                        ? "border-slate-200/80 dark:border-[#202020] opacity-75"
-                        : "border-slate-200 dark:border-[#242424]"
+                        ? "border-slate-200/80 dark:border-[#243247] opacity-75"
+                        : "border-slate-200 dark:border-[#243247]"
                     }`}
                   >
                     <button
                       type="button"
                       onClick={() => toggleModuleCollapse(mod.id)}
                       aria-expanded={!isCollapsed}
-                      className="w-full px-3 py-2.5 bg-slate-50 dark:bg-[#141414] flex items-center justify-between gap-2 text-left text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer"
+                      className="w-full px-3 py-2.5 bg-slate-50 dark:bg-[#0f172a] flex items-center justify-between gap-2 text-left text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer"
                     >
                       <span className="flex items-center gap-1.5 min-w-0">
                         {isModuleLocked && (
@@ -308,7 +308,7 @@ export default function LearningSidebar({
                                   mod.lockReason ||
                                   "Selesaikan modul sebelumnya dan lulus kuis minimal 75% untuk membuka modul ini"
                                 }
-                                className="min-h-[42px] px-3 py-2 flex items-center gap-2.5 text-xs text-slate-400 dark:text-slate-500 bg-slate-50/50 dark:bg-[#0d0d0d] cursor-not-allowed select-none"
+                                className="min-h-[42px] px-3 py-2 flex items-center gap-2.5 text-xs text-slate-400 dark:text-slate-500 bg-slate-50/50 dark:bg-[#0b111b] cursor-not-allowed select-none"
                               >
                                 <Lock
                                   className="w-3.5 h-3.5 text-slate-400 shrink-0"
@@ -334,7 +334,7 @@ export default function LearningSidebar({
                               className={`min-h-[42px] px-3 py-2 flex items-center gap-2.5 text-xs transition-colors cursor-pointer ${
                                 isActive
                                   ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950 font-semibold"
-                                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#181818]"
+                                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#162033]"
                               }`}
                             >
                               <LessonRowIcon
@@ -369,7 +369,7 @@ export default function LearningSidebar({
                 value={newNoteText}
                 onChange={(e) => setNewNoteText(e.target.value)}
                 placeholder="Tulis rangkuman atau rumus penting..."
-                className="w-full p-2.5 rounded-lg text-xs bg-slate-50 dark:bg-[#141414] border border-slate-200 dark:border-[#272727] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 dark:focus:border-slate-400"
+                className="w-full p-2.5 rounded-lg text-xs bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 dark:focus:border-slate-400"
               />
               {noteError && (
                 <p className="text-xs text-rose-600 dark:text-rose-400">
@@ -395,7 +395,7 @@ export default function LearningSidebar({
                 {notes.map((note) => (
                   <div
                     key={note.id}
-                    className="p-3 rounded-lg bg-slate-50 dark:bg-[#141414] border border-slate-200 dark:border-[#242424] space-y-2"
+                    className="p-3 rounded-lg bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] space-y-2"
                   >
                     {editingNoteId === note.id ? (
                       <div className="space-y-2">
@@ -410,7 +410,7 @@ export default function LearningSidebar({
                           rows={3}
                           value={editingNoteText}
                           onChange={(e) => setEditingNoteText(e.target.value)}
-                          className="w-full p-2 rounded-md text-xs bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#272727] text-slate-900 dark:text-slate-100"
+                          className="w-full p-2 rounded-md text-xs bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] text-slate-900 dark:text-slate-100"
                         />
                         <div className="flex items-center justify-end gap-2">
                           <button

@@ -127,7 +127,7 @@ export default function StockSymbolCombobox({
       <div
         className={`flex items-center gap-2 h-11 px-2.5 rounded-xl border transition-all bg-slate-50/85 dark:bg-[#161619] ${
           open
-            ? "border-[#3B82F6] dark:border-[#E3252F] ring-2 ring-[#3B82F6]/20 dark:ring-[#E3252F]/25 bg-white dark:bg-[#121215]"
+            ? "border-[#3B82F6] dark:border-white/40 ring-2 ring-[#3B82F6]/20 dark:ring-white/40/25 bg-white dark:bg-[#121215]"
             : "border-slate-200 dark:border-white/12 hover:border-slate-300 dark:hover:border-white/25"
         }`}
       >
@@ -253,7 +253,7 @@ export default function StockSymbolCombobox({
                     }}
                     className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
                       isHighlighted
-                        ? "bg-blue-50/85 dark:bg-[#E3252F]/18"
+                        ? "bg-blue-50/85 dark:bg-white/[0.08]"
                         : isSelected
                           ? "bg-slate-50/90 dark:bg-white/[0.04]"
                           : "hover:bg-slate-50 dark:hover:bg-white/[0.04]"
@@ -271,7 +271,7 @@ export default function StockSymbolCombobox({
 
                     {isSelected && (
                       <Check
-                        className="w-4 h-4 text-[#2962ff] dark:text-[#E3252F] shrink-0"
+                        className="w-4 h-4 text-[#2962ff] dark:text-white shrink-0"
                         aria-hidden="true"
                       />
                     )}
