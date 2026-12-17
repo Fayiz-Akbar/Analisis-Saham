@@ -479,6 +479,61 @@ export const openApiSpec = {
         },
       },
     },
+    "/api/ai/assistant": {
+      post: {
+        tags: ["AI Knowledge & Tutor"],
+        summary: "AI Financial Assistant berbasis 4 Pilar Context Data Bucket (Berita, Fundamental, Dinamika Harga/Teknikal, Pasar Makro)",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["question"],
+                properties: {
+                  question: {
+                    type: "string",
+                    minLength: 3,
+                    maxLength: 1000,
+                    example: "Analisis fundamental dan indikator teknikal BMRI terbaru",
+                  },
+                  symbols: {
+                    type: "array",
+                    maxItems: 4,
+                    items: { type: "string" },
+                    example: ["BMRI"],
+                  },
+                  focusMode: {
+                    type: "string",
+                    enum: ["Analisis Lengkap", "Fundamental", "Dinamika Harga", "Sentimen & Pasar"],
+                    example: "Analisis Lengkap",
+                  },
+                  responseStyle: {
+                    type: "string",
+                    enum: ["Ringkas", "Mendalam"],
+                    example: "Ringkas",
+                  },
+                  investorProfile: {
+                    type: "string",
+                    enum: ["BEGINNER", "EXPERIENCED"],
+                    description: "Opsional. Otomatis memakai profil akun pengguna yang login jika tidak diisi.",
+                    example: "BEGINNER",
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description:
+              "Respons analisis Context-Grounded LLM beserta timing (contextBuilderMs, llmLatencySec, totalSec), validasi KF-15, dan metadata 4 pilar Context Data Bucket.",
+          },
+          400: { description: "Payload pertanyaan atau parameter tidak valid." },
+          429: { description: "Melebihi batas rate limit permintaan AI Financial Assistant." },
+        },
+      },
+    },
     "/api/stocks/market-sentiment": {
       get: {
         tags: ["Market & Sentiment"],

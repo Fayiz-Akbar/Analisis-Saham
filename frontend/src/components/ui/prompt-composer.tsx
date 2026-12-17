@@ -198,7 +198,7 @@ export default function PromptComposer({
   prompts = DEFAULT_PROMPTS,
   placeholder = "Tanyakan analisis saham IDX, fundamental, atau kondisi pasar...",
   platforms = DEFAULT_PLATFORMS,
-  models = ["Ringkas", "Seimbang", "Mendalam"],
+  models = ["Ringkas", "Mendalam"],
   modelNotes,
   hint = true,
   hintText,
@@ -228,7 +228,7 @@ export default function PromptComposer({
 
   const [prompt, setPrompt] = React.useState("");
   const [platform, setPlatform] = React.useState(0);
-  const [model, setModel] = React.useState(1);
+  const [model, setModel] = React.useState(0);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [stockPickerOpen, setStockPickerOpen] = React.useState(false);
   const [stockQuery, setStockQuery] = React.useState("");

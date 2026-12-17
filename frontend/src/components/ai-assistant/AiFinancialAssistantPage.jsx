@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, MoreVertical } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { fetchIdx80Catalog } from "@/lib/api";
 import { aiTutorApi, stocksApi } from "@/services/apiClient";
 import { createChatMessage } from "@/utils/aiChatHelpers";
@@ -17,10 +18,9 @@ const ASSISTANT_PLATFORMS = [
   { label: "Sentimen & Pasar", icon: "eye" },
 ];
 
-const ASSISTANT_MODELS = ["Ringkas", "Seimbang", "Mendalam"];
+const ASSISTANT_MODELS = ["Ringkas", "Mendalam"];
 const ASSISTANT_MODEL_NOTES = [
   "Padat & langsung ke inti",
-  "Seimbang lintas 4 pilar",
   "Analisis detail & risiko",
 ];
 
@@ -72,6 +72,9 @@ const saveAssistantThreads = (threads = []) => {
 };
 
 export default function AiFinancialAssistantPage({ onSelectStock = null }) {
+  const { user } = useAuth();
+  const activeInvestorProfile =
+    user?.investorProfile === "EXPERIENCED" ? "EXPERIENCED" : "BEGINNER";
   const [threads, setThreads] = useState(() => {
     const stored = loadAssistantThreads();
     return stored.length > 0 ? stored : [createAssistantThread()];
@@ -258,8 +261,9 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
         const res = await aiTutorApi.askAssistant({
           question: q,
           symbols: Array.isArray(symbols) ? symbols : activeContextSymbols,
-          focusMode: platform || null,
-          responseStyle: model || null,
+          focusMode: platform || "Analisis Lengkap",
+          responseStyle: model || "Ringkas",
+          investorProfile: activeInvestorProfile,
         });
         const data = res?.data;
         const pillars = Array.isArray(data?.context?.activePillars)
@@ -329,7 +333,7 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
         );
       }
     },
-    [activeContextSymbols, activeThread, isAsking]
+    [activeContextSymbols, activeInvestorProfile, activeThread, isAsking]
   );
 
   const messages = activeThread?.messages || [];

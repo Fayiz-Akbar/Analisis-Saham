@@ -76,10 +76,12 @@ export const askTutor = async (req, res, next) => {
 export const askFinancialAssistant = async (req, res, next) => {
   try {
     const payload = parseWithAiSchema(askTutorBodySchema, req.body || {});
+    const resolvedInvestorProfile =
+      payload.investorProfile || req.user?.investorProfile || "BEGINNER";
     const data = await aiFinancialAssistantService.askAiFinancialAssistant({
       ...payload,
       userId: req.user?.id || null,
-      investorProfile: req.user?.investorProfile || "BEGINNER",
+      investorProfile: resolvedInvestorProfile,
     });
     return sendSuccess(
       res,

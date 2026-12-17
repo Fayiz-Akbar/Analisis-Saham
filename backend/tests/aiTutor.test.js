@@ -321,4 +321,48 @@ describe("POST /api/ai/assistant 4-pillar Context Data Bucket tests", () => {
     assert.equal(techCheck.supportedByContext, true);
     assert.equal(techCheck.hallucinationFlag, false);
   });
+
+  it("KF-17 & tombol fokus: mendukung profil BEGINNER/EXPERIENCED, gaya Ringkas/Mendalam, dan fokus Dinamika Harga serta Sentimen & Pasar", async () => {
+    const resHarga = await fetch(`${apiBase}/api/ai/assistant`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question: "Jelaskan dinamika harga dan indikator teknikal BMRI",
+        symbols: ["BMRI"],
+        focusMode: "Dinamika Harga",
+        responseStyle: "Mendalam",
+        investorProfile: "EXPERIENCED",
+      }),
+    });
+    assert.equal(resHarga.status, 200);
+    const jsonHarga = await resHarga.json();
+    assert.equal(jsonHarga.data.investorProfile, "EXPERIENCED");
+    assert.equal(jsonHarga.data.focusMode, "Dinamika Harga");
+    assert.equal(jsonHarga.data.responseStyle, "Mendalam");
+    assert.ok(
+      jsonHarga.data.context.groundedContextText.includes("=== 3) STOCK PRICE DYNAMICS ==="),
+      "Fokus Dinamika Harga wajib mengirim Pilar 3 ke groundedContextText"
+    );
+
+    const resSentimen = await fetch(`${apiBase}/api/ai/assistant`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question: "Bagaimana sentimen berita BMRI dan kondisi pasar?",
+        symbols: ["BMRI"],
+        focusMode: "Sentimen & Pasar",
+        responseStyle: "Ringkas",
+        investorProfile: "BEGINNER",
+      }),
+    });
+    assert.equal(resSentimen.status, 200);
+    const jsonSentimen = await resSentimen.json();
+    assert.equal(jsonSentimen.data.investorProfile, "BEGINNER");
+    assert.equal(jsonSentimen.data.focusMode, "Sentimen & Pasar");
+    assert.equal(jsonSentimen.data.responseStyle, "Ringkas");
+    assert.ok(
+      jsonSentimen.data.context.groundedContextText.includes("=== 1) PROGRESSIVE NEWS SUMMARY ==="),
+      "Fokus Sentimen & Pasar wajib mengirim Pilar 1 ke groundedContextText"
+    );
+  });
 });

@@ -55,6 +55,16 @@ export const knowledgeSearchQuerySchema = z.object({
   ),
 });
 
+const optionalInvestorProfile = z.preprocess((val) => {
+  if (val === undefined || val === null || val === "") return undefined;
+  const upper = String(val).trim().toUpperCase();
+  if (["BEGINNER", "PEMULA"].includes(upper)) return "BEGINNER";
+  if (["EXPERIENCED", "BERPENGALAMAN", "EXPERT", "MAHIR"].includes(upper)) {
+    return "EXPERIENCED";
+  }
+  return upper;
+}, z.enum(["BEGINNER", "EXPERIENCED"]).optional());
+
 export const askTutorBodySchema = z
   .object({
     question: optionalTrimmedString(1000),
@@ -65,6 +75,8 @@ export const askTutorBodySchema = z
     platform: optionalTrimmedString(60),
     responseStyle: optionalTrimmedString(40),
     model: optionalTrimmedString(40),
+    investorProfile: optionalInvestorProfile,
+    investor_profile: optionalInvestorProfile,
     lessonId: optionalTrimmedString(140),
     lesson_id: optionalTrimmedString(140),
     lessonSlug: optionalTrimmedString(140),
@@ -88,6 +100,7 @@ export const askTutorBodySchema = z
       symbols: mergedSymbols.slice(0, 4),
       focusMode: body.focusMode || body.platform || null,
       responseStyle: body.responseStyle || body.model || null,
+      investorProfile: body.investorProfile || body.investor_profile || null,
       lessonId: body.lessonId || body.lesson_id || null,
       lessonSlug:
         body.lessonSlug || body.current_module_slug || body.module_slug || null,
