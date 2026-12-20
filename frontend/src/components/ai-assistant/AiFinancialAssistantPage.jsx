@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, MoreVertical } from "lucide-react";
+import { MoreVertical } from "lucide-react";
+import { ThinkingState } from "@/components/ui/ai-agent-response";
 import { useAuth } from "@/context/AuthContext";
 import { fetchIdx80Catalog } from "@/lib/api";
 import { aiTutorApi, stocksApi } from "@/services/apiClient";
@@ -284,6 +285,7 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
           source: data?.source || null,
           model: data?.model || null,
           guardrailTriggered: Boolean(data?.guardrailTriggered),
+          trace: Array.isArray(data?.trace) ? data.trace : [],
         });
 
         const resolvedTickers = stocksAnalyzed
@@ -452,20 +454,48 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
                     key={msg.id}
                     message={msg}
                     onSelectStock={onSelectStock}
+                    assistantName="AI Financial Assistant"
                   />
                 ))}
 
                 {isAsking && (
-                  <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-zinc-400">
-                    <div className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-mono text-[11px] font-bold flex items-center justify-center shrink-0">
+                  <div className="flex items-start gap-3">
+                    <div
+                      aria-hidden="true"
+                      className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5"
+                    >
                       AI
                     </div>
-                    <div className="inline-flex items-center gap-2">
-                      <Loader2
-                        className="w-3.5 h-3.5 animate-spin text-sky-500"
-                        aria-hidden="true"
+                    <div className="flex-1 min-w-0 pt-0.5">
+                      <ThinkingState
+                        isWorking
+                        defaultExpanded
+                        workingLabel="Menghimpun 4 pilar & menyusun analisis..."
+                        nodes={[
+                          {
+                            id: "live-reasoning",
+                            type: "reasoning",
+                            sentences: [
+                              "Menganalisis maksud pertanyaan dan memetakan emiten terkait dari Context Data Bucket.",
+                            ],
+                          },
+                          {
+                            id: "live-p1",
+                            type: "search",
+                            primary: "Pilar 1 & 2",
+                            secondary: "Mengambil berita terkini & fundamental emiten",
+                            status: "running",
+                          },
+                          {
+                            id: "live-p3",
+                            type: "tool",
+                            toolName: "chart",
+                            primary: "Pilar 3 & 4",
+                            secondary: "Menyinkronkan harga live, teknikal & sentimen IDX80",
+                            status: "running",
+                          },
+                        ]}
                       />
-                      <span>Menghimpun 4 pilar data & menyusun analisis...</span>
                     </div>
                   </div>
                 )}

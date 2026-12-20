@@ -3,8 +3,8 @@ import { NotFoundError, ValidationError } from "../utils/appError.js";
 import { sanitizeText } from "../utils/textSanitizer.js";
 import { getMarketContextBucket } from "./marketSentimentService.js";
 
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
-export const FALLBACK_GEMINI_MODEL = "gemini-2.0-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+export const FALLBACK_GEMINI_MODEL = "gemini-3.1-flash-lite";
 export const DEFAULT_GEMINI_TIMEOUT_MS = 10_000;
 export const AI_TUTOR_DISCLAIMER =
   "Analisis ini dihasilkan oleh AI untuk sarana edukasi literasi pasar modal dan bukan merupakan rekomendasi ajakan beli atau jual saham.";

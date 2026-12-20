@@ -70,7 +70,7 @@ export default function AppHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#0b111b]/95 border-b border-slate-200 dark:border-[#243247] backdrop-blur-md transition-colors shadow-xs dark:shadow-none">
+      <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-black/95 border-b border-slate-200 dark:border-white/[0.1] backdrop-blur-md transition-colors shadow-xs dark:shadow-none">
       <div className="max-w-full lg:max-w-[98%] mx-auto px-3 sm:px-4 lg:px-6 h-14 lg:h-16 flex items-center justify-between gap-2 sm:gap-3">
         {/* ========================================================
             KIRI: Logo Investpedia Resmi (Dukungan Light & Dark Mode)

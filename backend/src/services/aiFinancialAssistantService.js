@@ -6,6 +6,7 @@ import { NewsService } from "./newsService.js";
 import {
   analyzeMacroMarketSentiment,
   getMarketContextBucket,
+  getMarketSentimentDashboard,
 } from "./marketSentimentService.js";
 import {
   DEFAULT_GEMINI_MODEL,
@@ -327,27 +328,48 @@ export function computeTechnicalSignalsFromCandles(
   };
 }
 
+const fmtIndexPrice = (v) => {
+  const n = toNum(v);
+  if (n === null) return "-";
+  return n.toLocaleString("id-ID", {
+    minimumFractionDigits: n < 1000 ? 2 : 0,
+    maximumFractionDigits: 2,
+  });
+};
+
 /**
  * Pilar 3: Stock Price Dynamics (Tren, Return 1B/3B, Volatilitas, MA20/MA50/MA200, RSI-14, & Tren Volume dari Daily OHLCV).
+ * Menggunakan quote realtime Yahoo Finance agar selalu sinkron dengan halaman Detail Emiten.
  */
 async function buildPriceDynamicsForStock(stock) {
   try {
     const chart = await MarketDataService.fetchYahooChart(stock.symbol, "1y", "1d");
     const candles = Array.isArray(chart?.candles) ? chart.candles : [];
+    const livePrice = toNum(chart?.regularMarketPrice) ?? stock.price;
+    const liveChangePercent =
+      chart?.changePercent !== undefined && chart?.changePercent !== null
+        ? Number(chart.changePercent)
+        : stock.changePercent;
     const signals = computeTechnicalSignalsFromCandles(
       candles,
-      stock.price,
-      stock.changePercent
+      livePrice,
+      liveChangePercent
     );
     return {
       symbol: stock.symbol,
       ...signals,
+      latestClose: livePrice ?? signals.latestClose,
+      dailyChangePercent: liveChangePercent,
+      quoteUpdatedAt: chart?.lastUpdated || null,
+      fromCache: Boolean(chart?.fromCache),
     };
   } catch {
     return {
       symbol: stock.symbol,
       ...computeTechnicalSignalsFromCandles([], stock.price, stock.changePercent),
       trend: "Mengacu pada penutupan harian terbaru",
+      quoteUpdatedAt: null,
+      fromCache: false,
     };
   }
 }
@@ -443,7 +465,7 @@ export function buildContextBucketPromptText(bucket) {
     const m = bucket.marketSummary;
     sections.push(
       "=== 4) MARKET & ECONOMIC SUMMARY ===\n" +
-        `Indeks: ${m.indexCode} ${m.indexPrice ?? "-"} (${fmtPct(m.indexChangePercent)}) | Sentimen Pasar: ${m.sentiment || "Netral"} (Skor ${m.gaugeScore ?? 50}/100)\n` +
+        `Indeks: ${m.indexCode} ${fmtIndexPrice(m.indexPrice)} (${fmtPct(m.indexChangePercent)}) | Arah Pasar: ${m.sentiment || "Netral"} (Skor Fear & Greed ${m.gaugeScore ?? 50}/100)\n` +
         `Sentimen Berita Makro: ${m.newsSentimentScore ?? "-"}/100 | Momentum Pasar: ${m.marketMomentumScore ?? "-"}/100\n` +
         `Ringkasan: ${m.summary || "-"}`
     );
@@ -550,7 +572,7 @@ function buildDeterministicBucketReply({
       lines.push(
         "",
         "### Konteks Pasar & Makro",
-        `Indeks acuan **${m.indexCode}** berada di **${m.indexPrice ?? "-"}** (${fmtPct(m.indexChangePercent)}) dengan sentimen pasar **${m.sentiment || "Netral"}** (skor **${m.gaugeScore ?? 50}/100**).`
+        `Indeks acuan **${m.indexCode}** berada di **${fmtIndexPrice(m.indexPrice)}** (${fmtPct(m.indexChangePercent)}) dengan arah pasar **${m.sentiment || "Netral"}** (skor Fear & Greed **${m.gaugeScore ?? 50}/100**).`
       );
     }
 
@@ -570,7 +592,7 @@ function buildDeterministicBucketReply({
     const m = activeBucket.marketSummary;
     return [
       "### Ringkasan Kondisi Pasar & Makro",
-      `Indeks **${m.indexCode}** tercatat di level **${m.indexPrice ?? "-"}** (${fmtPct(m.indexChangePercent)}) dengan skor arah pasar **${m.gaugeScore ?? 50}/100 (${m.sentiment || "Netral"})**.`,
+      `Indeks **${m.indexCode}** tercatat di level **${fmtIndexPrice(m.indexPrice)}** (${fmtPct(m.indexChangePercent)}) dengan skor arah pasar **${m.gaugeScore ?? 50}/100 (${m.sentiment || "Netral"})**.`,
       "",
       "### Rincian Pilar Pasar",
       `- **Skor Momentum Pasar**: ${m.marketMomentumScore ?? "-"}/100`,
@@ -1074,10 +1096,13 @@ export async function askAiFinancialAssistant(
     getMarketContextBucket().catch(() => null),
   ]);
 
-  // Fallback Pilar 4 apabila cache /market belum terisi (cold start)
+  // Pastikan Pilar 4 selalu sinkron dengan halaman /market (IDX80 Fear & Greed + skor terbaru)
   const rawMarketBucket =
-    cachedMarketBucket ||
-    (await analyzeMacroMarketSentiment({ period: "1m", index: "IHSG" }).catch(() => null));
+    cachedMarketBucket && cachedMarketBucket.isFresh && cachedMarketBucket.fearGreed
+      ? cachedMarketBucket
+      : (await getMarketSentimentDashboard({ period: "1m", index: "IDX80" }).catch(() => null)) ||
+        cachedMarketBucket ||
+        (await analyzeMacroMarketSentiment({ period: "1m", index: "IDX80" }).catch(() => null));
 
   // Perkaya Pilar 1 dengan NewsService.getLatestFinancialNews (pencarian judul + live RSS fallback)
   const enrichedStocks =
@@ -1110,39 +1135,58 @@ export async function askAiFinancialAssistant(
       ? await Promise.all(enrichedStocks.map((s) => buildPriceDynamicsForStock(s)))
       : [];
 
+  const livePriceBySymbol = new Map(
+    priceDynamicsSummary.map((p) => [p.symbol, p])
+  );
+
   const newsSummary = buildProgressiveNewsSummary(enrichedStocks);
-  const fundamentalsSummary = enrichedStocks.map((s) => ({
-    symbol: s.symbol,
-    companyName: s.companyName,
-    sector: s.sector,
-    industry: s.industry,
-    price: s.price,
-    changePercent: s.changePercent,
-    marketCap: s.marketCap,
-    peRatio: s.peRatio,
-    pbvRatio: s.pbvRatio,
-    roe: s.roe,
-    roa: s.roa,
-    der: s.der,
-    netProfitMargin: s.netProfitMargin,
-    eps: s.eps,
-    dividendYield: s.dividendYield,
-    revenue: s.revenue,
-    netIncome: s.netIncome,
-    cashEquivalents: s.cashEquivalents,
-    revenueGrowth: s.revenueGrowth,
-    netIncomeGrowth: s.netIncomeGrowth,
-    financialPeriod: s.financialPeriod,
-  }));
+  const fundamentalsSummary = enrichedStocks.map((s) => {
+    const live = livePriceBySymbol.get(s.symbol);
+    return {
+      symbol: s.symbol,
+      companyName: s.companyName,
+      sector: s.sector,
+      industry: s.industry,
+      price: live?.latestClose ?? s.price,
+      changePercent:
+        live?.dailyChangePercent !== undefined && live?.dailyChangePercent !== null
+          ? live.dailyChangePercent
+          : s.changePercent,
+      marketCap: s.marketCap,
+      peRatio: s.peRatio,
+      pbvRatio: s.pbvRatio,
+      roe: s.roe,
+      roa: s.roa,
+      der: s.der,
+      netProfitMargin: s.netProfitMargin,
+      eps: s.eps,
+      dividendYield: s.dividendYield,
+      revenue: s.revenue,
+      netIncome: s.netIncome,
+      cashEquivalents: s.cashEquivalents,
+      revenueGrowth: s.revenueGrowth,
+      netIncomeGrowth: s.netIncomeGrowth,
+      financialPeriod: s.financialPeriod,
+    };
+  });
 
   const marketSummary = rawMarketBucket
     ? {
-        updatedAt: rawMarketBucket.updatedAt,
-        indexCode: rawMarketBucket.domesticIndex?.indexCode || "IHSG",
+        updatedAt: rawMarketBucket.updatedAt || rawMarketBucket.lastUpdated || null,
+        indexCode:
+          rawMarketBucket.domesticIndex?.code ||
+          rawMarketBucket.domesticIndex?.indexCode ||
+          "IDX80",
         indexPrice: rawMarketBucket.domesticIndex?.price ?? null,
         indexChangePercent: rawMarketBucket.domesticIndex?.changePercent ?? null,
-        sentiment: rawMarketBucket.synthesis?.sentiment || "Netral",
-        gaugeScore: rawMarketBucket.synthesis?.gaugeScore ?? null,
+        sentiment:
+          rawMarketBucket.fearGreed?.zone ||
+          rawMarketBucket.synthesis?.sentiment ||
+          "Netral",
+        gaugeScore:
+          rawMarketBucket.fearGreed?.score ??
+          rawMarketBucket.synthesis?.gaugeScore ??
+          null,
         newsSentimentScore:
           rawMarketBucket.newsSentiment?.gaugeScore ??
           rawMarketBucket.synthesis?.scoreBreakdown?.newsSentimentScore ??
@@ -1388,19 +1432,129 @@ export async function askAiFinancialAssistant(
   if (priceDynamicsSummary.length > 0) activePillars.push("Price Dynamics");
   if (marketSummary) activePillars.push("Market & Economic");
 
+  const resolvedProfile =
+    investorProfile === "EXPERIENCED" ? "EXPERIENCED" : "BEGINNER";
+  const resolvedStyle = String(responseStyle || "").toLowerCase().includes("mendalam")
+    ? "Mendalam"
+    : "Ringkas";
+  const resolvedFocus = focusMode || "Analisis Lengkap";
+
+  const trace = [
+    {
+      id: "reasoning-main",
+      type: "reasoning",
+      durationSeconds: Number((totalMs / 1000).toFixed(1)),
+      sentences: [
+        `Memahami pertanyaan: "${cleanQuestion}".`,
+        fundamentalsSummary.length > 0
+          ? `Emiten terdeteksi: ${fundamentalsSummary.map((f) => `${f.symbol} (${fmtIdr(f.price)}, ${fmtPct(f.changePercent)})`).join(", ")}.`
+          : "Tidak ada emiten spesifik terpilih; fokus pada gambaran umum pasar IDX.",
+        `Menerapkan profil investor **${resolvedProfile === "EXPERIENCED" ? "Berpengalaman" : "Pemula"}** dengan gaya **${resolvedStyle}** dan fokus **${resolvedFocus}**.`,
+        `Context Builder selesai dalam ${contextBuilderMs} ms; ${modelUsed ? `Gemini (${modelUsed}) merespons dalam ${timing.llmLatencySec.toFixed(2)} dtk.` : "menggunakan sintesis deterministik Context Data Bucket."}`,
+      ],
+    },
+  ];
+
+  if (newsSummary.length > 0) {
+    trace.push({
+      id: "pillar-news",
+      type: "search",
+      toolName: "search_web",
+      primary: "Pilar 1 · Berita & Sentimen",
+      secondary: `${newsSummary.reduce((a, n) => a + n.totalArticles, 0)} artikel`,
+      status: "completed",
+      details: newsSummary.map((n) => ({
+        text: `${n.symbol}: ${n.dominantSentiment} (${n.positive}+ / ${n.neutral}= / ${n.negative}- dari ${n.totalArticles} berita)`,
+        tone: "ctx",
+      })),
+    });
+  }
+
+  if (fundamentalsSummary.length > 0) {
+    trace.push({
+      id: "pillar-fundamentals",
+      type: "tool",
+      toolName: "read_file",
+      primary: "Pilar 2 · Fundamental",
+      secondary: fundamentalsSummary.map((f) => f.symbol).join(", "),
+      status: "completed",
+      details: fundamentalsSummary.map((f) => ({
+        text: `${f.symbol}: Harga ${fmtIdr(f.price)} | PER ${fmtX(f.peRatio)} | PBV ${fmtX(f.pbvRatio)} | ROE ${fmtPct(f.roe)} | DER ${fmtX(f.der)}`,
+        tone: "ctx",
+      })),
+    });
+  }
+
+  if (priceDynamicsSummary.length > 0) {
+    trace.push({
+      id: "pillar-price",
+      type: "tool",
+      toolName: "exec",
+      primary: "Pilar 3 · Harga & Teknikal",
+      secondary: priceDynamicsSummary.map((p) => p.symbol).join(", "),
+      status: "completed",
+      details: priceDynamicsSummary.map((p) => ({
+        text: `${p.symbol}: ${p.trend} | MA20 ${fmtIdr(p.ma20)} | MA50 ${fmtIdr(p.ma50)} | RSI-14 ${p.rsi14 ?? "-"} | ${p.volumeTrend}`,
+        tone: "ctx",
+      })),
+    });
+  }
+
+  if (marketSummary) {
+    trace.push({
+      id: "pillar-market",
+      type: "tool",
+      toolName: "fetch",
+      primary: "Pilar 4 · Pasar & Makro",
+      secondary: `${marketSummary.indexCode} ${fmtIndexPrice(marketSummary.indexPrice)} · ${marketSummary.gaugeScore ?? "-"}/100`,
+      status: "completed",
+      details: [
+        {
+          text: `${marketSummary.indexCode}: ${fmtIndexPrice(marketSummary.indexPrice)} (${fmtPct(marketSummary.indexChangePercent)})`,
+          tone: "ctx",
+        },
+        {
+          text: `Fear & Greed: ${marketSummary.gaugeScore ?? "-"}/100 (${marketSummary.sentiment || "Netral"}) | Berita Makro: ${marketSummary.newsSentimentScore ?? "-"}/100`,
+          tone: "ctx",
+        },
+      ],
+    });
+  }
+
+  trace.push({
+    id: "validation-kf15",
+    type: "tool",
+    toolName: "todo",
+    primary: "Validasi KF-15 & Timing",
+    secondary: `Skor ${validation.score}/100 · ${totalMs} ms`,
+    status: validation.hallucinationFlag ? "failed" : "completed",
+    details: [
+      {
+        text: `Sumber respons: ${source}${modelUsed ? ` (${modelUsed})` : ""}`,
+        tone: validation.hallucinationFlag ? "error" : "add",
+      },
+      {
+        text: `Konsistensi faktual: ${validation.score}/100 | Halusinasi: ${validation.hallucinationFlag ? "Ya" : "Tidak"} | Guardrail: ${guardrailTriggered ? "Aktif" : "Aman"}`,
+        tone: validation.hallucinationFlag ? "error" : "ctx",
+      },
+      {
+        text: `Context Builder: ${contextBuilderMs} ms | LLM: ${timing.llmLatencyMs} ms | Total: ${totalMs} ms`,
+        tone: "muted",
+      },
+    ],
+  });
+
   return {
     answer,
     source,
     model: modelUsed,
     guardrailTriggered,
-    investorProfile:
-      investorProfile === "EXPERIENCED" ? "EXPERIENCED" : "BEGINNER",
-    focusMode: focusMode || "Analisis Lengkap",
-    responseStyle: String(responseStyle || "").toLowerCase().includes("mendalam")
-      ? "Mendalam"
-      : "Ringkas",
+    investorProfile: resolvedProfile,
+    focusMode: resolvedFocus,
+    responseStyle: resolvedStyle,
     latencyMs: totalMs,
     timing,
+    trace,
     validation: {
       factualConsistencyScore: validation.score,
       hallucinationFlag: validation.hallucinationFlag,

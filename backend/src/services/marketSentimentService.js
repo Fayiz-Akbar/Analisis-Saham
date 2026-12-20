@@ -1565,6 +1565,7 @@ export async function saveMarketContextBucket(snapshot, synthesis) {
     })),
     newsSentiment: snapshot?.newsSentiment || null,
     marketMomentum: snapshot?.marketMomentum || null,
+    fearGreed: snapshot?.fearGreed || null,
     dataCompleteness: snapshot?.dataCompleteness
       ? {
           status: snapshot.dataCompleteness.status,

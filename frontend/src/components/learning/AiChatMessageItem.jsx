@@ -5,6 +5,7 @@ import {
   parseInlineTokens,
   parseMarkdownBlocks,
 } from "../../utils/aiChatHelpers";
+import { ThinkingState } from "@/components/ui/ai-agent-response";
 
 function InlineMarkdownText({ text }) {
   const tokens = parseInlineTokens(text);
@@ -37,7 +38,11 @@ function InlineMarkdownText({ text }) {
   );
 }
 
-export default function AiChatMessageItem({ message, onSelectStock = null }) {
+export default function AiChatMessageItem({
+  message,
+  onSelectStock = null,
+  assistantName = "Investpedia Tutor",
+}) {
   const [copied, setCopied] = useState(false);
 
   if (!message) return null;
@@ -120,7 +125,7 @@ export default function AiChatMessageItem({ message, onSelectStock = null }) {
         <div className="flex items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-bold text-slate-950 dark:text-white">
-              Investpedia Tutor
+              {assistantName}
             </span>
             {sourceBadge && (
               <span
@@ -154,6 +159,16 @@ export default function AiChatMessageItem({ message, onSelectStock = null }) {
             )}
           </button>
         </div>
+
+        {Array.isArray(message.trace) && message.trace.length > 0 && (
+          <div className="pt-0.5 pb-1">
+            <ThinkingState
+              nodes={message.trace}
+              isWorking={false}
+              defaultExpanded={false}
+            />
+          </div>
+        )}
 
         <div className="space-y-2.5 text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
           {blocks.map((block, idx) => {

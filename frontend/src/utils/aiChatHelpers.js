@@ -42,6 +42,7 @@ export const createChatMessage = ({
   source = null,
   model = null,
   guardrailTriggered = false,
+  trace = [],
 }) => ({
   id: `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
   role,
@@ -53,6 +54,7 @@ export const createChatMessage = ({
   source,
   model,
   guardrailTriggered,
+  trace: Array.isArray(trace) ? trace : [],
   createdAt: new Date().toISOString(),
 });
 
