@@ -286,6 +286,7 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
           model: data?.model || null,
           guardrailTriggered: Boolean(data?.guardrailTriggered),
           trace: Array.isArray(data?.trace) ? data.trace : [],
+          widgets: Array.isArray(data?.widgets) ? data.widgets : [],
         });
 
         const resolvedTickers = stocksAnalyzed
@@ -455,6 +456,7 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
                     message={msg}
                     onSelectStock={onSelectStock}
                     assistantName="AI Financial Assistant"
+                    showContextPills={false}
                   />
                 ))}
 

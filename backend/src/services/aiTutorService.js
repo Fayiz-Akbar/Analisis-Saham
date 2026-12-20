@@ -324,7 +324,10 @@ export const resolveAndFetchStockContexts = async (
         financialPeriod: f.financialPeriod || null,
         recentNews: news.map((n) => ({
           title: n.title,
+          description: n.description || null,
           source: n.source,
+          url: n.url || null,
+          imageUrl: n.imageUrl || null,
           sentiment: n.sentiment,
           publishedAt: n.publishedAt,
         })),

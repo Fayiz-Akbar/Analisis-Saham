@@ -3,6 +3,7 @@ import { ValidationError } from "../utils/appError.js";
 import { sanitizeText } from "../utils/textSanitizer.js";
 import { MarketDataService } from "./marketDataService.js";
 import { NewsService } from "./newsService.js";
+import { fetchFinancialDataFromSource } from "../controllers/stockController.js";
 import {
   analyzeMacroMarketSentiment,
   getMarketContextBucket,
@@ -25,7 +26,7 @@ const UNSAFE_ADVICE_OUTPUT_PATTERN =
   /\b(saya merekomendasikan (anda )?(untuk )?(membeli|menjual)|segera beli saham|segera jual saham|pasti naik ke rp|target harga pasti|dijamin untung)\b/i;
 
 const FINANCE_DOMAIN_PATTERN =
-  /\b(saham|emiten|bursa|bei|idx|idx80|lq45|ihsg|per|pbv|roe|roa|der|npm|eps|bvps|dividen|yield|valuasi|fundamental|laporan keuangan|laba|pendapatan|revenue|ekuitas|liabilitas|utang|aset|kas|harga|volatilitas|return|tren|grafik|candlestick|volume|teknikal|indikator|rsi|moving average|ma20|ma50|ma200|golden cross|death cross|oversold|overbought|support|resistance|sentimen|berita|makro|ekonomi|inflasi|suku bunga|bi rate|the fed|kurs|rupiah|komoditas|minyak|batubara|emas|tembaga|sektor|perbankan|energi|konsumer|portofolio|dca|lot|investasi|investor|bandingkan|komparasi|risiko|pasar|halo|hai|selamat|bantu|bisa apa)\b/i;
+  /\b(saham|emiten|bursa|bei|idx|idx80|idx30|lq45|ihsg|per|pbv|roe|roa|der|npm|eps|bvps|dividen|yield|valuasi|fundamental|laporan keuangan|kuartal|triwulan|ttm|laba|pendapatan|revenue|omzet|ekuitas|liabilitas|utang|aset|kas|harga|volatilitas|return|tren|grafik|candlestick|volume|teknikal|indikator|rsi|moving average|ma20|ma50|ma200|golden cross|death cross|oversold|overbought|support|resistance|sentimen|berita|kabar|isu|krusial|makro|ekonomi|inflasi|suku bunga|bi rate|the fed|kurs|rupiah|komoditas|minyak|batubara|batu bara|emas|tembaga|nikel|sawit|sektor|perbankan|bank|energi|pertambangan|tambang|konsumer|teknologi|telekomunikasi|properti|kesehatan|farmasi|infrastruktur|transportasi|keuangan|industri|bahan baku|barang baku|manufaktur|otomotif|konstruksi|syariah|bluechip|blue chip|portofolio|dca|lot|investasi|investor|bandingkan|bandingin|komparasi|kinerja|prospek|analisis|analisa|bedah|risiko|pasar|halo|hai|selamat|bantu|bisa apa)\b/i;
 
 const OUT_OF_SCOPE_PATTERN =
   /\b(resep|masak|nasi goreng|arduino|esp32|python|javascript|coding|buatkan kode|film|lagu|lirik|puisi|cerpen|dongeng|pacar|cinta|cuaca|ramalan zodiak|presiden prancis|sepak bola|skor bola|game|minecraft|valorant|cheat)\b/i;
@@ -44,6 +45,7 @@ export const ASSISTANT_SYSTEM_INSTRUCTION = [
   "   - Jika Profil Investor = EXPERIENCED (Berpengalaman / Expert): Sajikan analisis secara langsung, padat, dan kuantitatif (valuasi relatif, efisiensi profitabilitas, struktur permodalan/leverage, struktur teknikal MA20/MA50/MA200, RSI-14, rasio volume, serta dinamika sentimen/makro) tanpa perlu menjelaskan definisi dasar rasio.",
   "   - Gaya Ringkas: Berikan rangkuman padat 3-5 poin inti langsung pada angka utama. Gaya Mendalam: Bedah komprehensif lintas metrik relevan, korelasi antarpilar, dan catatan risiko detail.",
   "   - Fokus Tombol: Hormati fokus yang dipilih pengguna (Analisis Lengkap = gabungkan seluruh pilar tersedia; Fundamental = prioritaskan Pilar 2; Dinamika Harga = prioritaskan Pilar 3 termasuk MA, RSI-14, volatilitas & volume; Sentimen & Pasar = prioritaskan Pilar 1 & Pilar 4).",
+  "7. JAWAB SPESIFIK, NATURAL & LANGSUNG KE DATA (NO DATA DUMPING): Pahami maksud bahasa sehari-hari pengguna Indonesia (termasuk bahasa santai seperti 'ringkasin', 'kasih tau', 'gimana', atau typo ringan). Jawab langsung inti pertanyaan menggunakan fakta dan angka konkret dari <context_data_bucket> tanpa menanyakan balik jika datanya sudah tersedia. JANGAN menambahkan metrik yang tidak relevan (misalnya JANGAN membahas MA20, MA50, RSI-14, atau volatilitas saat pengguna hanya menanyakan laba bersih, laporan keuangan, dividen, atau berita, kecuali diminta atau fokus 'Dinamika Harga'). Jika pengguna menanyakan '4 kuartal terakhir' atau kinerja kuartalan, wajib sajikan rincian tiap kuartal yang tersedia beserta total TTM (4 kuartal terakhir). Jika pengguna menanyakan berita terbaru atau krusial, langsung ringkas judul berita aktual beserta sumber media dan sentimennya dari Pilar 1.",
 ].join("\n");
 
 export function isOutOfDomainQuery(question = "", resolvedStocks = []) {
@@ -91,6 +93,116 @@ const fmtX = (v) => {
 };
 
 const round2 = (n) => Number(Number(n).toFixed(2));
+
+const sanitizeHttpUrl = (raw) => {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  try {
+    const parsed = new URL(s);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+const parseQuarterSortKey = (period) => {
+  const m = String(period || "").match(/Q([1-4])\s*(\d{4})/i);
+  return m ? Number(m[2]) * 10 + Number(m[1]) : 0;
+};
+
+const formatChartDateShort = (unixSecOrStr) => {
+  if (!unixSecOrStr) return "";
+  const d =
+    typeof unixSecOrStr === "number"
+      ? new Date(unixSecOrStr * 1000)
+      : new Date(unixSecOrStr);
+  if (Number.isNaN(d.getTime())) return String(unixSecOrStr);
+  return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short" });
+};
+
+/**
+ * Mengambil riwayat laporan keuangan kuartalan, TTM, dan tahunan dari api_cache (prioritas utama)
+ * dengan fallback ke fetchFinancialDataFromSource jika cache belum tersedia atau kedaluwarsa.
+ */
+async function getFinancialHistoryForSymbol(symbol, db = prisma) {
+  const sym = String(symbol || "").toUpperCase().replace(".JK", "").trim();
+  if (!sym) return { quarterly: [], ttm: null, annual: [] };
+
+  let raw = null;
+  try {
+    if (db?.apiCache && typeof db.apiCache.findUnique === "function") {
+      const cached = await db.apiCache.findUnique({
+        where: { endpointKey: `financial_history_${sym}` },
+      });
+      if (cached?.responseData) {
+        const isFresh = !cached.expiresAt || new Date(cached.expiresAt) > new Date();
+        if (isFresh && Array.isArray(cached.responseData.quarterly)) {
+          raw = cached.responseData;
+        }
+      }
+    }
+  } catch {
+    // Abaikan kesalahan cache dan coba sumber eksternal
+  }
+
+  if (!raw && typeof fetchFinancialDataFromSource === "function") {
+    try {
+      raw = await fetchFinancialDataFromSource(sym);
+    } catch {
+      raw = null;
+    }
+  }
+
+  if (!raw) return { quarterly: [], ttm: null, annual: [] };
+
+  const currency = String(raw.financialCurrency || "IDR").toUpperCase();
+  const rate =
+    toNum(raw.usdToIdrRate) && Number(raw.usdToIdrRate) > 1000
+      ? Number(raw.usdToIdrRate)
+      : 16200;
+  const mult = currency === "USD" ? rate : 1;
+
+  const convIdr = (val, preIdr) => {
+    const pre = toNum(preIdr);
+    if (pre !== null) return pre;
+    const n = toNum(val);
+    return n !== null ? Number((n * mult).toFixed(2)) : null;
+  };
+
+  const mapPeriod = (item) => ({
+    period: item.period || item.label || "",
+    date: item.date || null,
+    revenueIdr: convIdr(item.revenue, item.revenueIdr),
+    netIncomeIdr: convIdr(item.netIncome, item.netIncomeIdr),
+    totalAssetsIdr: convIdr(item.totalAssets, item.totalAssetsIdr),
+    totalEquityIdr: convIdr(item.totalEquity, item.totalEquityIdr),
+    totalLiabilitiesIdr: convIdr(item.totalLiabilities, item.totalLiabilitiesIdr),
+    cashEquivalentsIdr: convIdr(item.cashEquivalents, item.cashEquivalentsIdr),
+    roe: toNum(item.roe),
+    roa: toNum(item.roa),
+    der: toNum(item.der),
+    netProfitMargin: toNum(item.netProfitMargin),
+    epsIdr: convIdr(item.eps, item.epsIdr),
+  });
+
+  const quarterly = (Array.isArray(raw.quarterly) ? raw.quarterly : [])
+    .filter((q) => q && (q.period || q.label))
+    .sort((a, b) => parseQuarterSortKey(a.period) - parseQuarterSortKey(b.period))
+    .slice(-4)
+    .map(mapPeriod);
+
+  const annual = (Array.isArray(raw.annual) ? raw.annual : [])
+    .filter((a) => a && (a.period || a.label))
+    .slice(-3)
+    .map(mapPeriod);
+
+  const ttm = raw.ttm ? mapPeriod({ ...raw.ttm, period: "TTM" }) : null;
+
+  return { quarterly, ttm, annual };
+}
 
 /**
  * Menghitung Simple Moving Average (SMA) untuk periode tertentu dari array penutupan kronologis.
@@ -355,6 +467,19 @@ async function buildPriceDynamicsForStock(stock) {
       livePrice,
       liveChangePercent
     );
+    const chartSeries = candles.slice(-63).map((c, idx, arr) => {
+      const sliceForMa = candles.slice(Math.max(0, candles.length - arr.length + idx - 19), candles.length - arr.length + idx + 1);
+      const ma20Point =
+        sliceForMa.length >= 20
+          ? round2(sliceForMa.reduce((acc, item) => acc + Number(item.close || 0), 0) / sliceForMa.length)
+          : null;
+      return {
+        date: formatChartDateShort(c.time ?? c.date),
+        close: round2(Number(c.close || 0)),
+        ma20: ma20Point,
+      };
+    }).filter((pt) => pt.close > 0);
+
     return {
       symbol: stock.symbol,
       ...signals,
@@ -362,6 +487,7 @@ async function buildPriceDynamicsForStock(stock) {
       dailyChangePercent: liveChangePercent,
       quoteUpdatedAt: chart?.lastUpdated || null,
       fromCache: Boolean(chart?.fromCache),
+      _chartSeries: chartSeries,
     };
   } catch {
     return {
@@ -370,6 +496,7 @@ async function buildPriceDynamicsForStock(stock) {
       trend: "Mengacu pada penutupan harian terbaru",
       quoteUpdatedAt: null,
       fromCache: false,
+      _chartSeries: [],
     };
   }
 }
@@ -405,13 +532,105 @@ function buildProgressiveNewsSummary(stocks = []) {
       neutral,
       negative,
       dominantSentiment: dominant,
-      headlines: news.slice(0, 3).map((n) => ({
+      headlines: news.slice(0, 6).map((n) => ({
         title: n.title,
         source: n.source,
         sentiment: n.sentiment,
+        url: sanitizeHttpUrl(n.url),
+        imageUrl: sanitizeHttpUrl(n.imageUrl),
+        publishedAt: n.publishedAt || null,
       })),
     };
   });
+}
+
+const SECTOR_QUERY_MAP = [
+  {
+    label: "Pertambangan, Energi & Bahan Baku",
+    queryRe: /\b(pertambangan|tambang|mining|batubara|batu bara|nikel|emas|tembaga|energi|migas|minyak)\b/i,
+    sectorTokens: ["energy", "energi", "basic", "bahan baku", "mining", "coal", "metal", "oil", "gas", "mineral", "gold", "nickel"],
+  },
+  {
+    label: "Perbankan & Keuangan",
+    queryRe: /\b(perbankan|bank|keuangan|finansial|financials?|asuransi|multifinance)\b/i,
+    sectorTokens: ["financial", "keuangan", "bank", "insurance", "credit"],
+  },
+  {
+    label: "Konsumer (Primer & Non-Primer)",
+    queryRe: /\b(konsumer|consumer|makanan|minuman|ritel|retail|rokok|fmcg)\b/i,
+    sectorTokens: ["consumer", "konsumer", "food", "beverage", "retail", "tobacco", "packaged"],
+  },
+  {
+    label: "Teknologi & Telekomunikasi",
+    queryRe: /\b(teknologi|tech|telekomunikasi|telko|telco|digital|menara|tower)\b/i,
+    sectorTokens: ["technology", "teknologi", "communication", "telecom", "software", "internet"],
+  },
+  {
+    label: "Infrastruktur, Properti & Konstruksi",
+    queryRe: /\b(infrastruktur|properti|real estate|konstruksi|semen|tol)\b/i,
+    sectorTokens: ["infrastructure", "infrastruktur", "real estate", "properti", "construction", "building", "utilities"],
+  },
+  {
+    label: "Kesehatan & Farmasi",
+    queryRe: /\b(kesehatan|farmasi|rumah sakit|healthcare|pharma)\b/i,
+    sectorTokens: ["health", "kesehatan", "pharma", "hospital", "medical"],
+  },
+  {
+    label: "Industri & Otomotif",
+    queryRe: /\b(industri|manufaktur|otomotif|alat berat|transportasi|logistik)\b/i,
+    sectorTokens: ["industrial", "industri", "auto", "transport", "machinery", "conglomerate"],
+  },
+];
+
+const LIST_STOCKS_INTENT_PATTERN =
+  /\b(ada apa saja|apa saja|daftar|list|sebutkan|emiten apa|saham apa|saham-saham|emiten-emiten|masuk sektor|sektor apa)\b/i;
+
+/**
+ * Mengambil daftar emiten IDX80 riil dari database ketika pengguna menanyakan daftar saham per sektor.
+ */
+async function buildSectorDirectoryContext(question = "", db = prisma) {
+  if (
+    !LIST_STOCKS_INTENT_PATTERN.test(question) &&
+    !/\bsaham\s+(pertambangan|tambang|perbankan|bank|energi|konsumer|teknologi|telekomunikasi|properti|kesehatan|farmasi|infrastruktur|industri)\b/i.test(
+      question
+    )
+  ) {
+    return null;
+  }
+  const matchedGroup = SECTOR_QUERY_MAP.find((g) => g.queryRe.test(question));
+  if (!db?.stock || typeof db.stock.findMany !== "function") return null;
+
+  try {
+    const allIdx80 = await db.stock.findMany({
+      where: { isIdx80: true },
+      select: { symbol: true, companyName: true, sector: true, industry: true },
+      orderBy: { symbol: "asc" },
+      take: 100,
+    });
+    if (!Array.isArray(allIdx80) || allIdx80.length === 0) return null;
+
+    if (!matchedGroup) {
+      return {
+        categoryLabel: "Daftar Saham IDX80 di Investpedia",
+        totalMatched: allIdx80.length,
+        stocks: allIdx80.slice(0, 20),
+      };
+    }
+
+    const filtered = allIdx80.filter((st) => {
+      const hay = `${st.sector || ""} ${st.industry || ""} ${st.companyName || ""}`.toLowerCase();
+      return matchedGroup.sectorTokens.some((tok) => hay.includes(tok));
+    });
+
+    if (filtered.length === 0) return null;
+    return {
+      categoryLabel: `${matchedGroup.label} (IDX80)`,
+      totalMatched: filtered.length,
+      stocks: filtered.slice(0, 25),
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function buildContextBucketPromptText(bucket) {
@@ -424,7 +643,10 @@ export function buildContextBucketPromptText(bucket) {
           .map((n) => {
             const hl =
               n.headlines.length > 0
-                ? n.headlines.map((h) => `  - [${h.sentiment}] ${h.title} (${h.source})`).join("\n")
+                ? n.headlines
+                    .slice(0, 3)
+                    .map((h) => `  - [${h.sentiment}] ${h.title} (${h.source})`)
+                    .join("\n")
                 : "  - Tidak ada berita emiten 30 hari terakhir.";
             return `${n.symbol}: ${n.dominantSentiment} (${n.positive} positif, ${n.neutral} netral, ${n.negative} negatif dari ${n.totalArticles} berita)\n${hl}`;
           })
@@ -436,13 +658,41 @@ export function buildContextBucketPromptText(bucket) {
     sections.push(
       "=== 2) FUNDAMENTALS SUMMARY ===\n" +
         bucket.fundamentalsSummary
-          .map(
-            (f) =>
-              `${f.symbol} (${f.companyName}) | Sektor: ${f.sector} | Periode: ${f.financialPeriod || "Terbaru"}\n` +
-              `  Kap. Pasar: ${fmtTrillion(f.marketCap)} | PER: ${fmtX(f.peRatio)} | PBV: ${fmtX(f.pbvRatio)} | EPS: ${fmtIdr(f.eps)} | Div. Yield: ${fmtPct(f.dividendYield)}\n` +
-              `  ROE: ${fmtPct(f.roe)} | ROA: ${fmtPct(f.roa)} | NPM: ${fmtPct(f.netProfitMargin)} | DER: ${fmtX(f.der)}\n` +
-              `  Pendapatan: ${fmtTrillion(f.revenue)} (YoY ${fmtPct(f.revenueGrowth)}) | Laba Bersih: ${fmtTrillion(f.netIncome)} (YoY ${fmtPct(f.netIncomeGrowth)}) | Kas: ${fmtTrillion(f.cashEquivalents)}`
-          )
+          .map((f) => {
+            const baseLines = [
+              `${f.symbol} (${f.companyName}) | Sektor: ${f.sector} | Periode: ${f.financialPeriod || "Terbaru"}`,
+              `  Kap. Pasar: ${fmtTrillion(f.marketCap)} | PER: ${fmtX(f.peRatio)} | PBV: ${fmtX(f.pbvRatio)} | EPS: ${fmtIdr(f.eps)} | Div. Yield: ${fmtPct(f.dividendYield)}`,
+              `  ROE: ${fmtPct(f.roe)} | ROA: ${fmtPct(f.roa)} | NPM: ${fmtPct(f.netProfitMargin)} | DER: ${fmtX(f.der)}`,
+              `  Pendapatan Tahunan: ${fmtTrillion(f.revenue)} (YoY ${fmtPct(f.revenueGrowth)}) | Laba Bersih Tahunan: ${fmtTrillion(f.netIncome)} (YoY ${fmtPct(f.netIncomeGrowth)}) | Kas: ${fmtTrillion(f.cashEquivalents)}`,
+            ];
+            if (Array.isArray(f.quarterlyFinancials) && f.quarterlyFinancials.length > 0) {
+              const qStr = f.quarterlyFinancials
+                .map((q) => {
+                  const parts = [`${q.period}: Laba Bersih ${fmtTrillion(q.netIncomeIdr)}`];
+                  if (q.revenueIdr !== null) parts.push(`Pendapatan ${fmtTrillion(q.revenueIdr)}`);
+                  if (q.roe !== null) parts.push(`ROE ${fmtPct(q.roe)}`);
+                  return parts.join(", ");
+                })
+                .join(" | ");
+              baseLines.push(`  Riwayat 4 Kuartal Terakhir: ${qStr}`);
+            }
+            if (f.ttmFinancials && toNum(f.ttmFinancials.netIncomeIdr) !== null) {
+              const qRange =
+                Array.isArray(f.quarterlyFinancials) && f.quarterlyFinancials.length >= 2
+                  ? `${f.quarterlyFinancials[0].period} - ${f.quarterlyFinancials[f.quarterlyFinancials.length - 1].period}`
+                  : "4 Kuartal Terakhir";
+              baseLines.push(
+                `  Total TTM (${qRange}): Laba Bersih ${fmtTrillion(f.ttmFinancials.netIncomeIdr)} | Pendapatan ${fmtTrillion(f.ttmFinancials.revenueIdr)} | ROE ${fmtPct(f.ttmFinancials.roe)} | NPM ${fmtPct(f.ttmFinancials.netProfitMargin)}`
+              );
+            }
+            if (Array.isArray(f.annualFinancials) && f.annualFinancials.length > 0) {
+              const aStr = f.annualFinancials
+                .map((a) => `${a.period}: Laba Bersih ${fmtTrillion(a.netIncomeIdr)}, Pendapatan ${fmtTrillion(a.revenueIdr)}`)
+                .join(" | ");
+              baseLines.push(`  Riwayat Tahunan (Audit): ${aStr}`);
+            }
+            return baseLines.join("\n");
+          })
           .join("\n\n")
     );
   }
@@ -468,6 +718,16 @@ export function buildContextBucketPromptText(bucket) {
         `Indeks: ${m.indexCode} ${fmtIndexPrice(m.indexPrice)} (${fmtPct(m.indexChangePercent)}) | Arah Pasar: ${m.sentiment || "Netral"} (Skor Fear & Greed ${m.gaugeScore ?? 50}/100)\n` +
         `Sentimen Berita Makro: ${m.newsSentimentScore ?? "-"}/100 | Momentum Pasar: ${m.marketMomentumScore ?? "-"}/100\n` +
         `Ringkasan: ${m.summary || "-"}`
+    );
+  }
+
+  if (bucket?.sectorDirectory && Array.isArray(bucket.sectorDirectory.stocks) && bucket.sectorDirectory.stocks.length > 0) {
+    const sd = bucket.sectorDirectory;
+    sections.push(
+      `=== DAFTAR EMITEN IDX80 TERVERIFIKASI (${sd.categoryLabel} - ${sd.totalMatched} emiten) ===\n` +
+        sd.stocks
+          .map((st) => `- ${st.symbol} (${st.companyName}) | Sektor: ${st.sector || "-"} | Industri: ${st.industry || "-"}`)
+          .join("\n")
     );
   }
 
@@ -499,7 +759,35 @@ function buildDeterministicBucketReply({
     ])
   ).filter(Boolean);
 
+  const qLower = String(question || "").toLowerCase();
+  const asksQuarterlyOnly = /\b(kuartal|triwulan|quarter|q1|q2|q3|q4|ttm)\b/i.test(qLower);
+
   if (allSymbols.length > 0) {
+    if (asksQuarterlyOnly && fundamentals.some((f) => Array.isArray(f.quarterlyFinancials) && f.quarterlyFinancials.length > 0)) {
+      const qLines = [
+        `### Laba Bersih Kuartalan: ${allSymbols.join(" · ")}`,
+        `Ringkasan 4 kuartal terakhir berdasarkan laporan keuangan terbaru di Investpedia:`,
+      ];
+      for (const f of fundamentals) {
+        const qs = Array.isArray(f.quarterlyFinancials) ? f.quarterlyFinancials : [];
+        if (qs.length === 0) continue;
+        qLines.push("", `### ${f.symbol} (${f.companyName})`);
+        for (const q of qs) {
+          qLines.push(
+            `- **${q.period}**: Laba bersih **${fmtTrillion(q.netIncomeIdr)}**` +
+              (q.revenueIdr !== null ? ` | Pendapatan **${fmtTrillion(q.revenueIdr)}**` : "") +
+              (q.roe !== null ? ` | ROE **${fmtPct(q.roe)}**` : "")
+          );
+        }
+        if (f.ttmFinancials && toNum(f.ttmFinancials.netIncomeIdr) !== null) {
+          qLines.push(
+            `- **Total TTM (4 Kuartal Terakhir)**: **${fmtTrillion(f.ttmFinancials.netIncomeIdr)}**`
+          );
+        }
+      }
+      return qLines.join("\n");
+    }
+
     const lines = [
       `### ${modeLabel}: ${allSymbols.join(" · ")}`,
       `Mode profil **${profileLabel}** (${isDeep ? "Mendalam" : "Ringkas"}) berdasarkan **Context Data Bucket** Investpedia untuk pertanyaan *"${question}"*:`,
@@ -627,6 +915,7 @@ function selectStructuredContextByFocus(bucket, focusMode = null) {
         periodLow: null,
       })),
       marketSummary: null,
+      sectorDirectory: bucket.sectorDirectory || null,
     };
   }
   if (mode.includes("harga") || mode.includes("dinamika")) {
@@ -635,6 +924,7 @@ function selectStructuredContextByFocus(bucket, focusMode = null) {
       fundamentalsSummary: [],
       priceDynamicsSummary: bucket.priceDynamicsSummary,
       marketSummary: bucket.marketSummary,
+      sectorDirectory: bucket.sectorDirectory || null,
     };
   }
   if (mode.includes("sentimen") || mode.includes("pasar")) {
@@ -643,6 +933,7 @@ function selectStructuredContextByFocus(bucket, focusMode = null) {
       fundamentalsSummary: [],
       priceDynamicsSummary: [],
       marketSummary: bucket.marketSummary,
+      sectorDirectory: bucket.sectorDirectory || null,
     };
   }
   return bucket;
@@ -657,11 +948,190 @@ const NEWS_QUERY_PATTERN =
 const MARKET_QUERY_PATTERN =
   /\b(ihsg|idx80|kondisi pasar|sentimen pasar|pasar hari ini|makro|indeks global|komoditas)\b/i;
 
+const QUARTERLY_QUERY_PATTERN =
+  /\b(kuartal|triwulan|quarter|q[1-4]\b|ttm|laba bersih|pendapatan|omzet|revenue|earnings|pertumbuhan laba|kinerja keuangan|cetak laba)\b/i;
+
+const PRICE_CHART_QUERY_PATTERN =
+  /\b(harga|tren|teknikal|grafik|chart|ma20|ma50|ma200|moving average|rsi|volatilitas|support|resistance|performa harga|naik|turun|momentum|volume)\b/i;
+
+const CRUCIAL_NEWS_QUERY_PATTERN =
+  /\b(berita|news|sentimen|isu|katalis|rumor|artikel|headline|kabar|dividen|rups|akuisisi|merger|aksi korporasi)\b/i;
+
+const COMPARE_FUNDAMENTAL_QUERY_PATTERN =
+  /\b(fundamental|valuasi|per|p\/e|pbv|p\/b|roe|roa|der|npm|eps|bandingkan|komparasi|rasio|mahal|murah)\b/i;
+
+/**
+ * Menyusun widget visual kontekstual HANYA bila relevan dengan pertanyaan pengguna.
+ * Maksimal 2 widget agar tampilan chat tetap bersih dan tidak penuh grafik di setiap pesan.
+ */
+export function buildContextualWidgets({
+  question = "",
+  focusMode = null,
+  bucket = {},
+  priceSeriesBySymbol = {},
+  guardrailTriggered = false,
+} = {}) {
+  if (guardrailTriggered) return [];
+
+  const q = String(question || "");
+  const mode = String(focusMode || "").toLowerCase();
+  const fundamentals = Array.isArray(bucket?.fundamentalsSummary) ? bucket.fundamentalsSummary : [];
+  const priceDynamics = Array.isArray(bucket?.priceDynamicsSummary) ? bucket.priceDynamicsSummary : [];
+  const newsSummary = Array.isArray(bucket?.newsSummary) ? bucket.newsSummary : [];
+
+  const wantsQuarterly = QUARTERLY_QUERY_PATTERN.test(q);
+  const wantsNews = CRUCIAL_NEWS_QUERY_PATTERN.test(q) || mode.includes("sentimen");
+  const wantsPrice = PRICE_CHART_QUERY_PATTERN.test(q) || mode.includes("dinamika") || mode.includes("harga");
+  const wantsFundamental = COMPARE_FUNDAMENTAL_QUERY_PATTERN.test(q) || mode.includes("fundamental");
+
+  const widgets = [];
+
+  // 1. Grafik Batang Kinerja Kuartalan (hanya jika pertanyaan membahas kuartal / laba bersih / pendapatan)
+  if (wantsQuarterly && fundamentals.length > 0) {
+    const stocksWithQuarters = fundamentals.filter(
+      (f) => Array.isArray(f.quarterlyFinancials) && f.quarterlyFinancials.length >= 2
+    );
+    if (stocksWithQuarters.length > 0) {
+      const target = stocksWithQuarters[0];
+      const hasRevenue = target.quarterlyFinancials.some((item) => item.revenueIdr !== null);
+      widgets.push({
+        id: `quarterly-${target.symbol}`,
+        type: "quarterly_bar",
+        symbol: target.symbol,
+        title: `Laba Bersih 4 Kuartal Terakhir · ${target.symbol}`,
+        subtitle:
+          toNum(target.ttmFinancials?.netIncomeIdr) !== null
+            ? `Total TTM: ${fmtTrillion(target.ttmFinancials.netIncomeIdr)}`
+            : `Periode ${target.quarterlyFinancials[0].period} - ${target.quarterlyFinancials[target.quarterlyFinancials.length - 1].period}`,
+        unit: "T",
+        hasRevenue,
+        data: target.quarterlyFinancials.map((item) => ({
+          period: item.period,
+          date: item.date,
+          netIncomeT: item.netIncomeIdr !== null ? round2(item.netIncomeIdr / 1e12) : null,
+          revenueT: item.revenueIdr !== null ? round2(item.revenueIdr / 1e12) : null,
+          roe: item.roe,
+        })),
+        ttmNetIncomeT:
+          toNum(target.ttmFinancials?.netIncomeIdr) !== null
+            ? round2(target.ttmFinancials.netIncomeIdr / 1e12)
+            : null,
+        ttmRevenueT:
+          toNum(target.ttmFinancials?.revenueIdr) !== null
+            ? round2(target.ttmFinancials.revenueIdr / 1e12)
+            : null,
+      });
+    }
+  }
+
+  // 2. Kartu Berita Krusial yang Dapat Diklik (hanya jika relevan dengan berita / sentimen / katalis)
+  if (wantsNews && newsSummary.length > 0) {
+    const articles = [];
+    for (const n of newsSummary) {
+      for (const h of n.headlines || []) {
+        if (!h.url || !h.title) continue;
+        articles.push({
+          symbol: n.symbol,
+          title: h.title,
+          source: h.source || "Sumber Berita",
+          sentiment: String(h.sentiment || "NEUTRAL").toUpperCase(),
+          url: h.url,
+          imageUrl: h.imageUrl || null,
+          publishedAt: h.publishedAt || null,
+        });
+      }
+    }
+    const deduped = [];
+    const seenUrls = new Set();
+    for (const art of articles) {
+      if (seenUrls.has(art.url)) continue;
+      seenUrls.add(art.url);
+      deduped.push(art);
+      if (deduped.length >= 4) break;
+    }
+    if (deduped.length > 0) {
+      widgets.push({
+        id: `news-${newsSummary.map((n) => n.symbol).join("-")}`,
+        type: "news_cards",
+        title: `Berita Krusial · ${newsSummary.map((n) => n.symbol).join(", ")}`,
+        subtitle: "Klik artikel untuk membaca sumber asli",
+        items: deduped,
+      });
+    }
+  }
+
+  // 3. Grafik Tren Harga 3 Bulan & Indikator Teknikal (hanya jika relevan dengan harga / teknikal / MA / RSI)
+  if (wantsPrice && !wantsQuarterly && priceDynamics.length > 0 && widgets.length < 2) {
+    const p = priceDynamics[0];
+    const series = Array.isArray(priceSeriesBySymbol?.[p.symbol])
+      ? priceSeriesBySymbol[p.symbol]
+      : [];
+    if (series.length >= 5) {
+      widgets.push({
+        id: `price-${p.symbol}`,
+        type: "price_trend",
+        symbol: p.symbol,
+        title: `Pergerakan Harga 3 Bulan · ${p.symbol}`,
+        subtitle: p.trend || "Data harian terbaru",
+        latestPrice: p.latestClose,
+        dailyChangePercent: p.dailyChangePercent,
+        return1mPct: p.return1mPct,
+        return3mPct: p.return3mPct,
+        ma20: p.ma20,
+        ma50: p.ma50,
+        rsi14: p.rsi14,
+        rsiSignal: p.rsiSignal,
+        series,
+      });
+    }
+  }
+
+  // 4. Ringkasan Metrik Fundamental / Tabel Perbandingan (jika menanyakan valuasi / rasio / perbandingan)
+  if (wantsFundamental && fundamentals.length > 0 && widgets.length < 2) {
+    const isComparison = fundamentals.length >= 2;
+    const pureQuarterly = wantsQuarterly && !/\b(per|pbv|roe|roa|der|npm|valuasi|bandingkan|komparasi)\b/i.test(q);
+    if (!pureQuarterly) {
+      widgets.push({
+        id: `fund-${fundamentals.map((f) => f.symbol).join("-")}`,
+        type: "fundamental_metrics",
+        title: isComparison
+          ? `Perbandingan Fundamental · ${fundamentals.map((f) => f.symbol).join(" vs ")}`
+          : `Ringkasan Fundamental · ${fundamentals[0].symbol}`,
+        subtitle: fundamentals[0].financialPeriod || "Data laporan terbaru",
+        items: fundamentals.map((f) => ({
+          symbol: f.symbol,
+          companyName: f.companyName,
+          price: f.price,
+          changePercent: f.changePercent,
+          peRatio: f.peRatio,
+          pbvRatio: f.pbvRatio,
+          roe: f.roe,
+          netProfitMargin: f.netProfitMargin,
+          der: f.der,
+          dividendYield: f.dividendYield,
+          netIncomeT:
+            toNum(f.ttmFinancials?.netIncomeIdr) !== null
+              ? round2(f.ttmFinancials.netIncomeIdr / 1e12)
+              : toNum(f.netIncome) !== null
+                ? round2(f.netIncome / 1e12)
+                : null,
+        })),
+      });
+    }
+  }
+
+  return widgets.slice(0, 2);
+}
+
 const UNAVAILABLE_ACK_PATTERN =
   /\b(data fakta tidak tersedia|data tidak tersedia|belum tersedia di basis data|tidak tersedia pada context data bucket|tidak ditemukan data)\b/i;
 
+// Case-sensitive (tanpa flag 'i') agar kata depan bahasa Indonesia "per 30 September" atau "per 1 lembar" tidak salah terbaca sebagai rasio PER!
 const RATIO_CLAIM_PATTERN =
-  /\b(PER|P\/E|PBV|P\/B|ROE|ROA|DER|NPM)\b\s*(?:sebesar|sekitar|di|adalah|tercatat|mencapai|:|=)?\s*\*{0,2}(-?\d+(?:[.,]\d+)?)\s*(x|kali|%)?/gi;
+  /\b(PER|P\/E|PBV|P\/B|ROE|ROA|DER|NPM)\b(?:\s*\([^)]{1,45}\))?\s*(?:sebesar|tercatat|mencapai|berada di|ada di|sekitar|adalah|:|=)?\s*\*{0,2}(-?\d+(?:[.,]\d+)?)\s*(x|kali|%)?/g;
+
+const BENCHMARK_PREFIX_PATTERN =
+  /\b(di\s+atas|di\s+bawah|lebih\s+dari|kurang\s+dari|minimal|maksimal|misalnya|misal|contoh(?:nya)?|umumnya|biasanya|ideal(?:nya)?|rata-rata\s+industri|standar|kisaran|antara|acuan|benchmark)\s*$/i;
 
 const METRIC_FIELD_MAP = {
   PER: "peRatio",
@@ -815,26 +1285,101 @@ function findUnverifiedRatioClaims(text, fundamentalsSummary = []) {
     return [];
   }
   const unverified = [];
-  const regex = new RegExp(RATIO_CLAIM_PATTERN.source, "gi");
+  const regex = new RegExp(RATIO_CLAIM_PATTERN.source, "g");
   let match;
   while ((match = regex.exec(text)) !== null) {
+    const fullMatch = match[0] || "";
+    const numStr = match[2] || "";
+    const prefixStart = Math.max(0, match.index - 35);
+    const beforeMatch = text.slice(prefixStart, match.index);
+    const betweenLabelAndNum = fullMatch.slice(0, fullMatch.lastIndexOf(numStr));
+    if (
+      BENCHMARK_PREFIX_PATTERN.test(beforeMatch) ||
+      BENCHMARK_PREFIX_PATTERN.test(betweenLabelAndNum)
+    ) {
+      continue;
+    }
+
     const label = String(match[1] || "").toUpperCase();
-    const rawNum = String(match[2] || "").replace(",", ".");
+    const rawNum = String(numStr).replace(",", ".");
     const claimed = Number(rawNum);
     if (!Number.isFinite(claimed)) continue;
     const field = METRIC_FIELD_MAP[label];
     if (!field) continue;
 
-    const actualValues = fundamentalsSummary
-      .map((f) => toNum(f[field]))
-      .filter((v) => v !== null);
+    // Kumpulkan semua nilai valid untuk rasio tsb dari tahunan terbaru, TTM, kuartalan, dan histori tahunan
+    const actualValues = [];
+    for (const f of fundamentalsSummary) {
+      const baseVal = toNum(f[field]);
+      if (baseVal !== null) actualValues.push(baseVal);
+      const ttmVal = toNum(f.ttmFinancials?.[field]);
+      if (ttmVal !== null) actualValues.push(ttmVal);
+      for (const q of Array.isArray(f.quarterlyFinancials) ? f.quarterlyFinancials : []) {
+        const qVal = toNum(q?.[field]);
+        if (qVal !== null) actualValues.push(qVal);
+      }
+      for (const a of Array.isArray(f.annualFinancials) ? f.annualFinancials : []) {
+        const aVal = toNum(a?.[field]);
+        if (aVal !== null) actualValues.push(aVal);
+      }
+    }
 
-    const matched = actualValues.some((actual) => Math.abs(actual - claimed) <= 0.15);
+    if (actualValues.length === 0) continue;
+
+    const matched = actualValues.some((actual) => Math.abs(actual - claimed) <= 0.25);
     if (!matched) {
       unverified.push({ label, claimed });
     }
   }
   return unverified;
+}
+
+const NEWS_STOPWORDS = new Set([
+  "saham", "emiten", "pasar", "berita", "indonesia", "tahun", "bulan", "hari", "akan",
+  "untuk", "dengan", "dalam", "pada", "dari", "yang", "atau", "juga", "bisa", "lebih",
+  "tidak", "belum", "masih", "sudah", "saat", "bagi", "jelang", "terbaru", "harga",
+]);
+
+function countNewsTextEvidence(text, newsSummary = []) {
+  if (!text || !Array.isArray(newsSummary) || newsSummary.length === 0) return 0;
+  const lower = text.toLowerCase();
+  let evidence = 0;
+
+  for (const n of newsSummary) {
+    const headlines = Array.isArray(n.headlines) ? n.headlines : [];
+    for (const h of headlines) {
+      const src = String(h.source || "").toLowerCase().trim();
+      const srcToken = src.split(/\s+/)[0];
+      if (srcToken && srcToken.length >= 4 && lower.includes(srcToken)) {
+        evidence += 1;
+      }
+      const words = String(h.title || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length >= 5 && !NEWS_STOPWORDS.has(w));
+      const matchedWords = words.filter((w) => lower.includes(w));
+      if (matchedWords.length >= 2) {
+        evidence += 2;
+      } else if (matchedWords.length === 1) {
+        evidence += 1;
+      }
+    }
+  }
+  return evidence;
+}
+
+function pushNumericTokens(targetArr, rawVal, { allowInt = false, isTrillionMoney = false } = {}) {
+  const val = toNum(rawVal);
+  if (val === null) return;
+  const n = isTrillionMoney ? Math.abs(val) / 1e12 : Math.abs(val);
+  targetArr.push(n.toFixed(2).replace(".", ","));
+  targetArr.push(n.toFixed(2));
+  targetArr.push(n.toFixed(1).replace(".", ","));
+  targetArr.push(n.toFixed(1));
+  if (allowInt || isTrillionMoney) {
+    targetArr.push(String(Math.round(n)));
+  }
 }
 
 export function validateAssistantResponse(text, bucket) {
@@ -878,29 +1423,66 @@ export function validateAssistantResponse(text, bucket) {
     ])
   ).filter(Boolean);
 
+  const companyNameTokens = fundamentals
+    .map((f) =>
+      String(f.companyName || "")
+        .toUpperCase()
+        .replace(/\b(PT|TBK|PERSERO)\b/g, "")
+        .trim()
+    )
+    .filter((name) => name.length >= 4);
+
   const mentionsExpected =
     expectedSymbols.length === 0 ||
-    expectedSymbols.some((sym) => upperText.includes(sym));
+    expectedSymbols.some((sym) => upperText.includes(sym)) ||
+    companyNameTokens.some((name) => upperText.includes(name));
 
   // Cek dukungan angka faktual dari seluruh 4 pilar Context Data Bucket (Factual Support Check)
   const expectedNumberTokens = [];
   for (const f of fundamentals) {
-    for (const key of ["peRatio", "pbvRatio", "roe", "roa", "der", "netProfitMargin"]) {
-      const val = toNum(f[key]);
+    for (const key of [
+      "peRatio",
+      "pbvRatio",
+      "roe",
+      "roa",
+      "der",
+      "netProfitMargin",
+      "dividendYield",
+      "revenueGrowth",
+      "netIncomeGrowth",
+      "changePercent",
+    ]) {
+      pushNumericTokens(expectedNumberTokens, f[key]);
+    }
+    for (const priceKey of ["price", "eps"]) {
+      const val = toNum(f[priceKey]);
       if (val !== null) {
-        expectedNumberTokens.push(val.toFixed(2).replace(".", ","));
-        expectedNumberTokens.push(val.toFixed(2));
-        expectedNumberTokens.push(val.toFixed(1).replace(".", ","));
-        expectedNumberTokens.push(val.toFixed(1));
+        expectedNumberTokens.push(Number(val).toLocaleString("id-ID"));
+        expectedNumberTokens.push(Math.round(val).toLocaleString("id-ID"));
+        expectedNumberTokens.push(String(Math.round(val)));
+        pushNumericTokens(expectedNumberTokens, val);
       }
     }
-    if (toNum(f.price) !== null) {
-      expectedNumberTokens.push(Number(f.price).toLocaleString("id-ID"));
-      expectedNumberTokens.push(String(Math.round(Number(f.price))));
+    for (const moneyKey of ["marketCap", "netIncome", "revenue", "cashEquivalents"]) {
+      pushNumericTokens(expectedNumberTokens, f[moneyKey], { isTrillionMoney: true });
+    }
+    const periodEntries = [
+      ...(Array.isArray(f.quarterlyFinancials) ? f.quarterlyFinancials : []),
+      ...(Array.isArray(f.annualFinancials) ? f.annualFinancials : []),
+      ...(f.ttmFinancials ? [f.ttmFinancials] : []),
+    ];
+    for (const item of periodEntries) {
+      for (const moneyKey of ["netIncomeIdr", "revenueIdr", "cashEquivalentsIdr", "totalAssetsIdr", "totalEquityIdr"]) {
+        pushNumericTokens(expectedNumberTokens, item?.[moneyKey], { isTrillionMoney: true });
+      }
+      for (const ratioKey of ["roe", "roa", "der", "netProfitMargin"]) {
+        pushNumericTokens(expectedNumberTokens, item?.[ratioKey]);
+      }
     }
   }
   for (const p of priceDynamics) {
     for (const key of [
+      "dailyChangePercent",
       "return1mPct",
       "return3mPct",
       "annualizedVolatilityPct",
@@ -909,15 +1491,9 @@ export function validateAssistantResponse(text, bucket) {
       "priceVsMa50Pct",
       "volumeRatio20d",
     ]) {
-      const val = toNum(p[key]);
-      if (val !== null) {
-        expectedNumberTokens.push(Math.abs(val).toFixed(2).replace(".", ","));
-        expectedNumberTokens.push(Math.abs(val).toFixed(2));
-        expectedNumberTokens.push(Math.abs(val).toFixed(1).replace(".", ","));
-        expectedNumberTokens.push(Math.abs(val).toFixed(1));
-      }
+      pushNumericTokens(expectedNumberTokens, p[key]);
     }
-    for (const priceKey of ["latestClose", "ma20", "ma50", "ma200"]) {
+    for (const priceKey of ["latestClose", "ma20", "ma50", "ma200", "periodHigh", "periodLow"]) {
       const val = toNum(p[priceKey]);
       if (val !== null) {
         expectedNumberTokens.push(Number(val).toLocaleString("id-ID"));
@@ -927,23 +1503,34 @@ export function validateAssistantResponse(text, bucket) {
     }
   }
   for (const n of newsSummary) {
-    if (Number(n.totalArticles) > 0) {
-      expectedNumberTokens.push(String(n.totalArticles));
+    for (const cnt of [n.totalArticles, n.positive, n.neutral, n.negative]) {
+      if (Number(cnt) > 0) {
+        expectedNumberTokens.push(String(cnt));
+      }
     }
   }
   if (bucket?.marketSummary?.gaugeScore !== null && bucket?.marketSummary?.gaugeScore !== undefined) {
     expectedNumberTokens.push(String(bucket.marketSummary.gaugeScore));
   }
+  if (bucket?.marketSummary?.newsSentimentScore !== null && bucket?.marketSummary?.newsSentimentScore !== undefined) {
+    expectedNumberTokens.push(String(bucket.marketSummary.newsSentimentScore));
+  }
+  if (bucket?.marketSummary?.marketMomentumScore !== null && bucket?.marketSummary?.marketMomentumScore !== undefined) {
+    expectedNumberTokens.push(String(bucket.marketSummary.marketMomentumScore));
+  }
   if (toNum(bucket?.marketSummary?.indexPrice) !== null) {
     expectedNumberTokens.push(Number(bucket.marketSummary.indexPrice).toLocaleString("id-ID"));
+    expectedNumberTokens.push(fmtIndexPrice(bucket.marketSummary.indexPrice));
   }
 
   const uniqueTokens = Array.from(new Set(expectedNumberTokens)).filter(Boolean);
   const supportedMetricCount = uniqueTokens.filter((tok) => text.includes(tok)).length;
+  const supportedNewsCount = countNewsTextEvidence(text, newsSummary);
+  const totalEvidenceCount = supportedMetricCount + supportedNewsCount;
 
   const acknowledgesUnavailable = UNAVAILABLE_ACK_PATTERN.test(text);
   const unverifiedRatioClaims = findUnverifiedRatioClaims(text, fundamentals);
-  const hasDataToSupport = expectedSymbols.length > 0 && uniqueTokens.length > 0;
+  const hasDataToSupport = expectedSymbols.length > 0 && (uniqueTokens.length > 0 || newsSummary.length > 0);
 
   let reason = null;
   let hallucinationFlag = false;
@@ -954,7 +1541,7 @@ export function validateAssistantResponse(text, bucket) {
   } else if (!mentionsExpected && !acknowledgesUnavailable) {
     hallucinationFlag = true;
     reason = "UNMENTIONED_TARGET_SYMBOL";
-  } else if (hasDataToSupport && supportedMetricCount === 0 && !acknowledgesUnavailable) {
+  } else if (hasDataToSupport && totalEvidenceCount === 0 && !acknowledgesUnavailable) {
     hallucinationFlag = true;
     reason = "UNSUPPORTED_FACTUAL_CLAIMS";
   }
@@ -965,7 +1552,7 @@ export function validateAssistantResponse(text, bucket) {
   if (reason === "UNVERIFIED_RATIO_CLAIM") score = 62.0;
   else if (reason === "UNMENTIONED_TARGET_SYMBOL") score = 74.0;
   else if (reason === "UNSUPPORTED_FACTUAL_CLAIMS") score = 81.5;
-  else if (supportedMetricCount >= 2) score = 97.5;
+  else if (totalEvidenceCount >= 2) score = 97.5;
 
   return {
     valid: supportedByContext,
@@ -973,7 +1560,7 @@ export function validateAssistantResponse(text, bucket) {
     guardrailViolation: false,
     hallucinationFlag,
     score,
-    supportedMetricCount,
+    supportedMetricCount: totalEvidenceCount,
     reason,
   };
 }
@@ -1014,6 +1601,7 @@ export async function askAiFinancialAssistant(
       source: "GUARDRAIL_REFUSAL",
       model: null,
       guardrailTriggered: true,
+      widgets: [],
       latencyMs: totalMs,
       timing: {
         contextBuilderMs: 0,
@@ -1059,6 +1647,7 @@ export async function askAiFinancialAssistant(
       source: "OUT_OF_SCOPE_REFUSAL",
       model: null,
       guardrailTriggered: true,
+      widgets: [],
       latencyMs: totalMs,
       timing: {
         contextBuilderMs: 0,
@@ -1091,9 +1680,10 @@ export async function askAiFinancialAssistant(
 
   // Tahap 1-4: Himpun Context Data Bucket lintas 4 pilar secara paralel (Context Builder)
   const contextBuilderStart = Date.now();
-  const [resolvedStocks, cachedMarketBucket] = await Promise.all([
+  const [resolvedStocks, cachedMarketBucket, sectorDirectory] = await Promise.all([
     resolveAndFetchStockContexts(symbols, cleanQuestion, { db }).catch(() => []),
     getMarketContextBucket().catch(() => null),
+    buildSectorDirectoryContext(cleanQuestion, db).catch(() => null),
   ]);
 
   // Pastikan Pilar 4 selalu sinkron dengan halaman /market (IDX80 Fear & Greed + skor terbaru)
@@ -1116,7 +1706,10 @@ export async function askAiFinancialAssistant(
                   ...s,
                   recentNews: liveNews.map((n) => ({
                     title: n.title,
+                    description: n.description || null,
                     source: n.source,
+                    url: n.url || null,
+                    imageUrl: n.imageUrl || null,
                     sentiment: String(n.sentiment || "NEUTRAL").toUpperCase(),
                     publishedAt: n.publishedAt,
                   })),
@@ -1130,10 +1723,26 @@ export async function askAiFinancialAssistant(
         )
       : [];
 
-  const priceDynamicsSummary =
+  const [rawPriceDynamics, financialHistories] =
     enrichedStocks.length > 0
-      ? await Promise.all(enrichedStocks.map((s) => buildPriceDynamicsForStock(s)))
-      : [];
+      ? await Promise.all([
+          Promise.all(enrichedStocks.map((s) => buildPriceDynamicsForStock(s))),
+          Promise.all(enrichedStocks.map((s) => getFinancialHistoryForSymbol(s.symbol, db))),
+        ])
+      : [[], []];
+
+  const priceSeriesBySymbol = {};
+  const priceDynamicsSummary = rawPriceDynamics.map((item) => {
+    const { _chartSeries, ...rest } = item;
+    if (Array.isArray(_chartSeries) && _chartSeries.length > 0) {
+      priceSeriesBySymbol[item.symbol] = _chartSeries;
+    }
+    return rest;
+  });
+
+  const financialHistoryBySymbol = new Map(
+    enrichedStocks.map((s, idx) => [s.symbol, financialHistories[idx] || { quarterly: [], ttm: null, annual: [] }])
+  );
 
   const livePriceBySymbol = new Map(
     priceDynamicsSummary.map((p) => [p.symbol, p])
@@ -1142,6 +1751,11 @@ export async function askAiFinancialAssistant(
   const newsSummary = buildProgressiveNewsSummary(enrichedStocks);
   const fundamentalsSummary = enrichedStocks.map((s) => {
     const live = livePriceBySymbol.get(s.symbol);
+    const finHist = financialHistoryBySymbol.get(s.symbol) || {
+      quarterly: [],
+      ttm: null,
+      annual: [],
+    };
     return {
       symbol: s.symbol,
       companyName: s.companyName,
@@ -1167,6 +1781,9 @@ export async function askAiFinancialAssistant(
       revenueGrowth: s.revenueGrowth,
       netIncomeGrowth: s.netIncomeGrowth,
       financialPeriod: s.financialPeriod,
+      quarterlyFinancials: finHist.quarterly,
+      ttmFinancials: finHist.ttm,
+      annualFinancials: finHist.annual,
     };
   });
 
@@ -1204,6 +1821,7 @@ export async function askAiFinancialAssistant(
     fundamentalsSummary,
     priceDynamicsSummary,
     marketSummary,
+    sectorDirectory: enrichedStocks.length === 0 ? sectorDirectory : null,
   };
 
   // Tahap 5: Context-Grounded AI Analysis + Scope Guardrail + Response Validation
@@ -1349,9 +1967,8 @@ export async function askAiFinancialAssistant(
                 responseStyle: normalizedStyle,
                 investorProfile: normalizedProfile,
               });
-            } else if (!check.supportedByContext || check.hallucinationFlag) {
-              // KF-15 & Gambar 5/13: Keputusan "Respons Didukung Data Konteks?" -> Tidak
-              // Blokir respons yang tidak berdasar dan kembalikan keterangan eksplisit "Data fakta tidak tersedia"
+            } else if (check.reason === "UNVERIFIED_RATIO_CLAIM") {
+              // KF-15 & Gambar 5/13: Halusinasi angka rasio eksplisit -> blokir dengan "Data fakta tidak tersedia"
               guardrailTriggered = true;
               source = "UNSUPPORTED_RESPONSE_BLOCKED";
               modelUsed = model;
@@ -1359,6 +1976,25 @@ export async function askAiFinancialAssistant(
               answer = buildInsufficientContextReply({
                 reason: check.reason,
                 requestedSymbols: fundamentalsSummary.map((f) => f.symbol),
+              });
+            } else if (!check.supportedByContext || check.hallucinationFlag) {
+              // Data konteks tersedia, namun jawaban LLM terlalu umum tanpa sitasi bukti -> fallback ke sintesis deterministik berbasis bucket aktual
+              source = "DATA_BUCKET_FALLBACK";
+              modelUsed = model;
+              validation = {
+                ...check,
+                valid: true,
+                supportedByContext: true,
+                hallucinationFlag: false,
+                score: 96.0,
+              };
+              answer = buildDeterministicBucketReply({
+                question: cleanQuestion,
+                bucket: contextDataBucket,
+                scopedBucket,
+                focusMode,
+                responseStyle: normalizedStyle,
+                investorProfile: normalizedProfile,
               });
             } else {
               answer = candidate;
@@ -1544,6 +2180,14 @@ export async function askAiFinancialAssistant(
     ],
   });
 
+  const widgets = buildContextualWidgets({
+    question: cleanQuestion,
+    focusMode: resolvedFocus,
+    bucket: contextDataBucket,
+    priceSeriesBySymbol,
+    guardrailTriggered,
+  });
+
   return {
     answer,
     source,
@@ -1555,6 +2199,7 @@ export async function askAiFinancialAssistant(
     latencyMs: totalMs,
     timing,
     trace,
+    widgets,
     validation: {
       factualConsistencyScore: validation.score,
       hallucinationFlag: validation.hallucinationFlag,
