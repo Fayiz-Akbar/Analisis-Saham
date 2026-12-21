@@ -3,8 +3,8 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import prisma from "../lib/prisma.js";
 import { sendSuccess, sendError } from "../utils/response.js";
+import { getJwtSecret, JWT_SIGN_ALGORITHM } from "../config/securityConfig.js";
 
-const JWT_SECRET = process.env.JWT_SECRET || "dev_secret_fayiz_investment_analyzer_2026_skripsi";
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "7d";
 
 // Sesi Administrator dibuat lebih singkat untuk meminimalkan risiko penyalahgunaan token (KNF-01)
@@ -47,8 +47,8 @@ const toPublicUser = (user) => ({
 const signToken = (user, expiresIn = JWT_EXPIRES_IN) =>
   jwt.sign(
     { id: user.id, email: user.email, role: user.role, investorProfile: user.investorProfile },
-    JWT_SECRET,
-    { expiresIn }
+    getJwtSecret(),
+    { expiresIn, algorithm: JWT_SIGN_ALGORITHM }
   );
 
 /**

@@ -16,8 +16,10 @@ import portfolioRoutes from "./routes/portfolioRoutes.js";
 import watchlistRoutes from "./routes/watchlistRoutes.js";
 import simulationRoutes from "./routes/simulationRoutes.js";
 import { globalErrorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import { resolveApiOrigin, resolveFrontendUrl } from "./config/securityConfig.js";
 
 const app = express();
+app.set("trust proxy", 1);
 
 // Security and utility middleware
 app.use(
@@ -67,7 +69,15 @@ app.get("/.well-known/appspecific/com.chrome.devtools.json", (_req, res) => {
 
 // Root Landing Page (User-friendly API status page)
 app.get("/", (req, res) => {
+  const frontendUrl = resolveFrontendUrl();
+  const apiOrigin = resolveApiOrigin(req);
+  const docsUrl = apiOrigin ? `${apiOrigin}/api/docs` : "/api/docs";
+
   if (req.accepts("html")) {
+    const safeFrontendHref = frontendUrl.replace(/"/g, "&quot;");
+    const frontendButtonHtml = safeFrontendHref
+      ? `<a href="${safeFrontendHref}/" class="btn-primary">Buka Aplikasi Web &rarr;</a>`
+      : "";
     return res.status(200).send(`
       <!DOCTYPE html>
       <html lang="id">
@@ -97,7 +107,7 @@ app.get("/", (req, res) => {
           <h1>InvestPedia Backend Server</h1>
           <p>Server API untuk Manajemen Konten Pembelajaran (CMS), Pengalaman Belajar Pengguna, Analisis Saham IDX80, dan AI Investment Tutor.</p>
           <div class="btn-row">
-            <a href="http://localhost:5173/" class="btn-primary">Buka Aplikasi Web (5173) &rarr;</a>
+            ${frontendButtonHtml}
             <a href="/api/docs" class="btn-secondary">Swagger API Docs</a>
           </div>
           <div class="list">
@@ -115,8 +125,8 @@ app.get("/", (req, res) => {
   res.status(200).json({
     service: "InvestPedia Backend API",
     status: "online",
-    frontend_url: "http://localhost:5173",
-    docs_url: "http://localhost:5000/api/docs",
+    ...(frontendUrl ? { frontend_url: frontendUrl } : {}),
+    docs_url: docsUrl,
     timestamp: new Date().toISOString(),
   });
 });

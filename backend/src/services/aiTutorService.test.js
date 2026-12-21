@@ -151,7 +151,7 @@ describe("aiTutorService", () => {
     assert.equal(fetchCalled, false);
     assert.equal(result.source, "GUARDRAIL_REFUSAL");
     assert.equal(result.guardrailTriggered, true);
-    assert.match(result.answer, /Batasan Edukasi AI Investment Tutor/i);
+    assert.match(result.answer, /Batasan Edukasi AI Investment Assistant/i);
     assert.match(result.answer, /### 5\. Catatan Risiko/);
   });
 
@@ -171,10 +171,10 @@ describe("aiTutorService", () => {
 
     assert.equal(result.source, "CURRICULUM_FALLBACK");
     assert.equal(result.guardrailTriggered, false);
-    assert.match(result.answer, /### 1\. Definisi/);
-    assert.match(result.answer, /### 2\. Konsep & Rumus/);
-    assert.match(result.answer, /### 3\. Contoh Kasus Nyata/);
-    assert.match(result.answer, /### 4\. Cara Membaca/);
+    assert.match(result.answer, /### 1\. Ringkasan & Definisi/);
+    assert.match(result.answer, /### 2\. Data Fundamental & Konsep Utama/);
+    assert.match(result.answer, /### 3\. Analisis & Studi Kasus Aktual/);
+    assert.match(result.answer, /### 4\. Cara Membaca Secara Objektif/);
     assert.match(result.answer, /### 5\. Catatan Risiko/);
     assert.equal(result.context.chunksUsed.length, 1);
   });
@@ -206,6 +206,6 @@ describe("aiTutorService", () => {
 
     assert.equal(result.source, "GUARDRAIL_REFUSAL");
     assert.equal(result.guardrailTriggered, true);
-    assert.match(result.answer, /Batasan Edukasi AI Investment Tutor/i);
+    assert.match(result.answer, /Batasan Edukasi AI Investment Assistant/i);
   });
 });

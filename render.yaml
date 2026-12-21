@@ -1,0 +1,41 @@
+# Render Blueprint — InvestPedia Backend (Free Tier Docker: Node.js 20 + Python 3 yfinance)
+# Panduan lengkap: DOKUMENTASI_DEPLOY_VERCEL.md
+services:
+  - type: web
+    name: investpedia-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "5000"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: JWT_ADMIN_EXPIRES_IN
+        value: 8h
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: PUBLIC_API_URL
+        sync: false
+      - key: PUBLIC_SWAGGER_DOCS
+        value: "false"
+      - key: AI_TUTOR_RATE_LIMIT_WINDOW_MS
+        value: "60000"
+      - key: AI_TUTOR_RATE_LIMIT_MAX
+        value: "20"

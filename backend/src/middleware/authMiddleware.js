@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import prisma from "../lib/prisma.js";
 import { sendError } from "../utils/response.js";
+import { getJwtSecret, JWT_SIGN_ALGORITHM } from "../config/securityConfig.js";
 
 export const authenticateToken = async (req, res, next) => {
   try {
@@ -10,9 +11,9 @@ export const authenticateToken = async (req, res, next) => {
     }
 
     const token = authHeader.split(" ")[1];
-    const secret = process.env.JWT_SECRET || "dev_secret_fayiz_investment_analyzer_2026_skripsi";
+    const secret = getJwtSecret();
 
-    const decoded = jwt.verify(token, secret);
+    const decoded = jwt.verify(token, secret, { algorithms: [JWT_SIGN_ALGORITHM] });
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },
@@ -34,6 +35,9 @@ export const authenticateToken = async (req, res, next) => {
     req.user = user;
     next();
   } catch (error) {
+    if (error?.message?.startsWith("FATAL:")) {
+      return next(error);
+    }
     if (error.name === "TokenExpiredError") {
       return sendError(res, 401, "Masa berlaku token otorisasi telah berakhir. Silakan login kembali.");
     }
@@ -54,8 +58,8 @@ export const optionalAuthenticateToken = async (req, _res, next) => {
     }
 
     const token = authHeader.split(" ")[1];
-    const secret = process.env.JWT_SECRET || "dev_secret_fayiz_investment_analyzer_2026_skripsi";
-    const decoded = jwt.verify(token, secret);
+    const secret = getJwtSecret();
+    const decoded = jwt.verify(token, secret, { algorithms: [JWT_SIGN_ALGORITHM] });
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },

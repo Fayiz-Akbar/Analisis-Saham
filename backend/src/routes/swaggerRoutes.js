@@ -1,6 +1,18 @@
 import { Router } from "express";
+import { resolveApiOrigin } from "../config/securityConfig.js";
+import { authenticateToken, verifyAdmin } from "../middleware/authMiddleware.js";
 
 const router = Router();
+
+const guardSwaggerInProduction = (req, res, next) => {
+  if (
+    process.env.NODE_ENV !== "production" ||
+    process.env.PUBLIC_SWAGGER_DOCS === "true"
+  ) {
+    return next();
+  }
+  return authenticateToken(req, res, () => verifyAdmin(req, res, next));
+};
 
 export const openApiSpec = {
   openapi: "3.0.3",
@@ -12,8 +24,8 @@ export const openApiSpec = {
   },
   servers: [
     {
-      url: "http://localhost:5000",
-      description: "Local Development Server",
+      url: "/",
+      description: "Active API Server",
     },
   ],
   tags: [
@@ -756,11 +768,23 @@ export const openApiSpec = {
   },
 };
 
-router.get("/openapi.json", (_req, res) => {
-  res.status(200).json(openApiSpec);
+router.get("/openapi.json", guardSwaggerInProduction, (req, res) => {
+  const serverUrl = resolveApiOrigin(req) || "/";
+  res.status(200).json({
+    ...openApiSpec,
+    servers: [
+      {
+        url: serverUrl,
+        description:
+          process.env.NODE_ENV === "production"
+            ? "Production API Server"
+            : "Development API Server",
+      },
+    ],
+  });
 });
 
-router.get("/docs", (_req, res) => {
+router.get("/docs", guardSwaggerInProduction, (_req, res) => {
   res.status(200).send(`<!DOCTYPE html>
 <html lang="id">
 <head>

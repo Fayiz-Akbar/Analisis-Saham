@@ -566,7 +566,10 @@ export const syncIdx80Endpoint = async (req, res) => {
  * Helper untuk mengambil data finansial & laporan audit 100% riil dari Yahoo Finance
  */
 export async function fetchFinancialDataFromSource(symbol) {
-  const sym = symbol.toUpperCase().replace(".JK", "");
+  const sym = String(symbol || "").trim().toUpperCase().replace(/\.JK$/i, "");
+  if (!/^[A-Z0-9-]{2,10}$/.test(sym)) {
+    throw new AppError("Format kode emiten tidak valid.", 400, "INVALID_SYMBOL");
+  }
   const endpointKey = `financial_history_${sym}`;
 
   // 1. Cek Caching di Database (api_cache) dengan TTL 24 jam
@@ -588,9 +591,10 @@ export async function fetchFinancialDataFromSource(symbol) {
   }
 
   // 2. Eksekusi Python script fetchFinancialHistory.py
+  const pythonBin = process.env.PYTHON_BIN || "python";
   let stdoutData = "";
   try {
-    const { stdout } = await execFileAsync("python", [SCRIPT_PATH, sym], {
+    const { stdout } = await execFileAsync(pythonBin, [SCRIPT_PATH, sym], {
       timeout: 30000,
       maxBuffer: 1024 * 1024 * 5,
     });
