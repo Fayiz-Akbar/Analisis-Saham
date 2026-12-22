@@ -166,7 +166,7 @@ sudo certbot renew --dry-run
 
 ## 6. CI/CD Pipeline (GitHub Actions)
 
-Alur otomatisasi deployment saat push ke branch `main`:
+Alur otomatisasi deployment saat push ke branch `production`:
 1. **Lint & Test**: Menjalankan pengujian unit backend dan frontend.
 2. **Build**: Melakukan build frontend dan verifikasi migrasi Prisma.
 3. **Deploy via SSH**:

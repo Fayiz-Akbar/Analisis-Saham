@@ -110,13 +110,13 @@ Pastikan semua perintah di atas selesai tanpa error (`0 fail` pada test backend,
 ### 3.3 Pastikan File Rahasia Tidak Masuk Git & Push ke GitHub
 1. Buka repository GitHub Anda: [https://github.com/Fayiz-Akbar/Analisis-Saham](https://github.com/Fayiz-Akbar/Analisis-Saham) (atau buat repo baru di [https://github.com/new](https://github.com/new) jika memakai akun GitHub sendiri).
 2. Periksa `git status` dan pastikan file `backend/.env` maupun `frontend/.env` **tidak muncul** di daftar perubahan (sudah terlindungi oleh `.gitignore`).
-3. Commit dan push ke branch `main`:
+3. Commit dan push perubahan ke branch deploy **`production`**:
 
 ```powershell
 git status
 git add .
 git commit -m "chore(deploy): perbarui konfigurasi dan dokumentasi deployment production"
-git push origin main
+git push origin production
 ```
 
 ---
@@ -243,7 +243,7 @@ Jika Anda ingin mengatur Web Service secara manual:
 3. Isi konfigurasi build dengan tepat:
    - **Name**: `investpedia-api`
    - **Language / Runtime**: **`Docker`**
-   - **Branch**: `main`
+   - **Branch**: **`production`**
    - **Region**: **`Singapore (Southeast Asia)`**
    - **Root Directory**: **`backend`** *(wajib diisi!)*
    - **Dockerfile Path**: `./Dockerfile`
@@ -326,7 +326,10 @@ Jika sewaktu-waktu ingin memindahkan backend ke **Railway** ([https://railway.co
      *(WAJIB diakhiri `/api`, dan JANGAN ada garis miring `/` di paling belakang! Contoh benar: `https://investpedia-api.onrender.com/api`.)*
    - **Environments**: centang ketiganya (**Production**, **Preview**, dan **Development**).
 6. Klik tombol **Deploy** dan tunggu ±1–2 menit hingga selesai.
-7. Setelah muncul layar sukses, salin URL produksi Vercel Anda (contoh: `https://investpedia.vercel.app`).
+7. Setelah deploy pertama selesai, pastikan **Production Branch** Vercel diarahkan ke **`production`**:
+   - Masuk ke **Project Settings -> Environments / Git -> Production Branch**, ubah dari `main` menjadi **`production`**, lalu simpan.
+   - *(Dengan begitu, hanya push ke branch `production` yang memicu deploy production di Vercel, sedangkan branch `main` aman untuk development.)*
+8. Salin URL produksi Vercel Anda (contoh: `https://investpedia.vercel.app`).
 
 ### 7.2 Alternatif Deploy via Vercel CLI (Opsional)
 Jika lebih nyaman menggunakan terminal Windows PowerShell:
@@ -462,7 +465,7 @@ Agar tidak ada pengguna yang terkena blokir CORS selama propagasi DNS:
 
 ## 11. Alur Update & Redeploy Harian (CI/CD Otomatis)
 
-Setelah seluruh platform terhubung, pembaruan kode ke produksi berlangsung otomatis setiap kali Anda menjalankan `git push origin main`:
+Setelah seluruh platform terhubung, pembaruan kode ke produksi berlangsung otomatis setiap kali Anda menjalankan `git push origin production`:
 
 | Jenis Perubahan | Apa yang Terjadi Otomatis | Aksi Manual yang Diperlukan |
 | :--- | :--- | :--- |
