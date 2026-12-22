@@ -1,5 +1,5 @@
 # Render Blueprint — InvestPedia Backend (Free Tier Docker: Node.js 20 + Python 3 yfinance)
-# Panduan lengkap: DOKUMENTASI_DEPLOY_VERCEL.md
+# Panduan lengkap: dokumentasi_deploy.md
 services:
   - type: web
     name: investpedia-api
