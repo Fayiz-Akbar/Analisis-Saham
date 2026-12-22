@@ -319,15 +319,26 @@ Jika repository sumber (`Fayiz-Akbar/Analisis-Saham`) dimiliki oleh rekan Anda d
 2. Dari terminal lokal di folder proyek, tambahkan remote baru mengarah ke repo Anda lalu push branch `production` dan `main`:
 
    ```powershell
-   git remote add personal https://github.com/<USERNAME_GITHUB_ANDA>/investpedia.git
+   git remote add personal https://github.com/firmanfarelrichardo/investpedia.git
    git push personal production
    git push personal main
    ```
 
-   *(Setiap ada pembaruan di kemudian hari, cukup jalankan `git push personal production` agar Vercel otomatis men-deploy versi terbaru.)*
+   *(Setiap ada pembaruan di kemudian hari, sinkronisasi ke repo `investpedia` dapat berjalan otomatis via GitHub Actions di bawah, atau manual dengan `git push personal production`.)*
 
-#### Cara Sinkronisasi Jika Ada Update Frontend Terbaru dari Repo Fayiz (`origin`)
-Karena `origin` tetap mengarah ke `Fayiz-Akbar/Analisis-Saham` dan `personal` mengarah ke repo `investpedia` milik Anda, setiap kali ada update baru di repo Fayiz:
+#### Cara Sinkronisasi Otomatis (Real-Time via GitHub Actions)
+Repository branch **`production`** sudah dilengkapi workflow `.github/workflows/sync-investpedia.yml` yang otomatis mem-push setiap commit baru di `Fayiz-Akbar/Analisis-Saham` (`production`) ke **`firmanfarelrichardo/investpedia`** (`production`) sehingga Vercel langsung melakukan rebuild & deploy:
+
+1. Buat **Fine-grained Personal Access Token (PAT)** di [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new):
+   - **Repository access**: **Only select repositories** -> **`investpedia`**.
+   - **Permissions -> Repository permissions**: **`Contents`** = **`Read and write`** *(opsional tambah **`Workflows`** = **`Read and write`**)*.
+2. Di repo **`Fayiz-Akbar/Analisis-Saham`** -> **Settings -> Secrets and variables -> Actions -> New repository secret**:
+   - **Name**: `INVESTPEDIA_SYNC_TOKEN`
+   - **Secret**: tempel token PAT (`github_pat_...`).
+3. Setelah secret tersimpan, setiap `git push origin production` akan otomatis memicu workflow **Sync Production to InvestPedia** (juga bisa dijalankan manual dari tab **Actions -> Run workflow**).
+
+#### Cara Sinkronisasi Manual (Alternatif Tanpa GitHub Actions)
+Jika suatu saat ingin sinkronisasi manual dari terminal lokal:
 
 ```powershell
 # 1. Pastikan berada di branch production
