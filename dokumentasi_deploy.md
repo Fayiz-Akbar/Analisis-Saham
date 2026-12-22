@@ -259,10 +259,10 @@ AI_TUTOR_RATE_LIMIT_MAX=20
 3. Saat diminta Target Port, masukkan **`5000`** *(sesuai `PORT=5000` dan `EXPOSE 5000` di `backend/Dockerfile`)*.
 4. Catat domain publik yang diberikan Railway, misalnya:
    ```text
-   https://analisis-saham-production.up.railway.app
+   https://investpedia-production.up.railway.app
    ```
 5. Kembali ke tab **`Variables`**, tambahkan 1 variabel lagi:
-   - **`PUBLIC_API_URL`** = `https://analisis-saham-production.up.railway.app` *(tanpa `/` di akhir)*
+   - **`PUBLIC_API_URL`** = `https://investpedia-production.up.railway.app` *(tanpa `/` di akhir)*
 6. Tunggu proses build Docker di tab **`Deployments`** selesai (**build pertama membutuhkan ±3–6 menit** karena instalasi `python3`, `pandas`, dan `yfinance`) hingga status berubah menjadi **Active / Online**.
 
 ---
@@ -279,7 +279,7 @@ Tabel berikut mencocokkan 100% seluruh `process.env` yang dibaca di `backend/src
 | `JWT_SECRET` | `<64-char hex dari Tahap 3.1>` | **Ya** | Wajib ≥ 32 karakter acak dan bukan secret default dev. |
 | `FRONTEND_URL` | `https://proyek-anda.vercel.app` | **Ya** | Origin utama frontend untuk link tombol status & whitelist CORS. **WAJIB tanpa garis miring (`/`) di akhir!** |
 | `CORS_ORIGINS` | `https://proyek-anda.vercel.app` | **Ya** | Daftar origin yang diizinkan CORS, dipisah koma tanpa spasi tambahan (contoh: `https://a.com,https://www.a.com`). **WAJIB tanpa `/` di akhir!** |
-| `PUBLIC_API_URL` | `https://analisis-saham-production.up.railway.app` | Disarankan | URL publik backend Railway (tanpa `/` di akhir) untuk halaman root status & metadata OpenAPI. |
+| `PUBLIC_API_URL` | `https://investpedia-production.up.railway.app` | Disarankan | URL publik backend Railway (tanpa `/` di akhir) untuk halaman root status & metadata OpenAPI. |
 | `GEMINI_API_KEY` | `AIzaSy...` | Opsional | API Key dari Google AI Studio. Jika kosong, AI Tutor/Assistant memakai fallback deterministik. |
 | `GEMINI_MODEL` | `gemini-2.5-flash` | Opsional | Model Gemini utama untuk AI Tutor, Assistant, Sentimen Makro, dan Evaluasi Kuis. |
 | `JWT_EXPIRES_IN` | `7d` | Opsional | Masa berlaku token JWT akun Investor (default: `7d`). |
@@ -293,19 +293,19 @@ Tabel berikut mencocokkan 100% seluruh `process.env` yang dibaca di `backend/src
 > - **`NEWS_API_KEY`**: Terdaftar sebagai placeholder di `.env.example`, namun saat ini berita diambil langsung dari RSS publik (`newsService.js`) sehingga **tidak perlu** mendaftar NewsAPI.
 
 ### Verifikasi Backend Live (Wajib Sebelum Lanjut ke Tahap 4)
-Setelah status deployment Railway menjadi **Active**, buka URL berikut di browser (ganti `<domain-railway-anda>` dengan domain `*.up.railway.app` Anda):
+Setelah status deployment Railway menjadi **Active**, buka URL berikut di browser:
 
 1. **Health Check**:
-   `https://<domain-railway-anda>.up.railway.app/api/health`
+   `https://investpedia-production.up.railway.app/api/health`
    -> Harus merespons HTTP `200 OK` dengan JSON `{ "status": "ok", ... }`.
 2. **Database & Katalog Belajar**:
-   `https://<domain-railway-anda>.up.railway.app/api/learning/courses`
+   `https://investpedia-production.up.railway.app/api/learning/courses`
    -> Harus merespons HTTP `200 OK` dan menampilkan 5 modul hasil seeding Neon.
 3. **Market Data Yahoo Finance**:
-   `https://<domain-railway-anda>.up.railway.app/api/stocks/BBCA/quote`
+   `https://investpedia-production.up.railway.app/api/stocks/BBCA/quote`
    -> Harus merespons HTTP `200 OK` berisi harga & rasio fundamental BBCA.
 4. **Python `yfinance` di Dalam Docker**:
-   `https://<domain-railway-anda>.up.railway.app/api/stocks/BBCA/financial-history`
+   `https://investpedia-production.up.railway.app/api/stocks/BBCA/financial-history`
    -> Request pertama memakan waktu ±10–25 detik untuk menjalankan `fetchFinancialHistory.py` lalu disimpan ke tabel `api_cache` (request berikutnya < 200 ms).
 
 ---
@@ -327,8 +327,8 @@ Setelah status deployment Railway menjadi **Active**, buka URL berikut di browse
      - Install Command: `npm install`
 5. Buka bagian **Environment Variables**, lalu tambahkan variabel berikut:
    - **Key**: `VITE_API_BASE_URL`
-   - **Value**: `https://<domain-railway-anda>.up.railway.app/api`
-     *(WAJIB diakhiri `/api`, dan JANGAN ada garis miring `/` di paling belakang! Contoh benar: `https://analisis-saham-production.up.railway.app/api`.)*
+   - **Value**: `https://investpedia-production.up.railway.app/api`
+     *(WAJIB diakhiri `/api`, dan JANGAN ada garis miring `/` di paling belakang!)*
    - **Environments**: centang ketiganya (**Production**, **Preview**, dan **Development**).
 6. Klik tombol **Deploy** dan tunggu ±1–2 menit hingga selesai.
 7. Setelah deploy pertama selesai, pastikan **Production Branch** Vercel diarahkan ke **`production`**:
@@ -344,7 +344,7 @@ npm install -g vercel
 vercel login
 Push-Location frontend
 vercel env add VITE_API_BASE_URL production
-# Masukkan nilai: https://<domain-railway-anda>.up.railway.app/api
+# Masukkan nilai: https://investpedia-production.up.railway.app/api
 vercel --prod
 Pop-Location
 ```
@@ -360,7 +360,7 @@ Pop-Location
 3. Perbarui 3 variabel berikut sesuai URL produksi aktual Anda (**WAJIB TANPA tanda `/` di akhir URL**):
    - **`FRONTEND_URL`**: `https://investpedia.vercel.app` *(ganti dengan URL Vercel asli Anda)*
    - **`CORS_ORIGINS`**: `https://investpedia.vercel.app` *(jika punya lebih dari satu domain, pisahkan dengan koma tanpa spasi, misal `https://investpedia.id,https://www.investpedia.id,https://investpedia.vercel.app`)*
-   - **`PUBLIC_API_URL`**: `https://<domain-railway-anda>.up.railway.app`
+   - **`PUBLIC_API_URL`**: `https://investpedia-production.up.railway.app`
 4. Klik **`Deploy`** / **`Apply Changes`** pada banner perubahan variabel di Railway.
 5. Tunggu Railway selesai melakukan redeploy (±30–60 detik) hingga status kembali **Active**.
 
@@ -371,7 +371,7 @@ Pop-Location
 Pada **Railway Free Plan**, service otomatis masuk mode **sleep setelah 5–10 menit tanpa aktivitas** dan bangun otomatis saat ada request baru (*cold start* hanya beberapa detik), sehingga kredit gratis **\$5/bulan** cukup untuk penggunaan normal jangka panjang.
 
 - **Pemakaian harian biasa**: biarkan *sleep mode* aktif (tidak perlu keep-alive 24/7 agar kredit \$5/bulan tidak cepat habis).
-- **Saat jadwal presentasi, demo, atau sidang**: Anda dapat menyalakan monitor HTTP gratis sementara untuk ping `GET https://<domain-railway-anda>.up.railway.app/api/health` setiap **5–8 menit**, lalu menonaktifkannya kembali setelah demo selesai:
+- **Saat jadwal presentasi, demo, atau sidang**: Anda dapat menyalakan monitor HTTP gratis sementara untuk ping `GET https://investpedia-production.up.railway.app/api/health` setiap **5–8 menit**, lalu menonaktifkannya kembali setelah demo selesai:
   - **UptimeRobot**: [https://dashboard.uptimerobot.com](https://dashboard.uptimerobot.com) -> **+ New Monitor** -> HTTP -> Interval `5 minutes`.
   - **cron-job.org**: [https://console.cron-job.org](https://console.cron-job.org) -> **CREATE CRONJOB** -> Interval `Every 5 minutes`.
 
@@ -493,7 +493,7 @@ Centang seluruh item berikut setelah Tahap 5 (dan Tahap 7 jika memakai custom do
 | :--- | :--- | :--- |
 | **Browser Console: `CORS policy` / HTTP `403 CORS_FORBIDDEN`** | Origin Vercel belum masuk di `CORS_ORIGINS` / `FRONTEND_URL` Railway, berbeda versi `www` vs non-`www`, atau ada tanda `/` di akhir URL. | Di **Railway -> `Variables`**, pastikan `FRONTEND_URL` dan `CORS_ORIGINS` persis sama dengan origin di address bar browser **tanpa `/` di akhir** (contoh: `https://investpedia.vercel.app`), lalu apply/redeploy. |
 | **HTTP `404 NOT_FOUND` dari Vercel saat refresh `/dashboard` atau `/saham/BBCA`** | **Root Directory** di Vercel belum diset ke `frontend`, sehingga `frontend/vercel.json` (aturan SPA rewrite) tidak aktif. | Buka **Vercel -> Settings -> General -> Root Directory**, ubah ke **`frontend`**, simpan, lalu **Redeploy**. |
-| **Frontend masih menembak `http://localhost:5000/api`** | Variabel `VITE_API_BASE_URL` belum dibuat di Vercel, salah ketik nama key, belum dicentang untuk **Production**, atau ditambahkan setelah build tanpa redeploy. | Periksa **Vercel -> Settings -> Environment Variables** (`VITE_API_BASE_URL=https://<domain>.up.railway.app/api`), centang **Production**, lalu klik **Deployments -> Redeploy (tanpa build cache)**. |
+| **Frontend masih menembak `http://localhost:5000/api`** | Variabel `VITE_API_BASE_URL` belum dibuat di Vercel, salah ketik nama key, belum dicentang untuk **Production**, atau ditambahkan setelah build tanpa redeploy. | Periksa **Vercel -> Settings -> Environment Variables** (`VITE_API_BASE_URL=https://investpedia-production.up.railway.app/api`), centang **Production**, lalu klik **Deployments -> Redeploy (tanpa build cache)**. |
 | **502 Bad Gateway / Application failed to respond di Railway** | Target port di **Public Networking** Railway tidak cocok dengan `PORT=5000`, atau **Root Directory** belum diset ke `backend`. | Di **Railway -> `Settings`**, pastikan **Root Directory** = `backend`, **Branch** = `production`, dan Target Port pada Public Domain = **`5000`** (sama dengan `PORT=5000` di `Variables`). |
 | **Backend Railway gagal menyala: `FATAL: JWT_SECRET ...`** | Guard *fail-closed* di `securityConfig.js` menolak `JWT_SECRET` kosong, kurang dari 32 karakter, atau masih memakai string dev/placeholder di `NODE_ENV=production`. | Generate kunci 64 karakter hex dengan `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` dan masukkan ke `JWT_SECRET` di tab **`Variables`** Railway. |
 | **Error saat seeding: `DILARANG menjalankan seed.js pada environment production`** | Anda menjalankan `npm run prisma:seed` (khusus lokal) pada environment production. | Gunakan perintah khusus production: **`npm run prisma:seed:prod`** (`backend/prisma/seedProduction.js`). |
