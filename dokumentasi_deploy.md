@@ -312,10 +312,24 @@ Setelah status deployment Railway menjadi **Active**, buka URL berikut di browse
 
 ## 7. Tahap 4 — Setup & Deploy Frontend SPA di Vercel (React 19 + Vite 8)
 
-### 7.1 Deploy via Dashboard Web Vercel *(Direkomendasikan)*
+### 7.1 Persiapan Repository Sendiri untuk Vercel (Jika Repo Asli Milik Orang Lain)
+Jika repository sumber (`Fayiz-Akbar/Analisis-Saham`) dimiliki oleh rekan Anda dan akun Vercel Anda tidak dapat meng-import langsung repo milik akun lain (atau ingin menampung deployment frontend di akun GitHub pribadi), salin (*clone/mirror*) repo tersebut ke repository GitHub Anda sendiri bernama **`investpedia`**:
+
+1. Buat repository kosong baru di akun GitHub Anda: **[https://github.com/new](https://github.com/new)** dengan nama **`investpedia`** *(jangan centang README/.gitignore)*.
+2. Dari terminal lokal di folder proyek, tambahkan remote baru mengarah ke repo Anda lalu push branch `production` dan `main`:
+
+   ```powershell
+   git remote add personal https://github.com/<USERNAME_GITHUB_ANDA>/investpedia.git
+   git push personal production
+   git push personal main
+   ```
+
+   *(Setiap ada pembaruan di kemudian hari, cukup jalankan `git push personal production` agar Vercel otomatis men-deploy versi terbaru.)*
+
+### 7.2 Deploy via Dashboard Web Vercel *(Direkomendasikan)*
 1. Buka **[https://vercel.com](https://vercel.com)** -> klik **Sign Up / Log In** -> pilih **Continue with GitHub** (paket **Hobby / Free**).
 2. Di dashboard **[https://vercel.com/dashboard](https://vercel.com/dashboard)**, klik **Add New...** -> **Project** (atau buka langsung **[https://vercel.com/new](https://vercel.com/new)**).
-3. Cari repository **`Analisis-Saham`** -> klik **Import**.
+3. Cari repository **`investpedia`** (hasil clone dari `Analisis-Saham` milik Fayiz) -> klik **Import**.
 4. Konfigurasikan **Project & Build Settings** dengan teliti:
    - **Project Name**: misal `investpedia` *(akan menghasilkan URL seperti `https://investpedia.vercel.app`)*.
    - **Root Directory**: klik tombol **Edit** -> pilih folder **`frontend`** -> klik **Continue**.
@@ -336,7 +350,7 @@ Setelah status deployment Railway menjadi **Active**, buka URL berikut di browse
    - *(Dengan begitu, hanya push ke branch `production` yang memicu deploy production di Vercel, sedangkan branch `main` aman untuk development.)*
 8. Salin URL produksi Vercel Anda (contoh: `https://investpedia.vercel.app`).
 
-### 7.2 Alternatif Deploy via Vercel CLI (Opsional)
+### 7.3 Alternatif Deploy via Vercel CLI (Opsional)
 Jika lebih nyaman menggunakan terminal Windows PowerShell:
 
 ```powershell
