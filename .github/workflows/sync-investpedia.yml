@@ -1,0 +1,26 @@
+name: Sync Production to InvestPedia
+
+on:
+  push:
+    branches:
+      - production
+  workflow_dispatch:
+
+jobs:
+  sync-to-personal-repo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout production branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push production to firmanfarelrichardo/investpedia
+        env:
+          SYNC_TOKEN: ${{ secrets.INVESTPEDIA_SYNC_TOKEN }}
+        run: |
+          if [ -z "$SYNC_TOKEN" ]; then
+            echo "ERROR: Secret INVESTPEDIA_SYNC_TOKEN belum diset di repo ini."
+            exit 1
+          fi
+          git push https://x-access-token:${SYNC_TOKEN}@github.com/firmanfarelrichardo/investpedia.git HEAD:refs/heads/production
