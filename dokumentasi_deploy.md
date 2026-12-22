@@ -326,6 +326,22 @@ Jika repository sumber (`Fayiz-Akbar/Analisis-Saham`) dimiliki oleh rekan Anda d
 
    *(Setiap ada pembaruan di kemudian hari, cukup jalankan `git push personal production` agar Vercel otomatis men-deploy versi terbaru.)*
 
+#### Cara Sinkronisasi Jika Ada Update Frontend Terbaru dari Repo Fayiz (`origin`)
+Karena `origin` tetap mengarah ke `Fayiz-Akbar/Analisis-Saham` dan `personal` mengarah ke repo `investpedia` milik Anda, setiap kali ada update baru di repo Fayiz:
+
+```powershell
+# 1. Pastikan berada di branch production
+git checkout production
+
+# 2. Tarik perubahan terbaru dari repo Fayiz (origin)
+git pull origin production
+
+# 3. Kirim ke repo pribadi Anda (personal) agar Vercel otomatis rebuild & deploy
+git push personal production
+```
+
+*(Opsional: jika Anda membuat repo `investpedia` dengan tombol **Fork** di GitHub bukan `git remote add`, Anda juga bisa langsung menekan tombol **Sync fork -> Update branch** di halaman GitHub `investpedia` Anda pada branch `production`, tanpa perlu terminal.)*
+
 ### 7.2 Deploy via Dashboard Web Vercel *(Direkomendasikan)*
 1. Buka **[https://vercel.com](https://vercel.com)** -> klik **Sign Up / Log In** -> pilih **Continue with GitHub** (paket **Hobby / Free**).
 2. Di dashboard **[https://vercel.com/dashboard](https://vercel.com/dashboard)**, klik **Add New...** -> **Project** (atau buka langsung **[https://vercel.com/new](https://vercel.com/new)**).
