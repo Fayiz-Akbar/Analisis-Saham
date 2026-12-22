@@ -9,12 +9,53 @@ on:
 jobs:
   sync-to-personal-repo:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout production branch
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Strip non-production and markdown files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # 1. Allowlist path root yang diizinkan di branch production
+          ALLOWED_ROOT="|.github|.gitignore|backend|frontend|package.json|render.yaml|scripts|"
+
+          while IFS= read -r -d '' entry; do
+            case "$ALLOWED_ROOT" in
+              *"|$entry|"*) ;;
+              *)
+                echo "Removing disallowed root path: $entry"
+                git rm -rf --ignore-unmatch -- "$entry"
+                ;;
+            esac
+          done < <(git ls-tree -z --name-only HEAD)
+
+          # 2. Hapus semua file .md & artefak non-runtime di dalam subfolder
+          while IFS= read -r -d '' file; do
+            case "${file,,}" in
+              *.md|*.postman_collection.json|*.tmp|*.bak)
+                echo "Removing non-production file: $file"
+                git rm -f --ignore-unmatch -- "$file"
+                ;;
+            esac
+          done < <(git ls-files -z)
+
+          # 3. Commit & push balik ke production jika ada file yang dibersihkan
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore(production): auto-strip markdown and non-runtime files [skip ci]"
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:refs/heads/production
+          else
+            echo "Production branch sudah bersih."
+          fi
 
       - name: Push production to firmanfarelrichardo/investpedia
         env:
