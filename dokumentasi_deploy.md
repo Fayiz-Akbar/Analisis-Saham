@@ -181,8 +181,8 @@ npx prisma migrate deploy
 #    - Wajib mengandung kombinasi huruf DAN angka
 #    - Bukan password umum (seperti password123 / admin123 / qwerty123)
 $env:ADMIN_INIT_NAME="Administrator InvestPedia"
-$env:ADMIN_INIT_EMAIL="admin@domain-anda.com"
-$env:ADMIN_INIT_PASSWORD="GantiPasswordKuatMin12Karakter!"
+$env:ADMIN_INIT_EMAIL="admin@investpedia.com"
+$env:ADMIN_INIT_PASSWORD="investpedia123"
 npm run prisma:seed:prod
 
 # 4. WAJIB bersihkan variabel rahasia dari sesi terminal setelah selesai
@@ -194,7 +194,7 @@ Pop-Location
 - `All migrations have been successfully applied.`
 - `Master IDX80 siap: 80 emiten.`
 - `Kurikulum siap: 5 modul aktif (20 soal kuis baru ditambahkan).`
-- `Akun ADMIN production awal berhasil dibuat: admin@domain-anda.com`
+- `Akun ADMIN production awal berhasil dibuat: admin@investpedia.com`
 
 > **Larangan Penting:**
 > - **JANGAN PERNAH** menjalankan `npm run prisma:seed` (`prisma/seed.js`) terhadap database production! Skrip tersebut hanya untuk lokal karena memuat akun demo berpassword lemah (`admin@email.com` / `password`) dan akan otomatis menolak berjalan saat `NODE_ENV=production`.
