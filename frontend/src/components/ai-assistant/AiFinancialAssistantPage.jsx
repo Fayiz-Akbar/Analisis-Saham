@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MoreVertical } from "lucide-react";
+import { Bot, LogIn, MoreVertical, UserPlus } from "lucide-react";
 import { ThinkingState } from "@/components/ui/ai-agent-response";
+import { IconStack } from "@/components/ui/reui-icon-stack";
 import { useAuth } from "@/context/AuthContext";
 import { fetchIdx80Catalog } from "@/lib/api";
 import { aiTutorApi, stocksApi } from "@/services/apiClient";
@@ -10,7 +11,8 @@ import AiChatMessageItem from "@/components/learning/AiChatMessageItem";
 import AiAssistantSidebar, { AssistantStockLogo } from "./AiAssistantSidebar";
 import AiAssistantHeroShowcase from "./AiAssistantHeroShowcase";
 
-const ASSISTANT_STORAGE_KEY = "investpedia_ai_financial_assistant_threads_v1";
+const LEGACY_ASSISTANT_STORAGE_KEY = "investpedia_ai_financial_assistant_threads_v1";
+const LEGACY_ASSISTANT_STORAGE_PREFIX = "investpedia_ai_financial_assistant_threads_v2_";
 
 const ASSISTANT_PLATFORMS = [
   { label: "Analisis Lengkap", icon: "spark" },
@@ -32,8 +34,9 @@ const ASSISTANT_PROMPTS = [
   "Jelaskan dinamika harga dan volatilitas TLKM dalam 3 bulan terakhir...",
 ];
 
-const createAssistantThread = (contextSymbols = []) => ({
-  id: `aifa-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+const createDraftThread = (contextSymbols = []) => ({
+  id: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+  isDraft: true,
   title: "New chat",
   isPinned: false,
   contextSymbols: Array.isArray(contextSymbols) ? contextSymbols : [],
@@ -41,54 +44,69 @@ const createAssistantThread = (contextSymbols = []) => ({
   updatedAt: new Date().toISOString(),
 });
 
-const loadAssistantThreads = () => {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(ASSISTANT_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed)
-      ? parsed.slice(0, 30).map((t) => ({
-          ...t,
-          isPinned: Boolean(t.isPinned),
-          contextSymbols: Array.isArray(t.contextSymbols) ? t.contextSymbols : [],
-          messages: Array.isArray(t.messages) ? t.messages : [],
-        }))
-      : [];
-  } catch {
-    return [];
-  }
-};
-
-const saveAssistantThreads = (threads = []) => {
+const cleanupLegacyLocalThreads = (ownerKey) => {
   if (typeof window === "undefined") return;
   try {
-    const bounded = (threads || []).slice(0, 30).map((t) => ({
-      ...t,
-      messages: Array.isArray(t.messages) ? t.messages.slice(-60) : [],
-    }));
-    localStorage.setItem(ASSISTANT_STORAGE_KEY, JSON.stringify(bounded));
+    localStorage.removeItem(LEGACY_ASSISTANT_STORAGE_KEY);
+    if (ownerKey) {
+      localStorage.removeItem(`${LEGACY_ASSISTANT_STORAGE_PREFIX}${ownerKey}`);
+    }
   } catch {
-    // Abaikan jika kuota penyimpanan penuh
+    // Abaikan kegagalan akses localStorage
   }
 };
 
-export default function AiFinancialAssistantPage({ onSelectStock = null }) {
-  const { user } = useAuth();
+function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
   const activeInvestorProfile =
     user?.investorProfile === "EXPERIENCED" ? "EXPERIENCED" : "BEGINNER";
-  const [threads, setThreads] = useState(() => {
-    const stored = loadAssistantThreads();
-    return stored.length > 0 ? stored : [createAssistantThread()];
-  });
+  const [threads, setThreads] = useState(() => [createDraftThread()]);
   const [activeThreadId, setActiveThreadId] = useState(() => threads[0]?.id || null);
   const [stocksCatalog, setStocksCatalog] = useState([]);
   const [isAsking, setIsAsking] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const chatEndRef = useRef(null);
+  const chatScrollRef = useRef(null);
 
+  const scrollToBottom = useCallback((behavior = "smooth") => {
+    const el = chatScrollRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior });
+      return;
+    }
+    chatEndRef.current?.scrollIntoView({ behavior, block: "end" });
+  }, []);
+
+  // Muat riwayat percakapan dari database PostgreSQL agar sinkron lintas perangkat
   useEffect(() => {
-    saveAssistantThreads(threads);
-  }, [threads]);
+    cleanupLegacyLocalThreads(ownerKey);
+    const controller = new AbortController();
+    aiTutorApi
+      .listAssistantThreads({ signal: controller.signal })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const dbThreads = Array.isArray(res?.data?.threads)
+          ? res.data.threads.map((t) => ({
+              ...t,
+              isDraft: false,
+              isPinned: Boolean(t.isPinned),
+              contextSymbols: Array.isArray(t.contextSymbols) ? t.contextSymbols : [],
+              messages: Array.isArray(t.messages) ? t.messages : [],
+            }))
+          : [];
+        if (dbThreads.length > 0) {
+          setThreads(dbThreads);
+          setActiveThreadId(dbThreads[0].id);
+        } else {
+          const fresh = createDraftThread();
+          setThreads([fresh]);
+          setActiveThreadId(fresh.id);
+        }
+      })
+      .catch(() => {
+        // Pertahankan draft lokal jika sementara gagal memuat
+      });
+    return () => controller.abort();
+  }, [ownerKey]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -167,73 +185,118 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
   );
 
   const handleCreateThread = useCallback(() => {
-    const fresh = createAssistantThread([]);
-    setThreads((prev) => [fresh, ...prev].slice(0, 30));
-    setActiveThreadId(fresh.id);
+    setThreads((prev) => {
+      const existingEmptyDraft = prev.find((t) => t.isDraft && t.messages.length === 0);
+      if (existingEmptyDraft) {
+        setActiveThreadId(existingEmptyDraft.id);
+        return prev;
+      }
+      const fresh = createDraftThread([]);
+      setActiveThreadId(fresh.id);
+      return [fresh, ...prev].slice(0, 30);
+    });
   }, []);
 
   const handleDeleteThread = useCallback(
     (targetId) => {
+      const target = threads.find((t) => t.id === targetId);
       setThreads((prev) => {
         const remaining = prev.filter((t) => t.id !== targetId);
         if (remaining.length === 0) {
-          const fresh = createAssistantThread([]);
+          const fresh = createDraftThread([]);
           setActiveThreadId(fresh.id);
           return [fresh];
         }
         if (activeThreadId === targetId) setActiveThreadId(remaining[0].id);
         return remaining;
       });
+      if (target && !target.isDraft) {
+        aiTutorApi.deleteAssistantThread(targetId).catch(() => {});
+      }
     },
-    [activeThreadId]
+    [activeThreadId, threads]
   );
 
-  const handleRenameThread = useCallback((targetId, nextTitle) => {
-    const cleaned = String(nextTitle || "").trim().slice(0, 80);
-    if (!cleaned) return;
-    setThreads((prev) =>
-      prev.map((t) => (t.id === targetId ? { ...t, title: cleaned } : t))
-    );
-  }, []);
+  const handleRenameThread = useCallback(
+    (targetId, nextTitle) => {
+      const cleaned = String(nextTitle || "").trim().slice(0, 80);
+      if (!cleaned) return;
+      const target = threads.find((t) => t.id === targetId);
+      setThreads((prev) =>
+        prev.map((t) => (t.id === targetId ? { ...t, title: cleaned } : t))
+      );
+      if (target && !target.isDraft) {
+        aiTutorApi.updateAssistantThread(targetId, { title: cleaned }).catch(() => {});
+      }
+    },
+    [threads]
+  );
 
-  const handleTogglePinThread = useCallback((targetId) => {
-    setThreads((prev) =>
-      prev.map((t) => (t.id === targetId ? { ...t, isPinned: !t.isPinned } : t))
-    );
-  }, []);
+  const handleTogglePinThread = useCallback(
+    (targetId) => {
+      const target = threads.find((t) => t.id === targetId);
+      if (!target) return;
+      const nextPinned = !target.isPinned;
+      setThreads((prev) =>
+        prev.map((t) => (t.id === targetId ? { ...t, isPinned: nextPinned } : t))
+      );
+      if (!target.isDraft) {
+        aiTutorApi
+          .updateAssistantThread(targetId, { isPinned: nextPinned })
+          .catch(() => {});
+      }
+    },
+    [threads]
+  );
 
   const handleAddSymbol = useCallback(
     (symbol) => {
       const sym = String(symbol || "").trim().toUpperCase();
       if (!sym || !activeThreadKey) return;
+      let nextSymbols = null;
+      const isDraft = Boolean(activeThread?.isDraft);
       setThreads((prev) =>
         prev.map((t) => {
           if (t.id !== activeThreadKey) return t;
           const cur = Array.isArray(t.contextSymbols) ? t.contextSymbols : [];
           if (cur.includes(sym) || cur.length >= 4) return t;
-          return { ...t, contextSymbols: [...cur, sym] };
+          nextSymbols = [...cur, sym];
+          return { ...t, contextSymbols: nextSymbols };
         })
       );
+      if (!isDraft && nextSymbols) {
+        aiTutorApi
+          .updateAssistantThread(activeThreadKey, { contextSymbols: nextSymbols })
+          .catch(() => {});
+      }
     },
-    [activeThreadKey]
+    [activeThread?.isDraft, activeThreadKey]
   );
 
   const handleRemoveSymbol = useCallback(
     (symbol) => {
       const sym = String(symbol || "").trim().toUpperCase();
       if (!sym || !activeThreadKey) return;
+      let nextSymbols = null;
+      const isDraft = Boolean(activeThread?.isDraft);
       setThreads((prev) =>
         prev.map((t) => {
           if (t.id !== activeThreadKey) return t;
           const cur = Array.isArray(t.contextSymbols) ? t.contextSymbols : [];
+          nextSymbols = cur.filter((item) => item !== sym);
           return {
             ...t,
-            contextSymbols: cur.filter((item) => item !== sym),
+            contextSymbols: nextSymbols,
           };
         })
       );
+      if (!isDraft && nextSymbols) {
+        aiTutorApi
+          .updateAssistantThread(activeThreadKey, { contextSymbols: nextSymbols })
+          .catch(() => {});
+      }
     },
-    [activeThreadKey]
+    [activeThread?.isDraft, activeThreadKey]
   );
 
   const handleSubmitPrompt = useCallback(
@@ -241,12 +304,13 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
       const q = String(prompt || "").trim();
       if (!q || isAsking || !activeThread) return;
 
-      const threadId = activeThread.id;
+      const localThreadId = activeThread.id;
+      const persistedThreadId = activeThread.isDraft ? null : activeThread.id;
       const userMsg = createChatMessage({ role: "user", text: q });
 
       setThreads((prev) =>
         prev.map((t) =>
-          t.id === threadId
+          t.id === localThreadId
             ? {
                 ...t,
                 title: t.messages.length === 0 ? q.slice(0, 56) : t.title,
@@ -258,6 +322,10 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
       );
 
       setIsAsking(true);
+      window.requestAnimationFrame(() => {
+        scrollToBottom("smooth");
+        window.setTimeout(() => scrollToBottom("smooth"), 80);
+      });
       try {
         const res = await aiTutorApi.askAssistant({
           question: q,
@@ -265,51 +333,71 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
           focusMode: platform || "Analisis Lengkap",
           responseStyle: model || "Ringkas",
           investorProfile: activeInvestorProfile,
+          threadId: persistedThreadId,
+          autoSaveThread: true,
         });
         const data = res?.data;
-        const pillars = Array.isArray(data?.context?.activePillars)
-          ? data.context.activePillars.map((p) => ({ heading: p }))
-          : [];
-        const stocksAnalyzed = Array.isArray(data?.context?.stocksAnalyzed)
-          ? data.context.stocksAnalyzed
-          : [];
+        const savedThread = data?.thread || null;
 
-        const replyMsg = createChatMessage({
-          role: "assistant",
-          text:
-            data?.answer ||
-            "Analisis berhasil disusun berdasarkan Context Data Bucket Investpedia.",
-          sources: pillars,
-          stocksAnalyzed,
-          disclaimer: data?.disclaimer || null,
-          source: data?.source || null,
-          model: data?.model || null,
-          guardrailTriggered: Boolean(data?.guardrailTriggered),
-          trace: Array.isArray(data?.trace) ? data.trace : [],
-          widgets: Array.isArray(data?.widgets) ? data.widgets : [],
-        });
+        if (savedThread?.id) {
+          const normalizedSaved = {
+            ...savedThread,
+            isDraft: false,
+            isPinned: Boolean(savedThread.isPinned),
+            contextSymbols: Array.isArray(savedThread.contextSymbols)
+              ? savedThread.contextSymbols
+              : [],
+            messages: Array.isArray(savedThread.messages) ? savedThread.messages : [],
+          };
+          setThreads((prev) =>
+            prev.map((t) => (t.id === localThreadId ? normalizedSaved : t))
+          );
+          setActiveThreadId(normalizedSaved.id);
+        } else {
+          const pillars = Array.isArray(data?.context?.activePillars)
+            ? data.context.activePillars.map((p) => ({ heading: p }))
+            : [];
+          const stocksAnalyzed = Array.isArray(data?.context?.stocksAnalyzed)
+            ? data.context.stocksAnalyzed
+            : [];
 
-        const resolvedTickers = stocksAnalyzed
-          .map((s) => s.symbol)
-          .filter(Boolean);
+          const replyMsg = createChatMessage({
+            role: "assistant",
+            text:
+              data?.answer ||
+              "Analisis berhasil disusun berdasarkan Context Data Bucket Investpedia.",
+            sources: pillars,
+            stocksAnalyzed,
+            disclaimer: data?.disclaimer || null,
+            source: data?.source || null,
+            model: data?.model || null,
+            guardrailTriggered: Boolean(data?.guardrailTriggered),
+            trace: Array.isArray(data?.trace) ? data.trace : [],
+            widgets: Array.isArray(data?.widgets) ? data.widgets : [],
+          });
 
-        setThreads((prev) =>
-          prev.map((t) => {
-            if (t.id !== threadId) return t;
-            const mergedSyms = [...(t.contextSymbols || [])];
-            for (const sym of resolvedTickers) {
-              if (!mergedSyms.includes(sym) && mergedSyms.length < 4) {
-                mergedSyms.push(sym);
+          const resolvedTickers = stocksAnalyzed
+            .map((s) => s.symbol)
+            .filter(Boolean);
+
+          setThreads((prev) =>
+            prev.map((t) => {
+              if (t.id !== localThreadId) return t;
+              const mergedSyms = [...(t.contextSymbols || [])];
+              for (const sym of resolvedTickers) {
+                if (!mergedSyms.includes(sym) && mergedSyms.length < 4) {
+                  mergedSyms.push(sym);
+                }
               }
-            }
-            return {
-              ...t,
-              contextSymbols: mergedSyms,
-              messages: [...t.messages, replyMsg],
-              updatedAt: replyMsg.createdAt,
-            };
-          })
-        );
+              return {
+                ...t,
+                contextSymbols: mergedSyms,
+                messages: [...t.messages, replyMsg],
+                updatedAt: replyMsg.createdAt,
+              };
+            })
+          );
+        }
       } catch (err) {
         const errMsg = createChatMessage({
           role: "assistant",
@@ -319,7 +407,7 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
         });
         setThreads((prev) =>
           prev.map((t) =>
-            t.id === threadId
+            t.id === localThreadId
               ? {
                   ...t,
                   messages: [...t.messages, errMsg],
@@ -330,17 +418,23 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
         );
       } finally {
         setIsAsking(false);
-        window.setTimeout(
-          () => chatEndRef.current?.scrollIntoView({ behavior: "smooth" }),
-          60
-        );
+        window.requestAnimationFrame(() => {
+          scrollToBottom("smooth");
+          window.setTimeout(() => scrollToBottom("smooth"), 80);
+        });
       }
     },
-    [activeContextSymbols, activeInvestorProfile, activeThread, isAsking]
+    [activeContextSymbols, activeInvestorProfile, activeThread, isAsking, scrollToBottom]
   );
 
   const messages = activeThread?.messages || [];
   const hasMessages = messages.length > 0;
+
+  useEffect(() => {
+    if (!hasMessages) return;
+    const raf = window.requestAnimationFrame(() => scrollToBottom("smooth"));
+    return () => window.cancelAnimationFrame(raf);
+  }, [hasMessages, messages.length, isAsking, scrollToBottom]);
 
   return (
     <div className="w-full h-[calc(100vh-6.75rem)] min-h-[540px] flex bg-white dark:bg-[#0a0b0e] overflow-hidden">
@@ -448,8 +542,8 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
         ) : (
           /* State Aktif: Pesan scroll independen di tengah + PromptComposer di bawah */
           <>
-            <div className="flex-1 min-h-0 overflow-y-auto">
-              <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+            <div ref={chatScrollRef} className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6">
+              <div className="max-w-[840px] mx-auto py-6 space-y-6">
                 {messages.map((msg) => (
                   <AiChatMessageItem
                     key={msg.id}
@@ -457,17 +551,12 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
                     onSelectStock={onSelectStock}
                     assistantName="AI Financial Assistant"
                     showContextPills={false}
+                    compactHeader
                   />
                 ))}
 
                 {isAsking && (
-                  <div className="flex items-start gap-3">
-                    <div
-                      aria-hidden="true"
-                      className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5"
-                    >
-                      AI
-                    </div>
+                  <div className="flex items-start">
                     <div className="flex-1 min-w-0 pt-0.5">
                       <ThinkingState
                         isWorking
@@ -531,5 +620,69 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
         )}
       </section>
     </div>
+  );
+}
+
+export default function AiFinancialAssistantPage({ onSelectStock = null }) {
+  const { user, isAuthenticated, isLoading: isAuthLoading, openAuthModal } = useAuth();
+  const ownerKey = isAuthenticated
+    ? String(user?.id || user?.email || "").trim()
+    : "";
+
+  if (isAuthLoading) {
+    return (
+      <div className="w-full h-[calc(100vh-6.75rem)] min-h-[520px] bg-white dark:bg-[#0a0b0e]" />
+    );
+  }
+
+  if (!isAuthenticated || !ownerKey) {
+    return (
+      <div className="w-full h-[calc(100vh-6.75rem)] min-h-[520px] flex items-center justify-center bg-white dark:bg-[#0a0b0e] px-4 py-10">
+        <div className="w-full max-w-md flex flex-col items-center text-center gap-6">
+          <div className="flex flex-col items-center gap-4">
+            <IconStack aria-hidden="true" className="h-28 w-24">
+              <Bot className="w-6 h-6 text-slate-900 dark:text-white" aria-hidden="true" />
+            </IconStack>
+
+            <div className="space-y-1.5">
+              <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
+                AI Financial Assistant
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 leading-relaxed max-w-sm">
+                Masuk atau buat akun terlebih dahulu untuk menganalisis saham IDX dari data fundamental, harga, berita, dan sentimen pasar.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => openAuthModal("login")}
+              className="min-h-[38px] px-4 rounded-lg bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-zinc-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            >
+              <LogIn className="w-4 h-4" aria-hidden="true" />
+              <span>Login</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openAuthModal("register")}
+              className="min-h-[38px] px-4 rounded-lg border border-slate-300 text-slate-900 hover:bg-slate-100 dark:border-white/20 dark:text-white dark:hover:bg-white/[0.08] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            >
+              <UserPlus className="w-4 h-4" aria-hidden="true" />
+              <span>Daftar</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <AiAssistantWorkspace
+      key={ownerKey}
+      ownerKey={ownerKey}
+      user={user}
+      onSelectStock={onSelectStock}
+    />
   );
 }

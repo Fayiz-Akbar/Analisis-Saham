@@ -110,7 +110,7 @@ export class MarketDataService {
     let aggregateFactor = 1;
     let multiMonthMode = null;
 
-    // Menentukan resolusi batang lilin (1 lilin = interval yang dipilih)
+    // Menentukan rentang waktu & resolusi batang lilin (jika interval tidak dispesifikasikan, ikuti rentang waktu terakhir)
     if (interval === "5m" || interval === "1m" || interval === "2m" || interval === "15m" || range === "intraday") {
       queryInterval = interval || "5m";
       queryRange = range === "intraday" || range === "1d" ? "1d" : (range || "1d");
@@ -128,27 +128,58 @@ export class MarketDataService {
     } else if (range === "4h" || interval === "4h") {
       queryInterval = "4h";
       queryRange = "2y";
+    } else if (!interval) {
+      // Request window waktu dari halaman Detail Saham (1d, 1mo, 3mo, 6mo, 1y, 5y, max)
+      if (range === "1d") {
+        queryInterval = "5m";
+        queryRange = "1d";
+      } else if (range === "1w" || range === "1wk") {
+        queryInterval = "15m";
+        queryRange = "5d";
+      } else if (range === "1mo") {
+        queryInterval = "1d";
+        queryRange = "1mo";
+      } else if (range === "3mo") {
+        queryInterval = "1d";
+        queryRange = "3mo";
+      } else if (range === "6mo") {
+        queryInterval = "1d";
+        queryRange = "6mo";
+      } else if (range === "1y" || range === "12m") {
+        queryInterval = "1d";
+        queryRange = "1y";
+      } else if (range === "5y") {
+        queryInterval = "1wk";
+        queryRange = "5y";
+      } else {
+        queryInterval = "1mo";
+        queryRange = "max";
+      }
     } else if (range === "1d" || interval === "1d") {
       queryInterval = "1d";
-      queryRange = "max";
+      queryRange = ["5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd"].includes(range)
+        ? range
+        : "max";
     } else if (range === "1w" || range === "1wk" || interval === "1w" || interval === "1wk") {
       queryInterval = "1wk";
-      queryRange = "max";
+      queryRange = ["1mo", "3mo", "6mo", "1y", "2y", "5y", "10y"].includes(range)
+        ? range
+        : "max";
     } else if (range === "1mo" || interval === "1mo") {
       queryInterval = "1mo";
       queryRange = "max";
     } else if (range === "3mo" || interval === "3mo") {
       queryInterval = "1mo";
       queryRange = "max";
-      multiMonthMode = "3mo"; // 1 lilin = 3 bulan (Kuartalan)
+      multiMonthMode = "3mo";
     } else if (range === "6mo" || interval === "6mo") {
       queryInterval = "1mo";
       queryRange = "max";
-      multiMonthMode = "6mo"; // 1 lilin = 6 bulan (Semesteran)
+      multiMonthMode = "6mo";
     } else if (range === "1y" || range === "12m" || interval === "1y" || interval === "12m") {
       queryInterval = "1mo";
       queryRange = "max";
-      multiMonthMode = "1y"; // 1 lilin = 1 TAHUN PENUH (12M - Tahunan)
+      multiMonthMode = "1y";
     }
 
     const endpointKey = `chart_${ticker}_${range}_${interval || queryInterval}`;

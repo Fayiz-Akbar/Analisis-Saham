@@ -6,15 +6,13 @@ import { stocksApi } from "./services/apiClient";
 
 // Layout Components
 import AppHeader from "./components/layout/AppHeader";
-import { Idx80TickerTapeBar } from "./components/ui/stock-market-tracker-chart";
-import EduSimShell from "./components/edusim/EduSimShell";
+import { Idx80TickerTapeBar } from "./components/layout/Idx80TickerTapeBar";
 
-// Search Components (TradingView Style)
-import SearchModal from "./components/search/SearchModal";
-
-// Feature / View Components (Landing & Dashboard dimuat langsung, view sekunder di-lazy load untuk performa bundle)
-import LandingPage from "./components/landing/LandingPage";
-import DashboardView from "./components/dashboard/DashboardView";
+// Search & Feature / View Components (seluruh halaman & modal di-lazy load agar initial bundle sangat ringan)
+const EduSimShell = lazy(() => import("./components/edusim/EduSimShell"));
+const SearchModal = lazy(() => import("./components/search/SearchModal"));
+const LandingPage = lazy(() => import("./components/landing/LandingPage"));
+const DashboardView = lazy(() => import("./components/dashboard/DashboardView"));
 const StockDetailCard = lazy(() => import("./components/stock-detail/StockDetailCard"));
 const StockTableView = lazy(() => import("./components/views/StockTableView"));
 const WatchlistView = lazy(() => import("./components/views/WatchlistView"));
@@ -24,6 +22,7 @@ const AdminDashboardPage = lazy(() => import("./components/admin/AdminDashboardP
 const AdminLoginPage = lazy(() => import("./components/admin/AdminLoginPage"));
 const UserLearningPage = lazy(() => import("./components/learning/UserLearningPage"));
 const AiFinancialAssistantPage = lazy(() => import("./components/ai-assistant/AiFinancialAssistantPage"));
+const AccountSettingsPage = lazy(() => import("./components/settings/AccountSettingsPage"));
 const VirtualTradingPage = lazy(() => import("./components/virtual-trading/VirtualTradingPage"));
 const VirtualPortfolioPage = lazy(() => import("./components/portfolio/VirtualPortfolioPage"));
 const PortfolioHealthPage = lazy(() => import("./components/portfolio/PortfolioHealthPage"));
@@ -50,6 +49,7 @@ const TAB_TO_PATH = {
   dca: "/simulasi/dca",
   learning: "/learn",
   ai: "/ai",
+  settings: "/pengaturan",
   admin: "/admin",
   login: "/login",
 };
@@ -123,6 +123,9 @@ const parseRouteFromLocation = () => {
     };
   }
   if (lowerPath === "/watchlist") return { ...fallback, tab: "watchlist" };
+  if (lowerPath === "/pengaturan" || lowerPath === "/settings") {
+    return { ...fallback, tab: "settings" };
+  }
   if (lowerPath === "/market") return { ...fallback, tab: "market" };
   if (lowerPath === "/komparasi") {
     const rawSyms = params.get("symbols") || "";
@@ -412,6 +415,7 @@ export default function App() {
           : "Learning | Investpedia",
       ai: "AI Assistant | Investpedia",
       admin: "Portal Admin | Investpedia",
+      settings: "Pengaturan Akun | Investpedia",
       login: route.authMode === "register" ? "Daftar Akun | Investpedia" : "Masuk Portal | Investpedia",
       dashboard: "Dashboard Pasar | Investpedia",
       landing: "Investpedia — Analisis Fundamental & Edukasi Saham IDX",
@@ -608,34 +612,42 @@ export default function App() {
           } transition-colors duration-200 flex flex-col`}
         >
         {activeTab === "landing" ? (
-          <LandingPage
-            onNavigateTab={setActiveTab}
-            onSelectStock={handleSelectFromAnywhere}
-            onOpenSearch={() => setShowSearchModal(true)}
-            onOpenLearningCatalog={() => {
-              commitRoute((prev) => ({
-                ...prev,
-                tab: "learning",
-                learningView: "catalog",
-                lessonSlug: null,
-                quizModuleId: null,
-              }));
-              if (typeof window !== "undefined") {
-                window.scrollTo({ top: 0, behavior: "instant" });
-              }
-            }}
-            onOpenLearningLesson={(slug) =>
-              commitRoute((prev) => ({
-                ...prev,
-                tab: "learning",
-                learningView: slug ? "lesson" : "auto",
-                lessonSlug: slug || null,
-                quizModuleId: null,
-              }))
+          <Suspense
+            fallback={
+              <div className="min-h-screen flex items-center justify-center">
+                <div className="w-7 h-7 rounded-full border-2 border-slate-300 dark:border-slate-700 border-t-slate-900 dark:border-t-white animate-spin" />
+              </div>
             }
-            darkMode={darkMode}
-            toggleDarkMode={toggleDarkMode}
-          />
+          >
+            <LandingPage
+              onNavigateTab={setActiveTab}
+              onSelectStock={handleSelectFromAnywhere}
+              onOpenSearch={() => setShowSearchModal(true)}
+              onOpenLearningCatalog={() => {
+                commitRoute((prev) => ({
+                  ...prev,
+                  tab: "learning",
+                  learningView: "catalog",
+                  lessonSlug: null,
+                  quizModuleId: null,
+                }));
+                if (typeof window !== "undefined") {
+                  window.scrollTo({ top: 0, behavior: "instant" });
+                }
+              }}
+              onOpenLearningLesson={(slug) =>
+                commitRoute((prev) => ({
+                  ...prev,
+                  tab: "learning",
+                  learningView: slug ? "lesson" : "auto",
+                  lessonSlug: slug || null,
+                  quizModuleId: null,
+                }))
+              }
+              darkMode={darkMode}
+              toggleDarkMode={toggleDarkMode}
+            />
+          </Suspense>
         ) : activeTab === "login" ? (
           <Suspense
             fallback={
@@ -950,19 +962,25 @@ export default function App() {
                     onSelectStock={handleSelectFromAnywhere}
                   />
                 )}
+
+                {activeTab === "settings" && <AccountSettingsPage />}
                 </Suspense>
               </RouteErrorBoundary>
             </main>
           </>
         )}
 
-        {/* TradingView Style Search Modal */}
-        <SearchModal
-          isOpen={showSearchModal}
-          onClose={() => setShowSearchModal(false)}
-          onSelectStock={handleSelectFromAnywhere}
-          darkMode={darkMode}
-        />
+        {/* TradingView Style Search Modal (di-load on-demand hanya saat dibuka) */}
+        {showSearchModal && (
+          <Suspense fallback={null}>
+            <SearchModal
+              isOpen={showSearchModal}
+              onClose={() => setShowSearchModal(false)}
+              onSelectStock={handleSelectFromAnywhere}
+              darkMode={darkMode}
+            />
+          </Suspense>
+        )}
         </div>
       </WatchlistProvider>
     </AuthProvider>

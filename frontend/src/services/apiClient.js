@@ -105,6 +105,7 @@ export const authApi = {
   adminLogin: (data) => apiRequest("/auth/admin/login", { method: "POST", body: data }),
   getMe: (token) => apiRequest("/auth/me", { method: "GET", token }),
   updateProfile: (data) => apiRequest("/auth/me", { method: "PATCH", body: data }),
+  changePassword: (data) => apiRequest("/auth/password", { method: "PATCH", body: data }),
 };
 
 // ==========================================
@@ -243,6 +244,19 @@ export const aiTutorApi = {
     apiRequest(`/ai/knowledge/search?q=${encodeURIComponent(query || "")}`),
   askTutor: (data) => apiRequest("/ai/tutor", { method: "POST", body: data }),
   askAssistant: (data) => apiRequest("/ai/assistant", { method: "POST", body: data }),
+  listAssistantThreads: (options = {}) =>
+    apiRequest("/ai/assistant/threads", { method: "GET", ...options }),
+  createAssistantThread: (data = {}) =>
+    apiRequest("/ai/assistant/threads", { method: "POST", body: data }),
+  updateAssistantThread: (threadId, data) =>
+    apiRequest(`/ai/assistant/threads/${encodeURIComponent(threadId)}`, {
+      method: "PATCH",
+      body: data,
+    }),
+  deleteAssistantThread: (threadId) =>
+    apiRequest(`/ai/assistant/threads/${encodeURIComponent(threadId)}`, {
+      method: "DELETE",
+    }),
 };
 
 // ==========================================

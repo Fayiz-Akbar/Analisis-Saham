@@ -43,15 +43,16 @@ function NewsCardItem({ item, onSelectStock }) {
     label === "Positif" ? TrendingUp : label === "Negatif" ? TrendingDown : Minus;
 
   return (
-    <li className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#10131b] overflow-hidden flex flex-col sm:flex-row hover:border-slate-300 dark:hover:border-white/20 transition-colors">
-      {/* Foto Artikel di Kiri */}
-      <div className="sm:w-40 sm:min-w-[160px] h-36 sm:h-[116px] shrink-0 bg-slate-100 dark:bg-white/[0.04] overflow-hidden">
+    <li className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#10131b] overflow-hidden flex flex-col lg:flex-row hover:border-slate-300 dark:hover:border-white/20 transition-colors min-w-0">
+      {/* Foto Artikel (atas di HP/tablet 2x2, kiri di desktop) */}
+      <div className="aspect-[16/10] lg:aspect-auto lg:w-40 lg:min-w-[160px] lg:h-[116px] w-full shrink-0 bg-slate-100 dark:bg-white/[0.04] overflow-hidden">
         <img
           src={imgSrc}
           alt={item.title || "Berita pasar saham"}
           width={160}
           height={116}
           loading="lazy"
+          decoding="async"
           onError={() => {
             if (imgSrc !== DEFAULT_FALLBACK_PHOTO) {
               setImgSrc(DEFAULT_FALLBACK_PHOTO);
@@ -61,15 +62,15 @@ function NewsCardItem({ item, onSelectStock }) {
         />
       </div>
 
-      {/* Konten Kartu di Kanan */}
-      <div className="flex-1 min-w-0 p-3 sm:px-4 sm:py-3 flex flex-col justify-between gap-2">
+      {/* Konten Kartu */}
+      <div className="flex-1 min-w-0 p-2.5 sm:p-3 lg:px-4 lg:py-3 flex flex-col justify-between gap-2">
         <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px]">
             {item.issuerSymbol ? (
               <button
                 type="button"
                 onClick={() => onSelectStock?.(item.issuerSymbol)}
-                className={`font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:underline cursor-pointer rounded-sm ${FOCUS_RING}`}
+                className={`font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:underline cursor-pointer rounded-sm truncate ${FOCUS_RING}`}
               >
                 {item.issuerSymbol}
               </button>
@@ -78,8 +79,8 @@ function NewsCardItem({ item, onSelectStock }) {
                 {tagText}
               </span>
             )}
-            <span className="inline-flex items-center gap-1 shrink-0 text-slate-500 dark:text-slate-400">
-              <Clock className="w-3 h-3" aria-hidden="true" />
+            <span className="inline-flex items-center gap-0.5 sm:gap-1 shrink-0 text-slate-500 dark:text-slate-400">
+              <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3" aria-hidden="true" />
               <span>{formatRelativeTimeId(item.published_at || item.publishedAt)}</span>
             </span>
           </div>
@@ -89,27 +90,27 @@ function NewsCardItem({ item, onSelectStock }) {
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
-              className={`block text-[13px] font-bold leading-snug text-slate-950 dark:text-white hover:underline rounded-sm ${FOCUS_RING}`}
+              className={`block text-xs sm:text-[13px] font-bold leading-snug text-slate-950 dark:text-white hover:underline rounded-sm ${FOCUS_RING}`}
             >
-              <span className="line-clamp-2">{item.title}</span>
+              <span className="line-clamp-3 sm:line-clamp-2">{item.title}</span>
             </a>
           ) : (
-            <p className="line-clamp-2 text-[13px] font-bold leading-snug text-slate-950 dark:text-white">
+            <p className="line-clamp-3 sm:line-clamp-2 text-xs sm:text-[13px] font-bold leading-snug text-slate-950 dark:text-white">
               {item.title}
             </p>
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-xs pt-0.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <PublisherLogo source={item.source} className="w-4 h-4" />
+        <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-xs pt-0.5">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <PublisherLogo source={item.source} className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span className="truncate font-medium text-slate-700 dark:text-slate-300">
               {item.source || "Media finansial"}
             </span>
           </div>
 
-          <span className={`inline-flex items-center gap-1 shrink-0 font-semibold ${sentimentColor}`}>
-            <SentimentIcon className="w-3.5 h-3.5" aria-hidden="true" />
+          <span className={`inline-flex items-center gap-0.5 sm:gap-1 shrink-0 font-semibold ${sentimentColor}`}>
+            <SentimentIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
             <span>{label}</span>
           </span>
         </div>
@@ -259,7 +260,7 @@ export default function MoversAndMacroNewsSection({
         ) : filtered.length === 0 ? (
           <EmptyFrame>Tidak ada berita pada kombinasi kategori dan sentimen ini.</EmptyFrame>
         ) : (
-          <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <ul className="grid grid-cols-2 gap-2.5 sm:gap-3">
             {visible.map((item, idx) => (
               <NewsCardItem
                 key={item.id || `${item.title}-${startIndex + idx}`}

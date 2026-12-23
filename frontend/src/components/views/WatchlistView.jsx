@@ -1,13 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import {
   ArrowRight,
+  Bookmark,
   Layers,
-  Star,
+  LogIn,
+  Plus,
+  UserPlus,
   X,
 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { useWatchlist } from "@/lib/watchlist";
 import { fetchIdx80Catalog } from "@/lib/api";
+import { IconStack } from "@/components/ui/reui-icon-stack";
 import QuickSearchAddBar from "@/components/watchlist/QuickSearchAddBar";
 import WatchlistStockCard from "@/components/watchlist/WatchlistStockCard";
 
@@ -21,6 +26,7 @@ export default function WatchlistView({
   onBrowseCatalog,
   onCompareStocks,
 }) {
+  const { isLoading: isAuthLoading, openAuthModal } = useAuth();
   const {
     watchlistSymbols,
     watchlistItems,
@@ -132,9 +138,60 @@ export default function WatchlistView({
     [watchlistSymbols]
   );
 
+  const starterSymbols = useMemo(() => {
+    const preferred = ["BBCA", "BMRI", "BBRI", "TLKM"];
+    const available = new Set(catalog.map((c) => c.symbol));
+    return preferred.filter((sym) => available.has(sym));
+  }, [catalog]);
+
   const isInitialLoading =
     (isAuthenticated && watchlistLoading && watchedStocks.length === 0) ||
-    (!isAuthenticated && catalogLoading && watchedStocks.length === 0);
+    (isAuthenticated && catalogLoading && watchedStocks.length === 0);
+
+  if (!isAuthLoading && !isAuthenticated) {
+    return (
+      <div className="w-full min-h-[calc(100vh-12rem)] flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md flex flex-col items-center text-center gap-6">
+          <div className="flex flex-col items-center gap-4">
+            <IconStack aria-hidden="true" className="h-28 w-24">
+              <Bookmark
+                className="w-6 h-6 text-slate-900 dark:text-white"
+                aria-hidden="true"
+              />
+            </IconStack>
+
+            <div className="space-y-1.5">
+              <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
+                Watchlist Saham
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 leading-relaxed max-w-sm">
+                Masuk atau buat akun terlebih dahulu untuk menyimpan dan memantau daftar emiten pilihan Anda di semua perangkat.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => openAuthModal("login")}
+              className="min-h-[38px] px-4 rounded-lg bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-zinc-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            >
+              <LogIn className="w-4 h-4" aria-hidden="true" />
+              <span>Login</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openAuthModal("register")}
+              className="min-h-[38px] px-4 rounded-lg border border-slate-300 text-slate-900 hover:bg-slate-100 dark:border-white/20 dark:text-white dark:hover:bg-white/[0.08] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            >
+              <UserPlus className="w-4 h-4" aria-hidden="true" />
+              <span>Daftar</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-[75vh] pb-20 space-y-5">
@@ -192,31 +249,93 @@ export default function WatchlistView({
           </AnimatePresence>
         </div>
       ) : (
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl border border-dashed border-slate-300 dark:border-white/[0.12] p-6 sm:p-12 text-center bg-slate-50/70 dark:bg-[#0c0e14] max-w-xl mx-auto my-6 sm:my-10"
-        >
-          <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center mx-auto mb-4">
-            <Star className="w-6 h-6" aria-hidden="true" />
+        <div className="max-w-lg mx-auto py-12 sm:py-16 px-2 flex flex-col items-center text-center gap-6">
+          {/* Ilustrasi baris watchlist kosong (minimalis, tanpa card box / tanpa titik status) */}
+          <div
+            aria-hidden="true"
+            className="w-full max-w-[300px] divide-y divide-slate-200/80 dark:divide-white/[0.08] border-y border-slate-200/80 dark:border-white/[0.08]"
+          >
+            <div className="flex items-center justify-between py-2.5 px-1 opacity-75">
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-md bg-slate-200/70 dark:bg-white/[0.07]" />
+                <div className="space-y-1.5 text-left">
+                  <div className="h-2 w-12 rounded-sm bg-slate-300/80 dark:bg-white/[0.14]" />
+                  <div className="h-1.5 w-20 rounded-sm bg-slate-200/80 dark:bg-white/[0.07]" />
+                </div>
+              </div>
+              <div className="space-y-1.5 flex flex-col items-end">
+                <div className="h-2 w-14 rounded-sm bg-slate-300/80 dark:bg-white/[0.12]" />
+                <div className="h-1.5 w-10 rounded-sm bg-slate-200/80 dark:bg-white/[0.06]" />
+              </div>
+            </div>
+            <div className="flex items-center justify-between py-2.5 px-1 opacity-45">
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-md bg-slate-200/70 dark:bg-white/[0.06]" />
+                <div className="space-y-1.5 text-left">
+                  <div className="h-2 w-10 rounded-sm bg-slate-300/80 dark:bg-white/[0.12]" />
+                  <div className="h-1.5 w-24 rounded-sm bg-slate-200/80 dark:bg-white/[0.06]" />
+                </div>
+              </div>
+              <div className="space-y-1.5 flex flex-col items-end">
+                <div className="h-2 w-12 rounded-sm bg-slate-300/80 dark:bg-white/[0.1]" />
+                <div className="h-1.5 w-9 rounded-sm bg-slate-200/80 dark:bg-white/[0.05]" />
+              </div>
+            </div>
+            <div className="flex items-center justify-between py-2.5 px-1 opacity-25">
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-md bg-slate-200/70 dark:bg-white/[0.05]" />
+                <div className="space-y-1.5 text-left">
+                  <div className="h-2 w-14 rounded-sm bg-slate-300/80 dark:bg-white/[0.1]" />
+                  <div className="h-1.5 w-16 rounded-sm bg-slate-200/80 dark:bg-white/[0.05]" />
+                </div>
+              </div>
+              <div className="space-y-1.5 flex flex-col items-end">
+                <div className="h-2 w-11 rounded-sm bg-slate-300/80 dark:bg-white/[0.08]" />
+                <div className="h-1.5 w-8 rounded-sm bg-slate-200/80 dark:bg-white/[0.04]" />
+              </div>
+            </div>
           </div>
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white mb-1.5">
-            Watchlist Anda Masih Kosong
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-zinc-400 mb-6 leading-relaxed">
-            Gunakan bilah pencarian di atas untuk menambahkan emiten secara langsung, atau jelajahi seluruh saham IDX80 melalui Stock Screener.
-          </p>
+
+          <div className="space-y-1.5">
+            <h2 className="text-base sm:text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
+              Belum ada saham yang dipantau
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 leading-relaxed max-w-sm">
+              Cari emiten pada kolom di atas, tambahkan saham populer di bawah, atau jelajahi seluruh daftar IDX80.
+            </p>
+          </div>
+
+          {starterSymbols.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {starterSymbols.map((sym) => {
+                const isPending = pendingSymbols.includes(sym);
+                return (
+                  <button
+                    key={sym}
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => addToWatchlist(sym)}
+                    className="min-h-[34px] px-3 rounded-lg border border-slate-200 dark:border-white/[0.14] text-slate-800 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/[0.07] text-xs font-mono font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{sym}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {onBrowseCatalog && (
             <button
               type="button"
               onClick={onBrowseCatalog}
-              className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-slate-950 text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-2"
+              className="min-h-[38px] px-4 rounded-lg bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-slate-950 text-xs sm:text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2"
             >
               <Layers className="w-4 h-4" aria-hidden="true" />
-              <span>Jelajahi Saham melalui Screener</span>
+              <span>Buka Stock Screener</span>
             </button>
           )}
-        </motion.div>
+        </div>
       )}
 
       {/* Floating Comparison Bar (FR-WCH-005): Kirim 2-4 Saham ke /komparasi */}
