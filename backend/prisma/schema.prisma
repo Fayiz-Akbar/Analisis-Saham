@@ -89,6 +89,7 @@ model User {
   // Relations
   watchlists            Watchlist[]
   aiAnalysisLogs        AiAnalysisLog[]
+  aiChatThreads         AiChatThread[]
   portfolioTransactions PortfolioTransaction[]
   virtualTransactions     VirtualTransaction[]
   virtualHoldings         VirtualHolding[]
@@ -241,6 +242,22 @@ model AiAnalysisLog {
   @@index([symbol])
   @@index([createdAt])
   @@map("ai_analysis_logs")
+}
+
+model AiChatThread {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  title          String   @default("New chat") @db.VarChar(120)
+  isPinned       Boolean  @default(false) @map("is_pinned")
+  contextSymbols String[] @default([]) @map("context_symbols")
+  messages       Json     @default("[]")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isPinned, updatedAt])
+  @@map("ai_chat_threads")
 }
 
 model ApiCache {

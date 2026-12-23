@@ -2,7 +2,10 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import * as aiController from "../controllers/aiController.js";
 import { postAiMarketAnalysis } from "../controllers/marketSentimentController.js";
-import { optionalAuthenticateToken } from "../middleware/authMiddleware.js";
+import {
+  authenticateToken,
+  optionalAuthenticateToken,
+} from "../middleware/authMiddleware.js";
 import { aiTutorRateLimiter } from "../middleware/rateLimitMiddleware.js";
 
 const router = Router();
@@ -51,13 +54,37 @@ router.post(
 
 /**
  * POST /api/ai/assistant
- * AI Financial Assistant berbasis 4 Pilar Context Data Bucket (News, Fundamentals, Price Dynamics, Market)
+ * AI Financial Assistant berbasis 4 Pilar Context Data Bucket (wajib autentikasi JWT)
  */
 router.post(
   "/assistant",
-  optionalAuthenticateToken,
+  authenticateToken,
   aiTutorRateLimiter,
   aiController.askFinancialAssistant
+);
+
+/**
+ * CRUD Riwayat Percakapan AI Financial Assistant per Akun (PostgreSQL, wajib JWT)
+ */
+router.get(
+  "/assistant/threads",
+  authenticateToken,
+  aiController.listAssistantThreads
+);
+router.post(
+  "/assistant/threads",
+  authenticateToken,
+  aiController.createAssistantThread
+);
+router.patch(
+  "/assistant/threads/:threadId",
+  authenticateToken,
+  aiController.updateAssistantThread
+);
+router.delete(
+  "/assistant/threads/:threadId",
+  authenticateToken,
+  aiController.deleteAssistantThread
 );
 
 /**

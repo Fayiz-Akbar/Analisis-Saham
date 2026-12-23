@@ -12,10 +12,7 @@ import AiAssistantSidebar, { AssistantStockLogo } from "./AiAssistantSidebar";
 import AiAssistantHeroShowcase from "./AiAssistantHeroShowcase";
 
 const LEGACY_ASSISTANT_STORAGE_KEY = "investpedia_ai_financial_assistant_threads_v1";
-const ASSISTANT_STORAGE_PREFIX = "investpedia_ai_financial_assistant_threads_v2_";
-
-const getAssistantStorageKey = (ownerKey) =>
-  ownerKey ? `${ASSISTANT_STORAGE_PREFIX}${ownerKey}` : null;
+const LEGACY_ASSISTANT_STORAGE_PREFIX = "investpedia_ai_financial_assistant_threads_v2_";
 
 const ASSISTANT_PLATFORMS = [
   { label: "Analisis Lengkap", icon: "spark" },
@@ -37,8 +34,9 @@ const ASSISTANT_PROMPTS = [
   "Jelaskan dinamika harga dan volatilitas TLKM dalam 3 bulan terakhir...",
 ];
 
-const createAssistantThread = (contextSymbols = []) => ({
-  id: `aifa-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+const createDraftThread = (contextSymbols = []) => ({
+  id: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+  isDraft: true,
   title: "New chat",
   isPinned: false,
   contextSymbols: Array.isArray(contextSymbols) ? contextSymbols : [],
@@ -46,50 +44,22 @@ const createAssistantThread = (contextSymbols = []) => ({
   updatedAt: new Date().toISOString(),
 });
 
-const loadAssistantThreads = (ownerKey) => {
-  if (typeof window === "undefined") return [];
-  const storageKey = getAssistantStorageKey(ownerKey);
-  if (!storageKey) return [];
-  try {
-    // Hapus kunci global lama (sebelum login) agar tidak pernah terbawa ke akun baru
-    localStorage.removeItem(LEGACY_ASSISTANT_STORAGE_KEY);
-    const raw = localStorage.getItem(storageKey);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed)
-      ? parsed.slice(0, 30).map((t) => ({
-          ...t,
-          isPinned: Boolean(t.isPinned),
-          contextSymbols: Array.isArray(t.contextSymbols) ? t.contextSymbols : [],
-          messages: Array.isArray(t.messages) ? t.messages : [],
-        }))
-      : [];
-  } catch {
-    return [];
-  }
-};
-
-const saveAssistantThreads = (ownerKey, threads = []) => {
+const cleanupLegacyLocalThreads = (ownerKey) => {
   if (typeof window === "undefined") return;
-  const storageKey = getAssistantStorageKey(ownerKey);
-  if (!storageKey) return;
   try {
-    const bounded = (threads || []).slice(0, 30).map((t) => ({
-      ...t,
-      messages: Array.isArray(t.messages) ? t.messages.slice(-60) : [],
-    }));
-    localStorage.setItem(storageKey, JSON.stringify(bounded));
+    localStorage.removeItem(LEGACY_ASSISTANT_STORAGE_KEY);
+    if (ownerKey) {
+      localStorage.removeItem(`${LEGACY_ASSISTANT_STORAGE_PREFIX}${ownerKey}`);
+    }
   } catch {
-    // Abaikan jika kuota penyimpanan penuh
+    // Abaikan kegagalan akses localStorage
   }
 };
 
 function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
   const activeInvestorProfile =
     user?.investorProfile === "EXPERIENCED" ? "EXPERIENCED" : "BEGINNER";
-  const [threads, setThreads] = useState(() => {
-    const stored = loadAssistantThreads(ownerKey);
-    return stored.length > 0 ? stored : [createAssistantThread()];
-  });
+  const [threads, setThreads] = useState(() => [createDraftThread()]);
   const [activeThreadId, setActiveThreadId] = useState(() => threads[0]?.id || null);
   const [stocksCatalog, setStocksCatalog] = useState([]);
   const [isAsking, setIsAsking] = useState(false);
@@ -106,9 +76,37 @@ function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
     chatEndRef.current?.scrollIntoView({ behavior, block: "end" });
   }, []);
 
+  // Muat riwayat percakapan dari database PostgreSQL agar sinkron lintas perangkat
   useEffect(() => {
-    saveAssistantThreads(ownerKey, threads);
-  }, [ownerKey, threads]);
+    cleanupLegacyLocalThreads(ownerKey);
+    const controller = new AbortController();
+    aiTutorApi
+      .listAssistantThreads({ signal: controller.signal })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const dbThreads = Array.isArray(res?.data?.threads)
+          ? res.data.threads.map((t) => ({
+              ...t,
+              isDraft: false,
+              isPinned: Boolean(t.isPinned),
+              contextSymbols: Array.isArray(t.contextSymbols) ? t.contextSymbols : [],
+              messages: Array.isArray(t.messages) ? t.messages : [],
+            }))
+          : [];
+        if (dbThreads.length > 0) {
+          setThreads(dbThreads);
+          setActiveThreadId(dbThreads[0].id);
+        } else {
+          const fresh = createDraftThread();
+          setThreads([fresh]);
+          setActiveThreadId(fresh.id);
+        }
+      })
+      .catch(() => {
+        // Pertahankan draft lokal jika sementara gagal memuat
+      });
+    return () => controller.abort();
+  }, [ownerKey]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -187,73 +185,118 @@ function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
   );
 
   const handleCreateThread = useCallback(() => {
-    const fresh = createAssistantThread([]);
-    setThreads((prev) => [fresh, ...prev].slice(0, 30));
-    setActiveThreadId(fresh.id);
+    setThreads((prev) => {
+      const existingEmptyDraft = prev.find((t) => t.isDraft && t.messages.length === 0);
+      if (existingEmptyDraft) {
+        setActiveThreadId(existingEmptyDraft.id);
+        return prev;
+      }
+      const fresh = createDraftThread([]);
+      setActiveThreadId(fresh.id);
+      return [fresh, ...prev].slice(0, 30);
+    });
   }, []);
 
   const handleDeleteThread = useCallback(
     (targetId) => {
+      const target = threads.find((t) => t.id === targetId);
       setThreads((prev) => {
         const remaining = prev.filter((t) => t.id !== targetId);
         if (remaining.length === 0) {
-          const fresh = createAssistantThread([]);
+          const fresh = createDraftThread([]);
           setActiveThreadId(fresh.id);
           return [fresh];
         }
         if (activeThreadId === targetId) setActiveThreadId(remaining[0].id);
         return remaining;
       });
+      if (target && !target.isDraft) {
+        aiTutorApi.deleteAssistantThread(targetId).catch(() => {});
+      }
     },
-    [activeThreadId]
+    [activeThreadId, threads]
   );
 
-  const handleRenameThread = useCallback((targetId, nextTitle) => {
-    const cleaned = String(nextTitle || "").trim().slice(0, 80);
-    if (!cleaned) return;
-    setThreads((prev) =>
-      prev.map((t) => (t.id === targetId ? { ...t, title: cleaned } : t))
-    );
-  }, []);
+  const handleRenameThread = useCallback(
+    (targetId, nextTitle) => {
+      const cleaned = String(nextTitle || "").trim().slice(0, 80);
+      if (!cleaned) return;
+      const target = threads.find((t) => t.id === targetId);
+      setThreads((prev) =>
+        prev.map((t) => (t.id === targetId ? { ...t, title: cleaned } : t))
+      );
+      if (target && !target.isDraft) {
+        aiTutorApi.updateAssistantThread(targetId, { title: cleaned }).catch(() => {});
+      }
+    },
+    [threads]
+  );
 
-  const handleTogglePinThread = useCallback((targetId) => {
-    setThreads((prev) =>
-      prev.map((t) => (t.id === targetId ? { ...t, isPinned: !t.isPinned } : t))
-    );
-  }, []);
+  const handleTogglePinThread = useCallback(
+    (targetId) => {
+      const target = threads.find((t) => t.id === targetId);
+      if (!target) return;
+      const nextPinned = !target.isPinned;
+      setThreads((prev) =>
+        prev.map((t) => (t.id === targetId ? { ...t, isPinned: nextPinned } : t))
+      );
+      if (!target.isDraft) {
+        aiTutorApi
+          .updateAssistantThread(targetId, { isPinned: nextPinned })
+          .catch(() => {});
+      }
+    },
+    [threads]
+  );
 
   const handleAddSymbol = useCallback(
     (symbol) => {
       const sym = String(symbol || "").trim().toUpperCase();
       if (!sym || !activeThreadKey) return;
+      let nextSymbols = null;
+      const isDraft = Boolean(activeThread?.isDraft);
       setThreads((prev) =>
         prev.map((t) => {
           if (t.id !== activeThreadKey) return t;
           const cur = Array.isArray(t.contextSymbols) ? t.contextSymbols : [];
           if (cur.includes(sym) || cur.length >= 4) return t;
-          return { ...t, contextSymbols: [...cur, sym] };
+          nextSymbols = [...cur, sym];
+          return { ...t, contextSymbols: nextSymbols };
         })
       );
+      if (!isDraft && nextSymbols) {
+        aiTutorApi
+          .updateAssistantThread(activeThreadKey, { contextSymbols: nextSymbols })
+          .catch(() => {});
+      }
     },
-    [activeThreadKey]
+    [activeThread?.isDraft, activeThreadKey]
   );
 
   const handleRemoveSymbol = useCallback(
     (symbol) => {
       const sym = String(symbol || "").trim().toUpperCase();
       if (!sym || !activeThreadKey) return;
+      let nextSymbols = null;
+      const isDraft = Boolean(activeThread?.isDraft);
       setThreads((prev) =>
         prev.map((t) => {
           if (t.id !== activeThreadKey) return t;
           const cur = Array.isArray(t.contextSymbols) ? t.contextSymbols : [];
+          nextSymbols = cur.filter((item) => item !== sym);
           return {
             ...t,
-            contextSymbols: cur.filter((item) => item !== sym),
+            contextSymbols: nextSymbols,
           };
         })
       );
+      if (!isDraft && nextSymbols) {
+        aiTutorApi
+          .updateAssistantThread(activeThreadKey, { contextSymbols: nextSymbols })
+          .catch(() => {});
+      }
     },
-    [activeThreadKey]
+    [activeThread?.isDraft, activeThreadKey]
   );
 
   const handleSubmitPrompt = useCallback(
@@ -261,12 +304,13 @@ function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
       const q = String(prompt || "").trim();
       if (!q || isAsking || !activeThread) return;
 
-      const threadId = activeThread.id;
+      const localThreadId = activeThread.id;
+      const persistedThreadId = activeThread.isDraft ? null : activeThread.id;
       const userMsg = createChatMessage({ role: "user", text: q });
 
       setThreads((prev) =>
         prev.map((t) =>
-          t.id === threadId
+          t.id === localThreadId
             ? {
                 ...t,
                 title: t.messages.length === 0 ? q.slice(0, 56) : t.title,
@@ -289,51 +333,71 @@ function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
           focusMode: platform || "Analisis Lengkap",
           responseStyle: model || "Ringkas",
           investorProfile: activeInvestorProfile,
+          threadId: persistedThreadId,
+          autoSaveThread: true,
         });
         const data = res?.data;
-        const pillars = Array.isArray(data?.context?.activePillars)
-          ? data.context.activePillars.map((p) => ({ heading: p }))
-          : [];
-        const stocksAnalyzed = Array.isArray(data?.context?.stocksAnalyzed)
-          ? data.context.stocksAnalyzed
-          : [];
+        const savedThread = data?.thread || null;
 
-        const replyMsg = createChatMessage({
-          role: "assistant",
-          text:
-            data?.answer ||
-            "Analisis berhasil disusun berdasarkan Context Data Bucket Investpedia.",
-          sources: pillars,
-          stocksAnalyzed,
-          disclaimer: data?.disclaimer || null,
-          source: data?.source || null,
-          model: data?.model || null,
-          guardrailTriggered: Boolean(data?.guardrailTriggered),
-          trace: Array.isArray(data?.trace) ? data.trace : [],
-          widgets: Array.isArray(data?.widgets) ? data.widgets : [],
-        });
+        if (savedThread?.id) {
+          const normalizedSaved = {
+            ...savedThread,
+            isDraft: false,
+            isPinned: Boolean(savedThread.isPinned),
+            contextSymbols: Array.isArray(savedThread.contextSymbols)
+              ? savedThread.contextSymbols
+              : [],
+            messages: Array.isArray(savedThread.messages) ? savedThread.messages : [],
+          };
+          setThreads((prev) =>
+            prev.map((t) => (t.id === localThreadId ? normalizedSaved : t))
+          );
+          setActiveThreadId(normalizedSaved.id);
+        } else {
+          const pillars = Array.isArray(data?.context?.activePillars)
+            ? data.context.activePillars.map((p) => ({ heading: p }))
+            : [];
+          const stocksAnalyzed = Array.isArray(data?.context?.stocksAnalyzed)
+            ? data.context.stocksAnalyzed
+            : [];
 
-        const resolvedTickers = stocksAnalyzed
-          .map((s) => s.symbol)
-          .filter(Boolean);
+          const replyMsg = createChatMessage({
+            role: "assistant",
+            text:
+              data?.answer ||
+              "Analisis berhasil disusun berdasarkan Context Data Bucket Investpedia.",
+            sources: pillars,
+            stocksAnalyzed,
+            disclaimer: data?.disclaimer || null,
+            source: data?.source || null,
+            model: data?.model || null,
+            guardrailTriggered: Boolean(data?.guardrailTriggered),
+            trace: Array.isArray(data?.trace) ? data.trace : [],
+            widgets: Array.isArray(data?.widgets) ? data.widgets : [],
+          });
 
-        setThreads((prev) =>
-          prev.map((t) => {
-            if (t.id !== threadId) return t;
-            const mergedSyms = [...(t.contextSymbols || [])];
-            for (const sym of resolvedTickers) {
-              if (!mergedSyms.includes(sym) && mergedSyms.length < 4) {
-                mergedSyms.push(sym);
+          const resolvedTickers = stocksAnalyzed
+            .map((s) => s.symbol)
+            .filter(Boolean);
+
+          setThreads((prev) =>
+            prev.map((t) => {
+              if (t.id !== localThreadId) return t;
+              const mergedSyms = [...(t.contextSymbols || [])];
+              for (const sym of resolvedTickers) {
+                if (!mergedSyms.includes(sym) && mergedSyms.length < 4) {
+                  mergedSyms.push(sym);
+                }
               }
-            }
-            return {
-              ...t,
-              contextSymbols: mergedSyms,
-              messages: [...t.messages, replyMsg],
-              updatedAt: replyMsg.createdAt,
-            };
-          })
-        );
+              return {
+                ...t,
+                contextSymbols: mergedSyms,
+                messages: [...t.messages, replyMsg],
+                updatedAt: replyMsg.createdAt,
+              };
+            })
+          );
+        }
       } catch (err) {
         const errMsg = createChatMessage({
           role: "assistant",
@@ -343,7 +407,7 @@ function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
         });
         setThreads((prev) =>
           prev.map((t) =>
-            t.id === threadId
+            t.id === localThreadId
               ? {
                   ...t,
                   messages: [...t.messages, errMsg],
