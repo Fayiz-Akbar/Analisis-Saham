@@ -24,7 +24,7 @@ function InlineMarkdownText({ text }) {
           return (
             <code
               key={idx}
-              className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#1b1e28] font-mono text-[11px] text-slate-900 dark:text-slate-100"
+              className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#1b1e28] font-mono text-sm text-slate-900 dark:text-slate-100"
             >
               {tok.value}
             </code>
@@ -44,6 +44,7 @@ export default function AiChatMessageItem({
   onSelectStock = null,
   assistantName = "Investpedia Tutor",
   showContextPills = true,
+  compactHeader = false,
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -66,7 +67,7 @@ export default function AiChatMessageItem({
   if (isUser) {
     return (
       <div className="flex flex-col items-end gap-1">
-        <div className="max-w-[85%] sm:max-w-[74%] rounded-2xl rounded-br-sm bg-slate-950 text-white dark:bg-white dark:text-slate-950 px-4 py-2.5 text-xs sm:text-sm leading-relaxed whitespace-pre-line space-y-1.5">
+        <div className="max-w-[85%] sm:max-w-[74%] rounded-2xl rounded-br-sm bg-slate-950 text-white dark:bg-white dark:text-slate-950 px-4 py-2.5 text-[15px] sm:text-base leading-relaxed whitespace-pre-line space-y-1.5">
           <div>{message.text}</div>
           {attachments.length > 0 && (
             <div className="flex flex-wrap gap-1 pt-1 border-t border-white/15 dark:border-black/15">
@@ -81,11 +82,30 @@ export default function AiChatMessageItem({
             </div>
           )}
         </div>
-        {timeLabel && (
-          <span className="text-[10px] font-mono tabular-nums text-slate-400 dark:text-slate-500 px-1">
-            {timeLabel}
-          </span>
-        )}
+        <div className="flex items-center gap-2 px-1">
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="min-h-[24px] px-1.5 rounded-md text-[11px] font-medium text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] inline-flex items-center gap-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          >
+            {copied ? (
+              <>
+                <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <span>Tersalin</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3 h-3" aria-hidden="true" />
+                <span>Salin</span>
+              </>
+            )}
+          </button>
+          {timeLabel && (
+            <span className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
+              {timeLabel}
+            </span>
+          )}
+        </div>
       </div>
     );
   }
@@ -116,51 +136,55 @@ export default function AiChatMessageItem({
 
   return (
     <div className="flex items-start gap-3">
-      <div
-        aria-hidden="true"
-        className="w-7 h-7 rounded-lg bg-[#e3252f] text-white font-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5"
-      >
-        IP
-      </div>
-
-      <div className="flex-1 min-w-0 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-bold text-slate-950 dark:text-white">
-              {assistantName}
-            </span>
-            {sourceBadge && (
-              <span
-                className={`px-1.5 py-0.5 rounded border text-[10px] font-mono font-semibold ${sourceBadge.className}`}
-              >
-                {sourceBadge.label}
-              </span>
-            )}
-            {timeLabel && (
-              <span className="font-mono tabular-nums text-[11px] text-slate-400 dark:text-slate-500">
-                {timeLabel}
-              </span>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="min-h-[28px] px-2 rounded text-[11px] font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1a1d24] inline-flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
-          >
-            {copied ? (
-              <>
-                <Check className="w-3 h-3 text-emerald-600 dark:text-[#34d399]" aria-hidden="true" />
-                <span>Tersalin</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3 h-3" aria-hidden="true" />
-                <span>Salin</span>
-              </>
-            )}
-          </button>
+      {!compactHeader && (
+        <div
+          aria-hidden="true"
+          className="w-7 h-7 rounded-lg bg-[#e3252f] text-white font-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5"
+        >
+          IP
         </div>
+      )}
+
+      <div className="flex-1 min-w-0 space-y-2.5">
+        {!compactHeader && (
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-bold text-slate-950 dark:text-white">
+                {assistantName}
+              </span>
+              {sourceBadge && (
+                <span
+                  className={`px-1.5 py-0.5 rounded border text-[10px] font-mono font-semibold ${sourceBadge.className}`}
+                >
+                  {sourceBadge.label}
+                </span>
+              )}
+              {timeLabel && (
+                <span className="font-mono tabular-nums text-[11px] text-slate-400 dark:text-slate-500">
+                  {timeLabel}
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="min-h-[28px] px-2 rounded text-[11px] font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1a1d24] inline-flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-3 h-3 text-emerald-600 dark:text-[#34d399]" aria-hidden="true" />
+                  <span>Tersalin</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3" aria-hidden="true" />
+                  <span>Salin</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
 
         {Array.isArray(message.trace) && message.trace.length > 0 && (
           <div className="pt-0.5 pb-1">
@@ -172,13 +196,13 @@ export default function AiChatMessageItem({
           </div>
         )}
 
-        <div className="space-y-2.5 text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+        <div className="space-y-3 text-base sm:text-[17px] text-slate-800 dark:text-slate-200 leading-[1.72]">
           {blocks.map((block, idx) => {
             if (block.type === "heading") {
               return (
                 <h4
                   key={idx}
-                  className="text-xs sm:text-sm font-bold text-slate-950 dark:text-white pt-1"
+                  className="text-[17px] sm:text-lg font-bold text-slate-950 dark:text-white pt-2"
                 >
                   <InlineMarkdownText text={block.text} />
                 </h4>
@@ -188,7 +212,7 @@ export default function AiChatMessageItem({
               return (
                 <pre
                   key={idx}
-                  className="rounded-xl bg-slate-50 dark:bg-[#12151e] border border-slate-200 dark:border-[#262b38] px-3.5 py-2.5 font-mono text-xs text-slate-950 dark:text-white overflow-x-auto whitespace-pre-wrap"
+                  className="rounded-xl bg-slate-50 dark:bg-[#12151e] border border-slate-200 dark:border-[#262b38] px-3.5 py-2.5 font-mono text-sm text-slate-950 dark:text-white overflow-x-auto whitespace-pre-wrap"
                 >
                   <code>{block.text}</code>
                 </pre>
@@ -280,6 +304,12 @@ export default function AiChatMessageItem({
               </>
             )}
           </button>
+
+          {compactHeader && timeLabel && (
+            <span className="font-mono tabular-nums text-[11px] text-slate-400 dark:text-zinc-500">
+              {timeLabel}
+            </span>
+          )}
         </div>
 
         {message.disclaimer && (

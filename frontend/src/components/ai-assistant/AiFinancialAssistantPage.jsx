@@ -85,6 +85,16 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
   const [isAsking, setIsAsking] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const chatEndRef = useRef(null);
+  const chatScrollRef = useRef(null);
+
+  const scrollToBottom = useCallback((behavior = "smooth") => {
+    const el = chatScrollRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior });
+      return;
+    }
+    chatEndRef.current?.scrollIntoView({ behavior, block: "end" });
+  }, []);
 
   useEffect(() => {
     saveAssistantThreads(threads);
@@ -258,6 +268,10 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
       );
 
       setIsAsking(true);
+      window.requestAnimationFrame(() => {
+        scrollToBottom("smooth");
+        window.setTimeout(() => scrollToBottom("smooth"), 80);
+      });
       try {
         const res = await aiTutorApi.askAssistant({
           question: q,
@@ -330,17 +344,23 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
         );
       } finally {
         setIsAsking(false);
-        window.setTimeout(
-          () => chatEndRef.current?.scrollIntoView({ behavior: "smooth" }),
-          60
-        );
+        window.requestAnimationFrame(() => {
+          scrollToBottom("smooth");
+          window.setTimeout(() => scrollToBottom("smooth"), 80);
+        });
       }
     },
-    [activeContextSymbols, activeInvestorProfile, activeThread, isAsking]
+    [activeContextSymbols, activeInvestorProfile, activeThread, isAsking, scrollToBottom]
   );
 
   const messages = activeThread?.messages || [];
   const hasMessages = messages.length > 0;
+
+  useEffect(() => {
+    if (!hasMessages) return;
+    const raf = window.requestAnimationFrame(() => scrollToBottom("smooth"));
+    return () => window.cancelAnimationFrame(raf);
+  }, [hasMessages, messages.length, isAsking, scrollToBottom]);
 
   return (
     <div className="w-full h-[calc(100vh-6.75rem)] min-h-[540px] flex bg-white dark:bg-[#0a0b0e] overflow-hidden">
@@ -448,8 +468,8 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
         ) : (
           /* State Aktif: Pesan scroll independen di tengah + PromptComposer di bawah */
           <>
-            <div className="flex-1 min-h-0 overflow-y-auto">
-              <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+            <div ref={chatScrollRef} className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6">
+              <div className="max-w-[840px] mx-auto py-6 space-y-6">
                 {messages.map((msg) => (
                   <AiChatMessageItem
                     key={msg.id}
@@ -457,17 +477,12 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
                     onSelectStock={onSelectStock}
                     assistantName="AI Financial Assistant"
                     showContextPills={false}
+                    compactHeader
                   />
                 ))}
 
                 {isAsking && (
-                  <div className="flex items-start gap-3">
-                    <div
-                      aria-hidden="true"
-                      className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5"
-                    >
-                      AI
-                    </div>
+                  <div className="flex items-start">
                     <div className="flex-1 min-w-0 pt-0.5">
                       <ThinkingState
                         isWorking
