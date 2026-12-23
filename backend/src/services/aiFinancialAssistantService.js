@@ -17,7 +17,7 @@ import {
 } from "./aiTutorService.js";
 
 export const AI_ASSISTANT_DISCLAIMER =
-  "Analisis ini disusun oleh AI Financial Assistant berdasarkan Context Data Bucket aktual (berita, fundamental, dinamika harga, dan pasar) untuk edukasi, bukan rekomendasi beli atau jual saham.";
+  "Analisis ini disusun oleh AI Financial Assistant berdasarkan Context Data aktual (berita, fundamental, dinamika harga, dan pasar) untuk edukasi, bukan rekomendasi beli atau jual saham.";
 
 const SPECULATIVE_REQUEST_PATTERN =
   /\b(saham apa yang harus dibeli|rekomendasi saham beli|rekomendasi beli|rekomendasi jual|sinyal beli|sinyal jual|besok naik atau turun|target harga pasti|prediksi harga pasti|jaminan untung|jaminan profit|pompom|borong saham apa|beli atau jual sekarang|all[\s-]?in saham|saham paling cuan besok)\b/i;
