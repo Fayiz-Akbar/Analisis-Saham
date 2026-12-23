@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { Suspense, lazy, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import {
   formatChatTime,
@@ -6,7 +6,10 @@ import {
   parseMarkdownBlocks,
 } from "../../utils/aiChatHelpers";
 import { ThinkingState } from "@/components/ui/ai-agent-response";
-import AiMessageWidgets from "@/components/ai-assistant/AiMessageWidgets";
+
+const AiMessageWidgets = lazy(
+  () => import("@/components/ai-assistant/AiMessageWidgets")
+);
 
 function InlineMarkdownText({ text }) {
   const tokens = parseInlineTokens(text);
@@ -259,7 +262,9 @@ export default function AiChatMessageItem({
         </div>
 
         {Array.isArray(message.widgets) && message.widgets.length > 0 && (
-          <AiMessageWidgets widgets={message.widgets} />
+          <Suspense fallback={null}>
+            <AiMessageWidgets widgets={message.widgets} />
+          </Suspense>
         )}
 
         {showContextPills && (stocksAnalyzed.length > 0 || sources.length > 0) && (

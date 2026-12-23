@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import {
   MarketOverviewSection,
 } from "@/components/ui/stock-market-tracker-chart";
-import { stocksApi } from "@/services/apiClient";
+import { fetchIdx80Catalog, fetchTickerTape } from "@/lib/api";
 import TopMoversSection from "./TopMoversSection";
 import LatestNewsSection from "./LatestNewsSection";
 import SectorFolderSection from "./SectorFolderSection";
@@ -76,23 +76,20 @@ export default function DashboardView({ onSelectStock, onOpenCategoryTable }) {
       try {
         setIsLoading(true);
 
-        // 1. Ambil data ticker-tape terkini dengan sparkline
-        let tickerMap = new Map();
-        try {
-          const tapeJson = await stocksApi.getTickerTape();
-          if (tapeJson.success && Array.isArray(tapeJson.data)) {
-            tapeJson.data.forEach((item) => tickerMap.set(item.symbol, item));
-          }
-        } catch (e) {
-          console.warn("Gagal fetch ticker-tape:", e);
+        // Muat ticker-tape & katalog 80 saham secara paralel + deduplikasi cache
+        const [tapeList, catalogList] = await Promise.all([
+          fetchTickerTape().catch(() => []),
+          fetchIdx80Catalog().catch(() => []),
+        ]);
+
+        const tickerMap = new Map();
+        if (Array.isArray(tapeList)) {
+          tapeList.forEach((item) => tickerMap.set(item.symbol, item));
         }
 
-        // 2. Ambil seluruh katalog 80 saham IDX80
-        const json = await stocksApi.listStocks({ limit: 80 });
-
-        if (isMounted && json.success && Array.isArray(json.data)) {
+        if (isMounted && Array.isArray(catalogList) && catalogList.length > 0) {
           // Gabungkan data
-          const combined = json.data.map((s) => {
+          const combined = catalogList.map((s) => {
             const tapeItem = tickerMap.get(s.symbol);
             
             // Sparkline mingguan (5 hari bursa riil)

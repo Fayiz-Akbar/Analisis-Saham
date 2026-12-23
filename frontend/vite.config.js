@@ -22,11 +22,17 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            if (id.includes('react-dom') || id.includes('scheduler') || /[\\/]react[\\/]/.test(id)) {
+              return 'vendor-react'
+            }
             if (id.includes('recharts') || id.includes('d3-')) {
               return 'vendor-recharts'
             }
             if (id.includes('lightweight-charts')) {
               return 'vendor-tv-charts'
+            }
+            if (id.includes('gsap')) {
+              return 'vendor-gsap'
             }
             if (id.includes('lucide-react') || id.includes('framer-motion')) {
               return 'vendor-ui'
