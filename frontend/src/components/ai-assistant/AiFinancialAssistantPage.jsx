@@ -11,7 +11,11 @@ import AiChatMessageItem from "@/components/learning/AiChatMessageItem";
 import AiAssistantSidebar, { AssistantStockLogo } from "./AiAssistantSidebar";
 import AiAssistantHeroShowcase from "./AiAssistantHeroShowcase";
 
-const ASSISTANT_STORAGE_KEY = "investpedia_ai_financial_assistant_threads_v1";
+const LEGACY_ASSISTANT_STORAGE_KEY = "investpedia_ai_financial_assistant_threads_v1";
+const ASSISTANT_STORAGE_PREFIX = "investpedia_ai_financial_assistant_threads_v2_";
+
+const getAssistantStorageKey = (ownerKey) =>
+  ownerKey ? `${ASSISTANT_STORAGE_PREFIX}${ownerKey}` : null;
 
 const ASSISTANT_PLATFORMS = [
   { label: "Analisis Lengkap", icon: "spark" },
@@ -42,10 +46,14 @@ const createAssistantThread = (contextSymbols = []) => ({
   updatedAt: new Date().toISOString(),
 });
 
-const loadAssistantThreads = () => {
+const loadAssistantThreads = (ownerKey) => {
   if (typeof window === "undefined") return [];
+  const storageKey = getAssistantStorageKey(ownerKey);
+  if (!storageKey) return [];
   try {
-    const raw = localStorage.getItem(ASSISTANT_STORAGE_KEY);
+    // Hapus kunci global lama (sebelum login) agar tidak pernah terbawa ke akun baru
+    localStorage.removeItem(LEGACY_ASSISTANT_STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed)
       ? parsed.slice(0, 30).map((t) => ({
@@ -60,25 +68,26 @@ const loadAssistantThreads = () => {
   }
 };
 
-const saveAssistantThreads = (threads = []) => {
+const saveAssistantThreads = (ownerKey, threads = []) => {
   if (typeof window === "undefined") return;
+  const storageKey = getAssistantStorageKey(ownerKey);
+  if (!storageKey) return;
   try {
     const bounded = (threads || []).slice(0, 30).map((t) => ({
       ...t,
       messages: Array.isArray(t.messages) ? t.messages.slice(-60) : [],
     }));
-    localStorage.setItem(ASSISTANT_STORAGE_KEY, JSON.stringify(bounded));
+    localStorage.setItem(storageKey, JSON.stringify(bounded));
   } catch {
     // Abaikan jika kuota penyimpanan penuh
   }
 };
 
-export default function AiFinancialAssistantPage({ onSelectStock = null }) {
-  const { user, isAuthenticated, isLoading: isAuthLoading, openAuthModal } = useAuth();
+function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
   const activeInvestorProfile =
     user?.investorProfile === "EXPERIENCED" ? "EXPERIENCED" : "BEGINNER";
   const [threads, setThreads] = useState(() => {
-    const stored = loadAssistantThreads();
+    const stored = loadAssistantThreads(ownerKey);
     return stored.length > 0 ? stored : [createAssistantThread()];
   });
   const [activeThreadId, setActiveThreadId] = useState(() => threads[0]?.id || null);
@@ -98,8 +107,8 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
   }, []);
 
   useEffect(() => {
-    saveAssistantThreads(threads);
-  }, [threads]);
+    saveAssistantThreads(ownerKey, threads);
+  }, [ownerKey, threads]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -249,10 +258,6 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
 
   const handleSubmitPrompt = useCallback(
     async ({ prompt, platform, model, symbols }) => {
-      if (!isAuthenticated) {
-        openAuthModal("login");
-        return;
-      }
       const q = String(prompt || "").trim();
       if (!q || isAsking || !activeThread) return;
 
@@ -355,7 +360,7 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
         });
       }
     },
-    [activeContextSymbols, activeInvestorProfile, activeThread, isAsking, isAuthenticated, openAuthModal, scrollToBottom]
+    [activeContextSymbols, activeInvestorProfile, activeThread, isAsking, scrollToBottom]
   );
 
   const messages = activeThread?.messages || [];
@@ -366,48 +371,6 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
     const raf = window.requestAnimationFrame(() => scrollToBottom("smooth"));
     return () => window.cancelAnimationFrame(raf);
   }, [hasMessages, messages.length, isAsking, scrollToBottom]);
-
-  if (!isAuthLoading && !isAuthenticated) {
-    return (
-      <div className="w-full h-[calc(100vh-6.75rem)] min-h-[520px] flex items-center justify-center bg-white dark:bg-[#0a0b0e] px-4 py-10">
-        <div className="w-full max-w-md flex flex-col items-center text-center gap-6">
-          <div className="flex flex-col items-center gap-4">
-            <IconStack aria-hidden="true" className="h-28 w-24">
-              <Bot className="w-6 h-6 text-slate-900 dark:text-white" aria-hidden="true" />
-            </IconStack>
-
-            <div className="space-y-1.5">
-              <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
-                AI Financial Assistant
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 leading-relaxed max-w-sm">
-                Masuk atau buat akun terlebih dahulu untuk menganalisis saham IDX dari data fundamental, harga, berita, dan sentimen pasar.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => openAuthModal("login")}
-              className="min-h-[38px] px-4 rounded-lg bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-zinc-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-            >
-              <LogIn className="w-4 h-4" aria-hidden="true" />
-              <span>Login</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openAuthModal("register")}
-              className="min-h-[38px] px-4 rounded-lg border border-slate-300 text-slate-900 hover:bg-slate-100 dark:border-white/20 dark:text-white dark:hover:bg-white/[0.08] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-            >
-              <UserPlus className="w-4 h-4" aria-hidden="true" />
-              <span>Daftar</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="w-full h-[calc(100vh-6.75rem)] min-h-[540px] flex bg-white dark:bg-[#0a0b0e] overflow-hidden">
@@ -593,5 +556,69 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
         )}
       </section>
     </div>
+  );
+}
+
+export default function AiFinancialAssistantPage({ onSelectStock = null }) {
+  const { user, isAuthenticated, isLoading: isAuthLoading, openAuthModal } = useAuth();
+  const ownerKey = isAuthenticated
+    ? String(user?.id || user?.email || "").trim()
+    : "";
+
+  if (isAuthLoading) {
+    return (
+      <div className="w-full h-[calc(100vh-6.75rem)] min-h-[520px] bg-white dark:bg-[#0a0b0e]" />
+    );
+  }
+
+  if (!isAuthenticated || !ownerKey) {
+    return (
+      <div className="w-full h-[calc(100vh-6.75rem)] min-h-[520px] flex items-center justify-center bg-white dark:bg-[#0a0b0e] px-4 py-10">
+        <div className="w-full max-w-md flex flex-col items-center text-center gap-6">
+          <div className="flex flex-col items-center gap-4">
+            <IconStack aria-hidden="true" className="h-28 w-24">
+              <Bot className="w-6 h-6 text-slate-900 dark:text-white" aria-hidden="true" />
+            </IconStack>
+
+            <div className="space-y-1.5">
+              <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
+                AI Financial Assistant
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 leading-relaxed max-w-sm">
+                Masuk atau buat akun terlebih dahulu untuk menganalisis saham IDX dari data fundamental, harga, berita, dan sentimen pasar.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => openAuthModal("login")}
+              className="min-h-[38px] px-4 rounded-lg bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-zinc-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            >
+              <LogIn className="w-4 h-4" aria-hidden="true" />
+              <span>Login</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openAuthModal("register")}
+              className="min-h-[38px] px-4 rounded-lg border border-slate-300 text-slate-900 hover:bg-slate-100 dark:border-white/20 dark:text-white dark:hover:bg-white/[0.08] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            >
+              <UserPlus className="w-4 h-4" aria-hidden="true" />
+              <span>Daftar</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <AiAssistantWorkspace
+      key={ownerKey}
+      ownerKey={ownerKey}
+      user={user}
+      onSelectStock={onSelectStock}
+    />
   );
 }
