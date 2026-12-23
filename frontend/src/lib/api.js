@@ -1,4 +1,4 @@
-import { API_ORIGIN, stocksApi } from "@/services/apiClient";
+import { API_ORIGIN, marketApi, stocksApi } from "@/services/apiClient";
 
 /**
  * Konfigurasi origin API terpusat agar kompatibel dengan development lokal,
@@ -15,6 +15,53 @@ let tickerTapeCache = null;
 let tickerTapeCacheAt = 0;
 let tickerTapeInflight = null;
 const TICKER_TAPE_TTL_MS = 60 * 1000;
+
+const marketSentimentCache = new Map();
+const marketSentimentInflight = new Map();
+const MARKET_SENTIMENT_TTL_MS = 2 * 60 * 1000;
+
+/**
+ * Muat snapshot Market & Sentiment dengan cache memori 2 menit & deduplikasi inflight
+ * agar Dashboard dan halaman Market & Sentiment saling berbagi data tanpa fetch ganda.
+ */
+export async function fetchMarketSentimentSnapshot({
+  period = "1m",
+  index = "IDX80",
+  refresh = false,
+  signal,
+} = {}) {
+  const key = `${index}|${period}`;
+  const cached = marketSentimentCache.get(key);
+
+  if (!refresh && cached && Date.now() - cached.at < MARKET_SENTIMENT_TTL_MS) {
+    return cached.data;
+  }
+
+  let promise = !refresh ? marketSentimentInflight.get(key) : null;
+  if (!promise) {
+    promise = marketApi
+      .getMarketSentiment({ period, index, refresh })
+      .then((res) => {
+        const payload = res?.data || null;
+        if (payload) {
+          marketSentimentCache.set(key, { data: payload, at: Date.now() });
+        }
+        return payload;
+      })
+      .finally(() => {
+        if (marketSentimentInflight.get(key) === promise) {
+          marketSentimentInflight.delete(key);
+        }
+      });
+    marketSentimentInflight.set(key, promise);
+  }
+
+  const data = await promise;
+  if (signal?.aborted) {
+    throw new DOMException("Aborted", "AbortError");
+  }
+  return data;
+}
 
 /**
  * Muat data ticker-tape IDX80 dengan cache memori 60 detik & deduplikasi request

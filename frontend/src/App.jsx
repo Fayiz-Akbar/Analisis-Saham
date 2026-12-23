@@ -796,6 +796,7 @@ export default function App() {
                   <DashboardView
                     onSelectStock={handleSelectFromAnywhere}
                     onOpenCategoryTable={handleOpenCategoryTable}
+                    onOpenMarketSentiment={() => setActiveTab("market")}
                   />
                 )}
 

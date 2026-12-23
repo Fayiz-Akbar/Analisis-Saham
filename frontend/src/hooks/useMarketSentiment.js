@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { marketApi } from "../services/apiClient";
+import { fetchMarketSentimentSnapshot } from "../lib/api";
 
 export function useMarketSentiment({ initialPeriod = "1m", initialIndex = "IHSG" } = {}) {
   const [period, setPeriod] = useState(initialPeriod);
@@ -24,14 +25,15 @@ export function useMarketSentiment({ initialPeriod = "1m", initialIndex = "IHSG"
     const shouldForce = forceRefreshRef.current;
     forceRefreshRef.current = false;
 
-    marketApi
-      .getMarketSentiment(
-        { period, index: domesticIndex, refresh: shouldForce },
-        { signal: controller.signal }
-      )
-      .then((res) => {
+    fetchMarketSentimentSnapshot({
+      period,
+      index: domesticIndex,
+      refresh: shouldForce,
+      signal: controller.signal,
+    })
+      .then((payload) => {
         if (controller.signal.aborted) return;
-        setData(res?.data || null);
+        setData(payload || null);
         setError(null);
         setErrorCode(null);
         setMissingSources([]);

@@ -4,6 +4,7 @@ import {
 } from "@/components/ui/stock-market-tracker-chart";
 import { fetchIdx80Catalog, fetchTickerTape } from "@/lib/api";
 import TopMoversSection from "./TopMoversSection";
+import MarketSentimentSummarySection from "./MarketSentimentSummarySection";
 import LatestNewsSection from "./LatestNewsSection";
 import SectorFolderSection from "./SectorFolderSection";
 
@@ -57,7 +58,11 @@ function generateWatchlistStyleChart(values, width = 280, height = 110) {
   return { linePath, areaPath, gridLevels, padLeft, innerW };
 }
 
-export default function DashboardView({ onSelectStock, onOpenCategoryTable }) {
+export default function DashboardView({
+  onSelectStock,
+  onOpenCategoryTable,
+  onOpenMarketSentiment,
+}) {
   const [stocks, setStocks] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState("ALL");
@@ -217,6 +222,15 @@ export default function DashboardView({ onSelectStock, onOpenCategoryTable }) {
         stocks={stocks}
         isLoading={isLoading}
         onSelectStock={onSelectStock}
+      />
+
+      {/* ========================================================
+          BAGIAN 2.5: RINGKASAN SENTIMEN & KONDISI PASAR IDX80
+          Skor Fear & Greed, sebaran IDX80, sentimen berita 7H, sektor & acuan global
+          ======================================================== */}
+      <MarketSentimentSummarySection
+        onOpenMarketSentiment={onOpenMarketSentiment}
+        onOpenCategoryTable={onOpenCategoryTable}
       />
 
       {/* ========================================================
