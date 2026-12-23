@@ -24,6 +24,7 @@ const AdminDashboardPage = lazy(() => import("./components/admin/AdminDashboardP
 const AdminLoginPage = lazy(() => import("./components/admin/AdminLoginPage"));
 const UserLearningPage = lazy(() => import("./components/learning/UserLearningPage"));
 const AiFinancialAssistantPage = lazy(() => import("./components/ai-assistant/AiFinancialAssistantPage"));
+const AccountSettingsPage = lazy(() => import("./components/settings/AccountSettingsPage"));
 const VirtualTradingPage = lazy(() => import("./components/virtual-trading/VirtualTradingPage"));
 const VirtualPortfolioPage = lazy(() => import("./components/portfolio/VirtualPortfolioPage"));
 const PortfolioHealthPage = lazy(() => import("./components/portfolio/PortfolioHealthPage"));
@@ -50,6 +51,7 @@ const TAB_TO_PATH = {
   dca: "/simulasi/dca",
   learning: "/learn",
   ai: "/ai",
+  settings: "/pengaturan",
   admin: "/admin",
   login: "/login",
 };
@@ -123,6 +125,9 @@ const parseRouteFromLocation = () => {
     };
   }
   if (lowerPath === "/watchlist") return { ...fallback, tab: "watchlist" };
+  if (lowerPath === "/pengaturan" || lowerPath === "/settings") {
+    return { ...fallback, tab: "settings" };
+  }
   if (lowerPath === "/market") return { ...fallback, tab: "market" };
   if (lowerPath === "/komparasi") {
     const rawSyms = params.get("symbols") || "";
@@ -412,6 +417,7 @@ export default function App() {
           : "Learning | Investpedia",
       ai: "AI Assistant | Investpedia",
       admin: "Portal Admin | Investpedia",
+      settings: "Pengaturan Akun | Investpedia",
       login: route.authMode === "register" ? "Daftar Akun | Investpedia" : "Masuk Portal | Investpedia",
       dashboard: "Dashboard Pasar | Investpedia",
       landing: "Investpedia — Analisis Fundamental & Edukasi Saham IDX",
@@ -950,6 +956,8 @@ export default function App() {
                     onSelectStock={handleSelectFromAnywhere}
                   />
                 )}
+
+                {activeTab === "settings" && <AccountSettingsPage />}
                 </Suspense>
               </RouteErrorBoundary>
             </main>

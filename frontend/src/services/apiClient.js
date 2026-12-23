@@ -105,6 +105,7 @@ export const authApi = {
   adminLogin: (data) => apiRequest("/auth/admin/login", { method: "POST", body: data }),
   getMe: (token) => apiRequest("/auth/me", { method: "GET", token }),
   updateProfile: (data) => apiRequest("/auth/me", { method: "PATCH", body: data }),
+  changePassword: (data) => apiRequest("/auth/password", { method: "PATCH", body: data }),
 };
 
 // ==========================================

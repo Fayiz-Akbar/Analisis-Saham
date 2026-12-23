@@ -30,8 +30,18 @@ const loginSchema = z.object({
 });
 
 const updateProfileSchema = z.object({
-  name: z.string().trim().min(2).max(100).optional(),
+  name: z.string().trim().min(2, "Nama minimal 2 karakter").max(100, "Nama maksimal 100 karakter").optional(),
   investorProfile: z.enum(["BEGINNER", "EXPERIENCED"]).optional(),
+});
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Password saat ini wajib diisi"),
+  newPassword: z
+    .string()
+    .min(8, "Password baru minimal 8 karakter")
+    .max(100, "Password baru maksimal 100 karakter")
+    .regex(/[A-Za-z]/, "Password baru wajib mengandung minimal 1 huruf")
+    .regex(/[0-9]/, "Password baru wajib mengandung minimal 1 angka"),
 });
 
 // Payload profil publik yang aman dikirim ke client (tanpa password hash)
@@ -239,15 +249,69 @@ export const updateProfile = async (req, res) => {
         email: true,
         role: true,
         investorProfile: true,
+        createdAt: true,
         updatedAt: true,
       },
     });
 
+    const expiresIn = updatedUser.role === "ADMIN" ? getAdminJwtExpiresIn() : JWT_EXPIRES_IN;
+    const refreshedToken = signToken(updatedUser, expiresIn);
+
     return sendSuccess(res, 200, "Profil pengguna berhasil diperbarui.", {
       user: updatedUser,
+      token: refreshedToken,
     });
   } catch (error) {
     console.error("Update Profile Error:", error);
     return sendError(res, 500, "Gagal memperbarui profil pengguna.");
+  }
+};
+
+/**
+ * Change Password (wajib verifikasi password saat ini)
+ * PATCH /api/auth/password
+ */
+export const changePassword = async (req, res) => {
+  try {
+    const parseResult = changePasswordSchema.safeParse(req.body);
+    if (!parseResult.success) {
+      return sendError(
+        res,
+        400,
+        parseResult.error.errors[0]?.message || "Validasi ubah password gagal",
+        parseResult.error.errors.map((err) => ({ field: err.path.join("."), message: err.message }))
+      );
+    }
+
+    const { currentPassword, newPassword } = parseResult.data;
+
+    const existingUser = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { id: true, passwordHash: true },
+    });
+
+    if (!existingUser) {
+      return sendError(res, 404, "Akun pengguna tidak ditemukan.");
+    }
+
+    const isCurrentValid = await bcrypt.compare(currentPassword, existingUser.passwordHash);
+    if (!isCurrentValid) {
+      return sendError(res, 401, "Password saat ini tidak sesuai.");
+    }
+
+    if (currentPassword === newPassword) {
+      return sendError(res, 400, "Password baru harus berbeda dari password saat ini.");
+    }
+
+    const nextHash = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: req.user.id },
+      data: { passwordHash: nextHash },
+    });
+
+    return sendSuccess(res, 200, "Password berhasil diperbarui.", { updated: true });
+  } catch (error) {
+    console.error("Change Password Error:", error);
+    return sendError(res, 500, "Terjadi kesalahan internal saat memperbarui password.");
   }
 };
