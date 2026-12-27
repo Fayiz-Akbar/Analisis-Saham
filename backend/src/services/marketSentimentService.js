@@ -29,7 +29,10 @@ const COMMODITIES_TTL_MS = 15 * 60 * 1000; // 15 menit (BR-MKT-003)
 const IDX80_HISTORY_TTL_MS = 30 * 60 * 1000; // 30 menit histori 6 bulan IDX80 untuk Fear & Greed historis
 const IDX80_SECTOR_ROTATION_TTL_MS = 30 * 60 * 1000; // 30 menit rotasi sektor multi-rentang (1H-12B)
 const CONTEXT_BUCKET_TTL_MS = 15 * 60 * 1000; // 15 menit Context Data Bucket
-const DEFAULT_GEMINI_MODEL = "gemini-1.5-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite";
+
+const inFlightMarketDashboards = new Map();
+let inFlightSectorRotation = null;
 
 export const GLOBAL_INDEX_DEFINITIONS = [
   {
@@ -509,6 +512,11 @@ export async function getIdx80SectorRotationByPeriod(
   const list = Array.isArray(stockRows) ? stockRows : [];
   if (list.length === 0) return staleData || null;
 
+  if (!forceRefresh && inFlightSectorRotation) {
+    return inFlightSectorRotation;
+  }
+
+  const runRotation = (async () => {
   const stockReturns = [];
   const batchSize = 16;
   for (let i = 0; i < list.length; i += batchSize) {
@@ -639,6 +647,16 @@ export async function getIdx80SectorRotationByPeriod(
   }
 
   return byPeriod;
+  })();
+
+  if (!forceRefresh) {
+    inFlightSectorRotation = runRotation.finally(() => {
+      inFlightSectorRotation = null;
+    });
+    return inFlightSectorRotation;
+  }
+
+  return runRotation;
 }
 
 export function computeIdx80BreadthSectorsAndMovers(stockRows = []) {
@@ -1855,7 +1873,7 @@ export async function getMarketSentimentDashboard({
 } = {}) {
   const targetDomestic =
     index === "IHSG" || index === "^JKSE" ? "^JKSE" : "IDX80";
-  const dashboardCacheKey = `market_sentiment_dashboard_v7:${targetDomestic}:${period}`;
+  const dashboardCacheKey = `market_sentiment_dashboard_v8:${targetDomestic}:${period}`;
 
   // Langkah 2A: Cek cache dasbor terpadu (hanya kembalikan cache bila snapshot sebelumnya lengkap)
   if (!forceRefresh) {
@@ -1876,10 +1894,15 @@ export async function getMarketSentimentDashboard({
     } catch {
       // Lanjut ambil data live jika gagal baca cache
     }
+
+    if (inFlightMarketDashboards.has(dashboardCacheKey)) {
+      return inFlightMarketDashboards.get(dashboardCacheKey);
+    }
   }
 
-  // Langkah 2B: Ambil seluruh kelompok data secara terpisah & paralel
-  const [domesticOverview, historicalSeries, globalIndices, commodities, idx80Rows, rawMacroNews] =
+  const runDashboardPipeline = async () => {
+  // Langkah 2B: Ambil seluruh kelompok data secara terpisah & paralel (termasuk live ticker-tape agar Breadth 80 emiten selalu segar)
+  const [domesticOverview, historicalSeries, globalIndices, commodities, idx80Rows, liveTapeItems, rawMacroNews] =
     await Promise.all([
       MarketDataService.getMarketOverview(period, targetDomestic).catch(() => null),
       fetchIdx80HistoricalSeries({ forceRefresh }).catch(() => []),
@@ -1892,6 +1915,7 @@ export async function getMarketSentimentDashboard({
           orderBy: { symbol: "asc" },
         })
         .catch(() => []),
+      MarketDataService.getTickerTape().catch(() => []),
       NewsService.getMacroGeopoliticalNews({
         maxDays: DAILY_SENTIMENT_WINDOW_DAYS,
         limit: 70,
@@ -1899,7 +1923,32 @@ export async function getMarketSentimentDashboard({
       }).catch(() => []),
     ]);
 
-  const { breadth, sectors: dbSectors, movers } = computeIdx80BreadthSectorsAndMovers(idx80Rows);
+  // Padukan harga harian, OHLC, dan volume live dari Yahoo Finance ke idx80Rows
+  // agar Breadth IDX80 dan total nilai transaksi selalu sinkron antara lokal dan produksi
+  const liveTapeBySymbol = new Map(
+    (Array.isArray(liveTapeItems) ? liveTapeItems : []).map((item) => [item.symbol, item])
+  );
+  const enrichedIdx80Rows = (Array.isArray(idx80Rows) ? idx80Rows : []).map((row) => {
+    const live = liveTapeBySymbol.get(row.symbol);
+    if (!live || !(Number(live.price) > 0)) return row;
+    const prevDp = row.dailyPrice || {};
+    const hasDaily = Number.isFinite(Number(live.dailyChangePercent));
+    return {
+      ...row,
+      dailyPrice: {
+        ...prevDp,
+        closePrice: Number(live.price),
+        changeAmount: hasDaily ? Number(live.dailyChangeAmount) : Number(prevDp.changeAmount ?? live.changeAmount ?? 0),
+        changePercent: hasDaily ? Number(live.dailyChangePercent) : Number(prevDp.changePercent ?? live.changePercent ?? 0),
+        openPrice: Number(live.openPrice) > 0 ? Number(live.openPrice) : (prevDp.openPrice ?? live.price),
+        highPrice: Number(live.highPrice) > 0 ? Number(live.highPrice) : (prevDp.highPrice ?? live.price),
+        lowPrice: Number(live.lowPrice) > 0 ? Number(live.lowPrice) : (prevDp.lowPrice ?? live.price),
+        volume: Number(live.volume) > 0 ? Number(live.volume) : Number(prevDp.volume || 0),
+      },
+    };
+  });
+
+  const { breadth, sectors: dbSectors, movers } = computeIdx80BreadthSectorsAndMovers(enrichedIdx80Rows);
 
   // Ambil performa rotasi sektor multi-rentang (1H, 1M, 1B, 3B, 6B, 12B) dari data live 1 tahun Yahoo Finance
   const sectorRotationByPeriod =
@@ -2034,6 +2083,19 @@ export async function getMarketSentimentDashboard({
   }
 
   return responsePayload;
+  };
+
+  if (!forceRefresh) {
+    const promise = runDashboardPipeline().finally(() => {
+      if (inFlightMarketDashboards.get(dashboardCacheKey) === promise) {
+        inFlightMarketDashboards.delete(dashboardCacheKey);
+      }
+    });
+    inFlightMarketDashboards.set(dashboardCacheKey, promise);
+    return promise;
+  }
+
+  return runDashboardPipeline();
 }
 
 // Pola penjaga BR-MKT-001: tolak kalimat saran beli/jual atau prediksi harga mutlak

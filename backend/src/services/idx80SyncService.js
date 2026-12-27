@@ -153,6 +153,7 @@ export async function syncIdx80Constituents({ force = false } = {}) {
           columns: ["name", "indexes", "description", "sector", "industry", "close"],
           range: [0, 1500],
         }),
+        signal: AbortSignal.timeout(8000),
       });
 
       if (!response.ok) {

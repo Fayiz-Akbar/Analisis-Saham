@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, GitCompareArrows, Plus, X } from "lucide-react";
-import { API_BASE_URL, fetchIdx80Catalog } from "../../lib/api";
+import { fetchIdx80Catalog, fetchStockComparison } from "../../lib/api";
 import {
   BAR_METRICS,
   COMPARISON_METRICS,
@@ -83,14 +83,10 @@ export default function StockPeerComparisonSection({
     if (!baseSymbol || allSymbols.length < 2) return undefined;
     const controller = new AbortController();
 
-    fetch(
-      `${API_BASE_URL}/api/stocks/compare?symbols=${encodeURIComponent(symbolsKey)}&range=1y`,
-      { signal: controller.signal }
-    )
-      .then((res) => res.json())
-      .then((json) => {
-        if (!controller.signal.aborted && json?.success && json?.data) {
-          setCompareData(json.data);
+    fetchStockComparison(symbolsKey, "1y", { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted && data) {
+          setCompareData(data);
         }
       })
       .catch((err) => {

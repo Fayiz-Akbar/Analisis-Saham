@@ -396,6 +396,15 @@ export const stocksApi = {
     apiRequest(`/stocks/screener${queryString ? `?${queryString}` : ""}`, {
       signal: options.signal,
     }),
+  compare: (symbols, range = "1y", options = {}) => {
+    const symbolsParam = Array.isArray(symbols) ? symbols.join(",") : String(symbols || "");
+    const qs = new URLSearchParams();
+    qs.set("symbols", symbolsParam);
+    if (range) qs.set("range", range);
+    return apiRequest(`/stocks/compare?${qs.toString()}`, {
+      signal: options.signal,
+    });
+  },
 };
 
 export const newsApi = {

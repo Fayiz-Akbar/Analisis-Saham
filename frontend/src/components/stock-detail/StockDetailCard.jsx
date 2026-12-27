@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { ArrowRightLeft, GitCompareArrows, HelpCircle, Star } from "lucide-react";
-import { API_BASE_URL } from "@/lib/api";
+import { fetchStockFinancialHistory } from "@/lib/api";
 import { useWatchlist } from "@/lib/watchlist";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import VirtualTradingModal from "../virtual-trading/VirtualTradingModal";
@@ -76,7 +76,7 @@ export default function StockDetailCard({
   error,
   onRetry,
 }) {
-  const [localSubTab, setLocalSubTab] = useState(subTab || "pillars");
+  const [localSubTab, setLocalSubTab] = useState(subTab || "all");
   const activeSubTab = subTab !== undefined ? subTab : localSubTab;
   const setActiveSubTab = (next) => {
     setLocalSubTab(next);
@@ -91,22 +91,16 @@ export default function StockDetailCard({
 
   const { watchlistSymbols, toggleWatchlist } = useWatchlist();
 
-  const fetchFinancialHistory = useCallback((sym, signalObj = { active: true }) => {
+  const fetchFinancialHistory = useCallback((sym, { signal, forceRefresh = false } = {}) => {
     if (!sym) return;
     setIsLoadingHistory(true);
     setHistoryError(null);
 
-    fetch(`${API_BASE_URL}/api/stocks/${sym}/financial-history`)
-      .then((res) => res.json())
-      .then((json) => {
-        if (!signalObj.active) return;
-        if (!json.success || !json.data) {
-          setHistoryError(json.message || "Gagal memuat riwayat laporan keuangan.");
-          return;
-        }
-
-        setFinancialHistory(json.data);
-        const annual = json.data.annual;
+    fetchStockFinancialHistory(sym, { signal, forceRefresh })
+      .then((data) => {
+        if (signal?.aborted) return;
+        setFinancialHistory(data);
+        const annual = data.annual;
         if (!Array.isArray(annual) || annual.length === 0) return;
 
         const audit = annual[annual.length - 1];
@@ -126,7 +120,7 @@ export default function StockDetailCard({
           );
         }
 
-        const stats = json.data.keyStatistics || {};
+        const stats = data.keyStatistics || {};
 
         setFundamentalData((prev) => ({
           ...(prev || {}),
@@ -142,20 +136,20 @@ export default function StockDetailCard({
           roa: audit.roa ?? stats.roa ?? prev?.roa ?? null,
           der: audit.der,
           eps: audit.eps !== null && audit.eps !== undefined ? audit.eps : stats.eps,
-          epsTtm: json.data.ttm?.eps ?? stats.eps ?? prev?.epsTtm ?? null,
-          epsTtmIdr: json.data.ttm?.epsIdr ?? stats.epsIdr ?? prev?.epsTtmIdr ?? null,
+          epsTtm: data.ttm?.eps ?? stats.eps ?? prev?.epsTtm ?? null,
+          epsTtmIdr: data.ttm?.epsIdr ?? stats.epsIdr ?? prev?.epsTtmIdr ?? null,
           revenueGrowth: revGrowth !== null ? revGrowth : prev?.revenueGrowth,
           netIncomeGrowth: netGrowth !== null ? netGrowth : prev?.netIncomeGrowth,
           financialPeriod: `${audit.period} Audit (Konsolidasian)`,
         }));
       })
       .catch((err) => {
-        if (!signalObj.active) return;
+        if (err?.name === "AbortError" || signal?.aborted) return;
         console.warn("Gagal sync financial-history di StockDetailCard:", err);
-        setHistoryError("Tidak dapat terhubung ke layanan laporan keuangan.");
+        setHistoryError(err?.message || "Tidak dapat terhubung ke layanan laporan keuangan.");
       })
       .finally(() => {
-        if (signalObj.active) setIsLoadingHistory(false);
+        if (!signal?.aborted) setIsLoadingHistory(false);
       });
   }, []);
 
@@ -169,13 +163,13 @@ export default function StockDetailCard({
     setFinancialHistory(null);
 
     const sym = stockData?.quote?.symbol;
-    if (!sym) return;
+    if (!sym) return undefined;
 
-    const signalObj = { active: true };
-    fetchFinancialHistory(sym, signalObj);
+    const controller = new AbortController();
+    fetchFinancialHistory(sym, { signal: controller.signal });
 
     return () => {
-      signalObj.active = false;
+      controller.abort();
     };
   }, [stockData?.quote?.symbol, stockData?.stock?.fundamentals, fetchFinancialHistory]);
 
@@ -472,12 +466,12 @@ export default function StockDetailCard({
   const effectiveProfile = financialHistory?.companyProfile || stock?.companyProfile || null;
 
   const SUB_TABS = [
+    { id: "all", label: "Semua Analisis" },
     { id: "pillars", label: "4 Pilar Fundamental" },
     { id: "statements", label: "Laporan Keuangan" },
     { id: "compare", label: "Komparasi" },
     { id: "news", label: "Berita Emiten" },
     { id: "glossary", label: "Panduan Indikator" },
-    { id: "all", label: "Semua Analisis" },
   ];
 
   return (
@@ -862,7 +856,7 @@ export default function StockDetailCard({
         profile={effectiveProfile}
         isLoading={isLoadingHistory && !effectiveProfile}
         error={historyError}
-        onRetry={() => fetchFinancialHistory(quote.symbol)}
+        onRetry={() => fetchFinancialHistory(quote.symbol, { forceRefresh: true })}
       />
 
       {/* ========================================================
@@ -872,7 +866,7 @@ export default function StockDetailCard({
         <div
           role="tablist"
           aria-label="Navigasi modul analisis saham"
-          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-1 sm:pb-0 sm:flex-wrap"
+          className="flex flex-wrap items-center gap-1.5 max-w-full"
         >
           {SUB_TABS.map((tab) => {
             const isActive = activeSubTab === tab.id;
@@ -883,7 +877,7 @@ export default function StockDetailCard({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveSubTab(tab.id)}
-                className={`min-h-[36px] px-3 sm:px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${
+                className={`min-h-[34px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs whitespace-nowrap transition-colors cursor-pointer border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${
                   isActive
                     ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950 border-transparent font-bold"
                     : "bg-slate-100 dark:bg-[#0c0e14] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/[0.08] hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-white/[0.04] font-semibold"
@@ -926,7 +920,7 @@ export default function StockDetailCard({
               apiHistory={financialHistory}
               isLoadingHistory={isLoadingHistory}
               historyError={historyError}
-              onRetryHistory={() => fetchFinancialHistory(quote.symbol)}
+              onRetryHistory={() => fetchFinancialHistory(quote.symbol, { forceRefresh: true })}
             />
           </section>
         )}

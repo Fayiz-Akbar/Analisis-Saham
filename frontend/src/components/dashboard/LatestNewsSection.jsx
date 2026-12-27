@@ -13,7 +13,7 @@ import {
   ChevronRight,
   ExternalLink,
 } from "lucide-react";
-import { newsApi } from "@/services/apiClient";
+import { fetchLatestNews } from "@/lib/api";
 
 /**
  * Fallback topic image jika foto berita gagal dimuat
@@ -193,36 +193,34 @@ export default function LatestNewsSection({ className = "" }) {
   const [searchQuery, setSearchQuery] = useState("");
   const breakingScrollRef = useRef(null);
 
-  const fetchNewsData = async (limit = 20) => {
+  const fetchNewsData = async (limit = 20, { forceRefresh = false, signal } = {}) => {
     try {
-      const json = await newsApi.getLatest(limit);
-      if (json.success && Array.isArray(json.data)) {
-        return json.data;
-      }
-      return [];
+      const items = await fetchLatestNews(limit, { forceRefresh, signal });
+      return Array.isArray(items) ? items : [];
     } catch (err) {
-      console.warn("Gagal mengambil data berita:", err.message);
+      if (err?.name !== "AbortError") {
+        console.warn("Gagal mengambil data berita:", err.message);
+      }
       return [];
     }
   };
 
   useEffect(() => {
-    let isMounted = true;
-    setIsLoading(true);
-    fetchNewsData(20).then((data) => {
-      if (isMounted) {
+    const controller = new AbortController();
+    fetchNewsData(20, { signal: controller.signal }).then((data) => {
+      if (!controller.signal.aborted) {
         setAllNews(data);
         setIsLoading(false);
       }
     });
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, []);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    const data = await fetchNewsData(20);
+    const data = await fetchNewsData(20, { forceRefresh: true });
     setAllNews(data);
     setIsRefreshing(false);
   };

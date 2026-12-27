@@ -75,7 +75,7 @@ export default function DashboardView({
 
   // Ambil data seluruh 80 saham IDX80 & harga dari backend
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
 
     async function loadDashboardStocks() {
       try {
@@ -83,8 +83,8 @@ export default function DashboardView({
 
         // Muat ticker-tape & katalog 80 saham secara paralel + deduplikasi cache
         const [tapeList, catalogList] = await Promise.all([
-          fetchTickerTape().catch(() => []),
-          fetchIdx80Catalog().catch(() => []),
+          fetchTickerTape({ signal: controller.signal }).catch(() => []),
+          fetchIdx80Catalog({ signal: controller.signal }).catch(() => []),
         ]);
 
         const tickerMap = new Map();
@@ -92,8 +92,8 @@ export default function DashboardView({
           tapeList.forEach((item) => tickerMap.set(item.symbol, item));
         }
 
-        if (isMounted && Array.isArray(catalogList) && catalogList.length > 0) {
-          // Gabungkan data
+        if (!controller.signal.aborted && Array.isArray(catalogList) && catalogList.length > 0) {
+          // Gabungkan data katalog dengan kuotasi live Yahoo Finance dari ticker-tape
           const combined = catalogList.map((s) => {
             const tapeItem = tickerMap.get(s.symbol);
             
@@ -115,10 +115,11 @@ export default function DashboardView({
               ? tapeItem.changePercent
               : (startPrice > 0 ? Number(((change / startPrice) * 100).toFixed(2)) : 0);
 
-            const volume = Number(s.dailyPrice?.volume || tapeItem?.volume || 0);
-            const high = Number(s.dailyPrice?.highPrice) || price;
-            const low = Number(s.dailyPrice?.lowPrice) || price;
-            const open = Number(s.dailyPrice?.openPrice) || price;
+            // Prioritaskan volume & OHLC harian live dari ticker-tape agar Top Volume & Most Volatile selalu konsisten
+            const volume = Number(tapeItem?.volume || s.dailyPrice?.volume || 0);
+            const high = Number(tapeItem?.highPrice || s.dailyPrice?.highPrice) || price;
+            const low = Number(tapeItem?.lowPrice || s.dailyPrice?.lowPrice) || price;
+            const open = Number(tapeItem?.openPrice || s.dailyPrice?.openPrice) || price;
             const volatility = low > 0 ? ((high - low) / low) * 100 : Math.abs(pct);
             const fund = s.fundamentals || null;
 
@@ -159,16 +160,18 @@ export default function DashboardView({
           setStocks(combined);
         }
       } catch (err) {
-        console.warn("Gagal memuat katalog dashboard:", err);
+        if (err?.name !== "AbortError") {
+          console.warn("Gagal memuat katalog dashboard:", err);
+        }
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     }
 
     loadDashboardStocks();
 
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, []);
 

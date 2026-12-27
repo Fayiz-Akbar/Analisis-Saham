@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Clock, ArrowRight, RefreshCw, AlertCircle } from "lucide-react";
 import { PublisherLogo, SentimentLabel } from "../dashboard/LatestNewsSection";
-import { stocksApi } from "../../services/apiClient";
+import { fetchCompanyNews } from "../../lib/api";
 
 /**
  * Berita Emiten & Klasifikasi Sentimen
@@ -19,27 +19,43 @@ export default function CompanyNewsSection({ symbol, companyName }) {
   const [error, setError] = useState(null);
   const [activeSentimentFilter, setActiveSentimentFilter] = useState("ALL");
 
-  const fetchNews = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const json = await stocksApi.getNews(symbol, 9);
-      if (json.success && Array.isArray(json.data)) {
-        setNews(json.data);
-      } else {
-        setNews([]);
-      }
-    } catch (err) {
-      console.error("Gagal memuat berita emiten:", err);
-      setError("Tidak dapat memuat arus berita terkini dari server.");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
-    fetchNews();
-  }, [symbol]);
+    if (!symbol) return undefined;
+    const controller = new AbortController();
+
+    fetchCompanyNews(symbol, 9, {
+      forceRefresh: reloadNonce > 0,
+      signal: controller.signal,
+    })
+      .then((items) => {
+        if (!controller.signal.aborted) {
+          setNews(Array.isArray(items) ? items : []);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (err?.name === "AbortError") return;
+        console.error("Gagal memuat berita emiten:", err);
+        if (!controller.signal.aborted) {
+          setError("Tidak dapat memuat arus berita terkini dari server.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [symbol, reloadNonce]);
+
+  const fetchNews = () => {
+    setIsLoading(true);
+    setError(null);
+    setReloadNonce((n) => n + 1);
+  };
 
   // Format Waktu Relatif ringkas (e.g. "6 mnt lalu", "2 jam lalu", "1 hari lalu")
   const formatPublishedTime = (isoString) => {

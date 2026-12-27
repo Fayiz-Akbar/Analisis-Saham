@@ -2,7 +2,7 @@ import React, { Component, useState, useEffect, useCallback, useRef, Suspense, l
 // Context Autentikasi & RBAC + Watchlist Personal
 import { AuthProvider } from "./context/AuthContext";
 import { WatchlistProvider } from "./context/WatchlistContext";
-import { stocksApi } from "./services/apiClient";
+import { fetchStockHistory, fetchStockQuote } from "./lib/api";
 
 // Layout Components
 import AppHeader from "./components/layout/AppHeader";
@@ -71,7 +71,7 @@ const parseRouteFromLocation = () => {
     tab: "landing",
     symbol: "BBCA",
     range: "1y",
-    detailSubTab: "pillars",
+    detailSubTab: "all",
     sector: "ALL",
     compareSymbols: [],
     learningView: "auto",
@@ -95,7 +95,7 @@ const parseRouteFromLocation = () => {
       tab: "stock-detail",
       symbol: rawSymbol || "BBCA",
       range: VALID_RANGES.has(rawRange) ? rawRange : "1y",
-      detailSubTab: VALID_DETAIL_TABS.has(rawSubTab) ? rawSubTab : "pillars",
+      detailSubTab: VALID_DETAIL_TABS.has(rawSubTab) ? rawSubTab : "all",
       sector: "ALL",
       compareSymbols: [],
     };
@@ -201,7 +201,7 @@ const buildUrlFromRoute = (route) => {
     const sym = encodeURIComponent((route.symbol || "BBCA").toUpperCase());
     const params = new URLSearchParams();
     if (route.range && route.range !== "1y") params.set("range", route.range);
-    if (route.detailSubTab && route.detailSubTab !== "pillars") params.set("tab", route.detailSubTab);
+    if (route.detailSubTab && route.detailSubTab !== "all") params.set("tab", route.detailSubTab);
     const qs = params.toString();
     return `/saham/${sym}${qs ? `?${qs}` : ""}`;
   }
@@ -453,18 +453,18 @@ export default function App() {
     return () => window.removeEventListener("keydown", handleGlobalShortcut);
   }, []);
 
-  // Fetch Quote & Candlestick secara paralel saat emiten berubah;
+  // Fetch Quote & Candlestick secara paralel dengan cache memori + AbortController;
   // Saat hanya timeRange berubah, hanya muat ulang histori candle tanpa me-remount seluruh halaman detail.
   useEffect(() => {
-    if (activeTab !== "stock-detail") return;
-    let isMounted = true;
+    if (activeTab !== "stock-detail") return undefined;
+    const controller = new AbortController();
     const isRetry = lastRetryRef.current !== retryCount;
     const isSymbolSwitch = loadedSymbolRef.current !== selectedSymbol || isRetry;
     const historyKey = `${selectedSymbol}:${timeRange}`;
     const isHistoryNeeded =
       isSymbolSwitch || loadedHistoryKeyRef.current !== historyKey;
 
-    if (!isSymbolSwitch && !isHistoryNeeded) return;
+    if (!isSymbolSwitch && !isHistoryNeeded) return undefined;
 
     if (isRetry) {
       lastRetryRef.current = retryCount;
@@ -478,38 +478,40 @@ export default function App() {
 
       try {
         if (isSymbolSwitch) {
-          const [quoteJson, histJson] = await Promise.all([
-            stocksApi.getQuote(selectedSymbol),
-            stocksApi.getHistory(selectedSymbol, timeRange),
+          const [quoteData, histCandles] = await Promise.all([
+            fetchStockQuote(selectedSymbol, {
+              forceRefresh: isRetry,
+              signal: controller.signal,
+            }),
+            fetchStockHistory(selectedSymbol, timeRange, {
+              forceRefresh: isRetry,
+              signal: controller.signal,
+            }).catch(() => []),
           ]);
 
-          if (!isMounted) return;
+          if (controller.signal.aborted) return;
 
-          if (quoteJson.success) {
-            setStockData(quoteJson.data);
-            loadedSymbolRef.current = selectedSymbol;
-          } else {
-            setLoadError(quoteJson.message || "Gagal memuat data quote.");
-          }
-
-          if (histJson.success) {
-            setCandles(histJson.data.candles || []);
-            loadedHistoryKeyRef.current = historyKey;
-          }
+          setStockData(quoteData);
+          loadedSymbolRef.current = selectedSymbol;
+          setCandles(Array.isArray(histCandles) ? histCandles : []);
+          loadedHistoryKeyRef.current = historyKey;
         } else {
-          const histJson = await stocksApi.getHistory(selectedSymbol, timeRange);
-          if (isMounted && histJson.success) {
-            setCandles(histJson.data.candles || []);
+          const histCandles = await fetchStockHistory(selectedSymbol, timeRange, {
+            signal: controller.signal,
+          });
+          if (!controller.signal.aborted) {
+            setCandles(Array.isArray(histCandles) ? histCandles : []);
             loadedHistoryKeyRef.current = historyKey;
           }
         }
       } catch (err) {
+        if (err?.name === "AbortError") return;
         console.error("Gagal memuat data saham:", err);
-        if (isMounted && isSymbolSwitch) {
+        if (!controller.signal.aborted && isSymbolSwitch) {
           setLoadError(err?.message || "Koneksi ke backend gagal. Pastikan backend aktif.");
         }
       } finally {
-        if (isMounted && isSymbolSwitch) {
+        if (!controller.signal.aborted && isSymbolSwitch) {
           setIsLoading(false);
         }
       }
@@ -518,7 +520,7 @@ export default function App() {
     loadStockData();
 
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, [activeTab, selectedSymbol, timeRange, retryCount]);
 
@@ -531,7 +533,7 @@ export default function App() {
         tab: "stock-detail",
         symbol: normalized,
         range: "1y",
-        detailSubTab: "pillars",
+        detailSubTab: "all",
         sector: prev.sector,
       }));
       if (typeof window !== "undefined") {
@@ -561,7 +563,7 @@ export default function App() {
       commitRoute(
         (prev) => ({
           ...prev,
-          detailSubTab: VALID_DETAIL_TABS.has(nextSubTab) ? nextSubTab : "pillars",
+          detailSubTab: VALID_DETAIL_TABS.has(nextSubTab) ? nextSubTab : "all",
         }),
         { replace: true }
       );

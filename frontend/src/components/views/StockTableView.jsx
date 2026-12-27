@@ -353,13 +353,13 @@ export default function StockTableView({
   const { watchlistSymbols, toggleWatchlist: toggleWatchlistBySymbol } = useWatchlist();
 
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
     const qs = buildScreenerQueryString(appliedFilters, "marketCap", "desc");
 
     stocksApi
-      .getScreener(qs)
+      .getScreener(qs, { signal: controller.signal })
       .then((json) => {
-        if (!isMounted) return;
+        if (controller.signal.aborted) return;
         if (json.success && json.data) {
           setStocks(Array.isArray(json.data.items) ? json.data.items : []);
           if (Array.isArray(json.data.sectors)) {
@@ -371,17 +371,18 @@ export default function StockTableView({
         }
       })
       .catch((err) => {
+        if (err?.name === "AbortError") return;
         console.warn("Gagal menjalankan filter screener:", err);
-        if (isMounted) {
+        if (!controller.signal.aborted) {
           setFetchError("Tidak dapat terhubung ke server screener. Pastikan backend aktif.");
         }
       })
       .finally(() => {
-        if (isMounted) setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       });
 
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, [appliedFilters]);
 

@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { stocksApi } from "../../services/apiClient";
+import { fetchIdx80Catalog, fetchTickerTape } from "../../lib/api";
 import LandingCurriculumShowcase from "./LandingCurriculumShowcase";
 import StockChartBackdrop from "./StockChartBackdrop";
 import {
@@ -275,25 +275,25 @@ export default function LandingPage({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [ctaPointer, setCtaPointer] = useState({ x: 0, y: 0, active: false });
 
-  // Ambil harga saham riil IDX80 dari backend agar kartu menampilkan emiten & harga aktual
+  // Ambil harga saham riil IDX80 dari backend (berbagi cache dengan Dashboard & Ticker Tape)
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
 
     async function loadLiveStocks() {
       try {
-        const [tapeJson, catalogJson] = await Promise.all([
-          stocksApi.getTickerTape(),
-          stocksApi.listStocks({ limit: 80 }),
+        const [tapeList, catalogList] = await Promise.all([
+          fetchTickerTape({ signal: controller.signal }).catch(() => []),
+          fetchIdx80Catalog({ signal: controller.signal }).catch(() => []),
         ]);
 
-        if (!isMounted) return;
+        if (controller.signal.aborted) return;
 
         const tapeMap = new Map();
-        if (tapeJson?.success && Array.isArray(tapeJson.data)) {
-          tapeJson.data.forEach((item) => tapeMap.set(item.symbol, item));
+        if (Array.isArray(tapeList)) {
+          tapeList.forEach((item) => tapeMap.set(item.symbol, item));
         }
 
-        if (catalogJson?.success && Array.isArray(catalogJson.data) && catalogJson.data.length > 0) {
+        if (Array.isArray(catalogList) && catalogList.length > 0) {
           const priority = [
             "BBCA",
             "BBRI",
@@ -310,7 +310,7 @@ export default function LandingPage({
             "PGAS",
             "UNVR",
           ];
-          const normalized = catalogJson.data.map((s) => {
+          const normalized = catalogList.map((s) => {
             const tape = tapeMap.get(s.symbol);
             const sparkline =
               Array.isArray(tape?.sparkline) && tape.sparkline.length >= 2
@@ -361,7 +361,7 @@ export default function LandingPage({
 
     loadLiveStocks();
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, []);
 

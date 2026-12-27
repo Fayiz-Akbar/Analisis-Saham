@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { GitCompareArrows, RefreshCw } from "lucide-react";
-import { API_BASE_URL, fetchIdx80Catalog } from "../../lib/api";
+import { fetchIdx80Catalog, fetchStockComparison } from "../../lib/api";
 import { useWatchlist } from "../../lib/watchlist";
 import ComparisonChartsPanel from "./ComparisonChartsPanel";
 import ComparisonStatsPanel from "./ComparisonStatsPanel";
@@ -77,35 +77,30 @@ export default function ComparisonView({
   const requestKey = `${symbolsKey}|${range}|${reloadNonce}`;
   const isLoading = Boolean(symbolsKey) && loadedRequestKey !== requestKey;
 
-  // Muat data komparasi aktual dengan AbortController agar tidak ada race/waste request
+  // Muat data komparasi aktual via apiClient terpusat + cache memori + AbortController
   useEffect(() => {
     if (!symbolsKey) return undefined;
     const controller = new AbortController();
 
-    fetch(
-      `${API_BASE_URL}/api/stocks/compare?symbols=${encodeURIComponent(symbolsKey)}&range=${encodeURIComponent(range)}`,
-      { signal: controller.signal }
-    )
-      .then((res) => res.json())
-      .then((json) => {
+    fetchStockComparison(symbolsKey, range, {
+      forceRefresh: reloadNonce > 0,
+      signal: controller.signal,
+    })
+      .then((data) => {
         if (controller.signal.aborted) return;
-        if (!json?.success || !json?.data) {
-          setError(json?.message || "Gagal memuat data perbandingan saham.");
-        } else {
-          setError(null);
-          setCompareData(json.data);
-        }
+        setError(null);
+        setCompareData(data);
       })
       .catch((err) => {
         if (err?.name === "AbortError") return;
-        setError("Tidak dapat terhubung ke server backend untuk memuat komparasi.");
+        setError(err?.message || "Tidak dapat terhubung ke server backend untuk memuat komparasi.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoadedRequestKey(requestKey);
       });
 
     return () => controller.abort();
-  }, [symbolsKey, range, requestKey]);
+  }, [symbolsKey, range, reloadNonce, requestKey]);
 
   const updateSymbols = (nextList) => {
     const cleaned = Array.from(
