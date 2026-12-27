@@ -276,7 +276,7 @@ export default function GlobalAndCommoditiesSection({
   return (
     <section aria-labelledby="global-heading" className={PANEL_CLASS}>
       <div className="px-5 sm:px-6 pt-5">
-        <h2 id="global-heading" className="text-sm font-semibold text-slate-950 dark:text-white">
+        <h2 id="global-heading" className="text-base font-bold tracking-tight text-slate-950 dark:text-white">
           Bursa global dan komoditas
         </h2>
         <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">

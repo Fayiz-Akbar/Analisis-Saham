@@ -87,7 +87,7 @@ export default function SectorRotationAndAiSection({
         <div>
           <h2
             id="sector-rotation-heading"
-            className="text-sm font-semibold text-slate-950 dark:text-white"
+            className="text-base font-bold tracking-tight text-slate-950 dark:text-white"
           >
             Rotasi sektor IDX80
           </h2>

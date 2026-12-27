@@ -9,7 +9,6 @@ import {
   EmptyFrame,
   FOCUS_RING,
   HAIRLINE,
-  PANEL_CLASS,
   PartialNote,
   Segmented,
 } from "./marketUi";
@@ -192,13 +191,13 @@ export default function MoversAndMacroNewsSection({
   return (
     <section
       aria-label="Berita sentimen IDX80"
-      className={`${PANEL_CLASS} p-5 sm:p-6 flex flex-col justify-between gap-4`}
+      className={`border-t ${HAIRLINE} pt-6 flex flex-col justify-between gap-4`}
     >
       <div className="space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm font-semibold text-slate-950 dark:text-white">
+              <h2 className="text-base font-bold tracking-tight text-slate-950 dark:text-white">
                 Berita sentimen IDX80 (7 hari terakhir)
               </h2>
               <PartialNote show={partial} />

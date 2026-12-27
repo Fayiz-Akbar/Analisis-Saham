@@ -238,7 +238,7 @@ function BreadthStrip({ breadth }) {
   return (
     <div className={`border-t ${HAIRLINE} pt-5 space-y-3`}>
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-[13px] font-semibold text-slate-950 dark:text-white">
+        <h3 className="text-base font-bold tracking-tight text-slate-950 dark:text-white">
           Sebaran saham IDX80
         </h3>
         <span className="text-xs text-slate-600 dark:text-slate-400">
@@ -391,7 +391,7 @@ export default function MarketOverviewSection({
         >
           <div className="space-y-3">
             <div>
-              <h2 className="text-sm font-bold tracking-tight text-slate-950 dark:text-white">
+              <h2 className="text-base font-bold tracking-tight text-slate-950 dark:text-white">
                 Rincian indikator hari ini
               </h2>
               <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
