@@ -120,6 +120,7 @@ export default function DashboardView({
             const low = Number(s.dailyPrice?.lowPrice) || price;
             const open = Number(s.dailyPrice?.openPrice) || price;
             const volatility = low > 0 ? ((high - low) / low) * 100 : Math.abs(pct);
+            const fund = s.fundamentals || null;
 
             return {
               symbol: s.symbol,
@@ -136,6 +137,11 @@ export default function DashboardView({
               volatility,
               isUp: change >= 0,
               sparkline,
+              per: fund?.peRatio != null ? Number(fund.peRatio) : null,
+              pbv: fund?.pbvRatio != null ? Number(fund.pbvRatio) : null,
+              roe: fund?.roe != null ? Number(fund.roe) : null,
+              marketCap: fund?.marketCap != null ? Number(fund.marketCap) : null,
+              dividendYield: fund?.dividendYield != null ? Number(fund.dividendYield) : null,
             };
           });
 
@@ -244,6 +250,7 @@ export default function DashboardView({
           Ditempatkan tepat di atas Pasar Saham IDX80
           ======================================================== */}
       <SectorFolderSection
+        stocks={stocks}
         onSelectStock={onSelectStock}
         onOpenCategoryTable={onOpenCategoryTable}
       />

@@ -470,20 +470,22 @@ export const ThinkingState = React.forwardRef<HTMLDivElement, ThinkingStateProps
         <style>{`
           @keyframes agent-row-in { from{opacity:0;transform:translateY(3px)} to{opacity:1;transform:translateY(0)} }
           @keyframes agent-shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+          .agent-shimmer-text { background-image: linear-gradient(100deg, #64748b 38%, #0f172a 50%, #64748b 62%); background-size: 220% 100%; }
+          .dark .agent-shimmer-text { background-image: linear-gradient(100deg, #71717a 38%, #f4f4f5 50%, #71717a 62%); background-size: 220% 100%; }
         `}</style>
 
         <button
           type="button"
           aria-expanded={expanded}
           onClick={() => setManualExpanded((prev) => !(prev !== null ? prev : isWorking))}
-          className="group flex w-full cursor-pointer items-center gap-1.5 pr-1 text-left text-[12px] leading-[18px] text-slate-500 dark:text-zinc-400 hover:text-slate-950 dark:hover:text-white transition-colors duration-150 rounded-md focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-slate-400"
+          className="group flex w-full cursor-pointer items-center gap-1.5 pr-1 text-left text-[12px] leading-[18px] text-slate-600 dark:text-zinc-400 hover:text-slate-950 dark:hover:text-white transition-colors duration-150 rounded-md focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-slate-400"
           style={{ height: TOOL_GROUP_HEADER_HEIGHT }}
         >
           <span className="relative h-[18px] w-[22px] shrink-0">
             <ChevronDown
               aria-hidden="true"
               className={cn(
-                "absolute size-3.5 text-slate-400 dark:text-zinc-500 transition-transform ease-out",
+                "absolute size-3.5 text-slate-500 dark:text-zinc-500 transition-transform ease-out",
                 FOLD_CLS
               )}
               style={{
@@ -497,11 +499,8 @@ export const ThinkingState = React.forwardRef<HTMLDivElement, ThinkingStateProps
           <span className="min-w-0 truncate">
             {isWorking ? (
               <span
-                className="bg-clip-text font-medium text-transparent motion-reduce:animate-none"
+                className="agent-shimmer-text bg-clip-text font-medium text-transparent motion-reduce:animate-none"
                 style={{
-                  backgroundImage:
-                    "linear-gradient(100deg, #71717a 40%, #f4f4f5 50%, #71717a 60%)",
-                  backgroundSize: "220% 100%",
                   animation: `agent-shimmer ${SHIMMER_DURATION_MS}ms linear infinite`,
                 }}
               >

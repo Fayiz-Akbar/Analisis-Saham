@@ -855,7 +855,7 @@ const PPC_CSS = `
 .ppc-add-stock-btn,.ppc-model{height:29px;padding:0 8px;font-size:11.5px;border-radius:9px}
 .ppc-send{width:32px;height:32px}
 .ppc-menu{left:0;right:auto;transform-origin:10% 100%}
-.ppc-hint{display:none}
+.ppc-hint{font-size:10.5px;line-height:1.25}
 }
 @media (max-width:420px){
 .ppc-chip,.ppc-add-stock-btn,.ppc-model{height:28px;padding:0 8px;font-size:11.5px}

@@ -194,7 +194,11 @@ export default function WatchlistView({
   }
 
   return (
-    <div className="relative min-h-[75vh] pb-20 space-y-5">
+    <div
+      className={`relative min-h-[75vh] space-y-5 ${
+        selectedForCompare.length > 0 ? "pb-44 sm:pb-24" : "pb-10"
+      }`}
+    >
       {/* Quick Search Add Bar (FR-WCH-002) */}
       <QuickSearchAddBar
         catalog={catalog}

@@ -189,11 +189,17 @@ export default function ComparisonSelectorBar({
             </button>
 
             {pickerOpen && (
-              <div
-                role="listbox"
-                aria-label="Pilih saham IDX80"
-                className="absolute left-0 mt-2 w-[min(20rem,calc(100vw-32px))] rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#11141c] shadow-lg z-40 overflow-hidden"
-              >
+              <>
+                <div
+                  aria-hidden="true"
+                  onClick={() => setPickerOpen(false)}
+                  className="fixed inset-0 z-30 bg-black/40 sm:hidden"
+                />
+                <div
+                  role="listbox"
+                  aria-label="Pilih saham IDX80"
+                  className="fixed inset-x-3 top-20 sm:inset-x-auto sm:top-auto sm:absolute sm:left-0 sm:mt-2 sm:w-80 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#11141c] shadow-xl z-40 overflow-hidden"
+                >
                 <div className="p-2.5 border-b border-slate-100 dark:border-white/[0.08] flex items-center gap-2">
                   <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                   <input
@@ -242,6 +248,7 @@ export default function ComparisonSelectorBar({
                   )}
                 </div>
               </div>
+              </>
             )}
           </div>
         </div>
@@ -286,11 +293,17 @@ export default function ComparisonSelectorBar({
             </button>
 
             {customOpen && (
-              <div
-                role="dialog"
-                aria-label="Pilih kombinasi custom saham IDX80"
-                className="absolute right-0 mt-2 w-[min(22rem,calc(100vw-32px))] rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#11141c] shadow-lg z-40 overflow-hidden"
-              >
+              <>
+                <div
+                  aria-hidden="true"
+                  onClick={() => setCustomOpen(false)}
+                  className="fixed inset-0 z-30 bg-black/40 sm:hidden"
+                />
+                <div
+                  role="dialog"
+                  aria-label="Pilih kombinasi custom saham IDX80"
+                  className="fixed inset-x-3 top-16 max-h-[82dvh] overflow-y-auto sm:max-h-none sm:overflow-hidden sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-[22rem] rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#11141c] shadow-xl z-40"
+                >
                 <div className="p-3 border-b border-slate-100 dark:border-white/[0.08] space-y-2">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-semibold text-slate-900 dark:text-white">
@@ -427,6 +440,7 @@ export default function ComparisonSelectorBar({
                   </button>
                 </div>
               </div>
+              </>
             )}
           </div>
         </div>

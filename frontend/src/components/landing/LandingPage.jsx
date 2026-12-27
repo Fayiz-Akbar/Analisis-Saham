@@ -1252,7 +1252,7 @@ export default function LandingPage({
                 Modul Pendukung Keputusan Investasi.
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                Seluruh modul di bawah sudah terdaftar dalam arsitektur navigasi Investpedia dan dirilis bertahap.
+                Seluruh modul di bawah sudah aktif dan terintegrasi langsung dalam platform Investpedia.
               </p>
             </motion.div>
 
@@ -1498,8 +1498,8 @@ export default function LandingPage({
                     <div className="w-10 h-10 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 flex items-center justify-center shrink-0">
                       <GitCompareArrows className="w-5 h-5" />
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-white dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-black/[0.06] dark:border-white/10">
-                      Roadmap
+                    <span className="px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-white dark:bg-white/10 text-slate-700 dark:text-slate-200 border border-black/[0.06] dark:border-white/10">
+                      Aktif
                     </span>
                   </div>
 
@@ -1537,8 +1537,8 @@ export default function LandingPage({
                       <div className="w-10 h-10 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 flex items-center justify-center shrink-0">
                         <Globe2 className="w-5 h-5" />
                       </div>
-                      <span className="px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-white dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-black/[0.06] dark:border-white/10">
-                        Roadmap
+                      <span className="px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-white dark:bg-white/10 text-slate-700 dark:text-slate-200 border border-black/[0.06] dark:border-white/10">
+                        Aktif
                       </span>
                     </div>
 
@@ -1583,7 +1583,7 @@ export default function LandingPage({
                         <Briefcase className="w-5 h-5" />
                       </div>
                       <span className="px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-white/10 text-slate-200 border border-white/15">
-                        Roadmap
+                        Aktif
                       </span>
                     </div>
 
@@ -1700,8 +1700,8 @@ export default function LandingPage({
                       <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
                         Simulasi DCA Berbasis Lot
                       </h3>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-white dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-black/[0.06] dark:border-white/10">
-                        Roadmap
+                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-white dark:bg-white/10 text-slate-700 dark:text-slate-200 border border-black/[0.06] dark:border-white/10">
+                        Aktif
                       </span>
                     </div>
                     <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">

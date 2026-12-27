@@ -97,41 +97,45 @@ export default function CompanyNewsSection({ symbol, companyName }) {
         {/* Filter Tombol Sentimen */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-1 sm:pb-0 sm:flex-wrap">
           <button
+            type="button"
             onClick={() => setActiveSentimentFilter("ALL")}
             className={`min-h-[34px] whitespace-nowrap shrink-0 px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
               activeSentimentFilter === "ALL"
-                ? "bg-white text-slate-950 dark:bg-slate-100 dark:text-slate-950 border-transparent"
-                : "bg-slate-100 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800"
+                ? "bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-950 dark:border-white"
+                : "bg-slate-100 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800"
             }`}
           >
             Semua ({news.length})
           </button>
           <button
+            type="button"
             onClick={() => setActiveSentimentFilter("POSITIVE")}
             className={`min-h-[34px] whitespace-nowrap shrink-0 px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
               activeSentimentFilter === "POSITIVE"
-                ? "bg-[#062c19] text-[#2fe695] border-[#0e4429]"
-                : "bg-slate-100 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-[#062c19]/30"
+                ? "bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-[#062c19] dark:text-[#2fe695] dark:border-[#0e4429]"
+                : "bg-slate-100 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-emerald-50/70 dark:hover:bg-[#062c19]/40"
             }`}
           >
             Positif ({countPositive})
           </button>
           <button
+            type="button"
             onClick={() => setActiveSentimentFilter("NEUTRAL")}
             className={`min-h-[34px] whitespace-nowrap shrink-0 px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
               activeSentimentFilter === "NEUTRAL"
-                ? "bg-slate-800 text-slate-200 border-slate-600"
-                : "bg-slate-100 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-800/60"
+                ? "bg-slate-200 text-slate-900 border-slate-300 dark:bg-slate-700 dark:text-white dark:border-slate-500"
+                : "bg-slate-100 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800"
             }`}
           >
             Netral ({countNeutral})
           </button>
           <button
+            type="button"
             onClick={() => setActiveSentimentFilter("NEGATIVE")}
             className={`min-h-[34px] whitespace-nowrap shrink-0 px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
               activeSentimentFilter === "NEGATIVE"
-                ? "bg-[#2a0e12] text-[#f87171] border-[#4c151c]"
-                : "bg-slate-100 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-[#2a0e12]/30"
+                ? "bg-rose-50 text-rose-800 border-rose-300 dark:bg-[#2a0e12] dark:text-[#f87171] dark:border-[#4c151c]"
+                : "bg-slate-100 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-rose-50/70 dark:hover:bg-[#2a0e12]/40"
             }`}
           >
             Negatif ({countNegative})

@@ -49,9 +49,11 @@ const cleanupLegacyLocalThreads = (ownerKey) => {
   }
 };
 
-function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
+function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null, onOpenSettings = null }) {
   const activeInvestorProfile =
     user?.investorProfile === "EXPERIENCED" ? "EXPERIENCED" : "BEGINNER";
+  const activeProfileLabel =
+    activeInvestorProfile === "EXPERIENCED" ? "Berpengalaman" : "Pemula";
   const [threads, setThreads] = useState(() => [createDraftThread()]);
   const [activeThreadId, setActiveThreadId] = useState(() => threads[0]?.id || null);
   const [stocksCatalog, setStocksCatalog] = useState([]);
@@ -430,7 +432,7 @@ function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
   }, [hasMessages, messages.length, isAsking, scrollToBottom]);
 
   return (
-    <div className="w-full h-[calc(100vh-6.75rem)] min-h-[540px] flex bg-white dark:bg-[#0a0b0e] overflow-hidden">
+    <div className="w-full h-[calc(100dvh-6rem)] lg:h-[calc(100dvh-6.5rem)] min-h-0 flex bg-white dark:bg-[#0a0b0e] overflow-hidden">
       {/* Panel Kiri: New chat & Riwayat Chat (scroll independen) */}
       <AiAssistantSidebar
         threads={sortedThreads}
@@ -450,15 +452,25 @@ function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
         aria-label="Ruang percakapan AI Financial Assistant"
         className="relative flex-1 min-w-0 h-full flex flex-col bg-white dark:bg-[#0a0b0e] overflow-hidden"
       >
-        {/* Tombol buka sidebar khusus mobile (titik tiga polos tanpa container) */}
-        <div className="lg:hidden px-3 pt-2.5 shrink-0 flex items-center">
+        {/* Bar atas tipis: tombol riwayat chat (HP) + indikator mode Pemula/Berpengalaman (HP & Laptop) */}
+        <div className="px-3 sm:px-5 pt-2 pb-1 shrink-0 flex items-center justify-between lg:justify-end gap-2">
           <button
             type="button"
             onClick={() => setMobileSidebarOpen(true)}
             aria-label="Buka riwayat chat"
-            className="p-1.5 text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+            className="lg:hidden min-h-[36px] min-w-[36px] p-1.5 text-slate-700 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
           >
             <MoreVertical className="w-5 h-5" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenSettings?.()}
+            disabled={!onOpenSettings}
+            title="Ubah profil investor di Pengaturan Akun"
+            className="min-h-[28px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50/90 dark:bg-white/[0.04] text-[11px] font-medium text-slate-700 dark:text-zinc-300 hover:border-slate-300 dark:hover:border-white/25 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+          >
+            Mode: <span className="font-semibold text-slate-950 dark:text-white">{activeProfileLabel}</span>
           </button>
         </div>
 
@@ -616,7 +628,10 @@ function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
   );
 }
 
-export default function AiFinancialAssistantPage({ onSelectStock = null }) {
+export default function AiFinancialAssistantPage({
+  onSelectStock = null,
+  onOpenSettings = null,
+}) {
   const { user, isAuthenticated, isLoading: isAuthLoading, openAuthModal } = useAuth();
   const ownerKey = isAuthenticated
     ? String(user?.id || user?.email || "").trim()
@@ -624,13 +639,13 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
 
   if (isAuthLoading) {
     return (
-      <div className="w-full h-[calc(100vh-6.75rem)] min-h-[520px] bg-white dark:bg-[#0a0b0e]" />
+      <div className="w-full h-[calc(100dvh-6rem)] lg:h-[calc(100dvh-6.5rem)] min-h-0 bg-white dark:bg-[#0a0b0e]" />
     );
   }
 
   if (!isAuthenticated || !ownerKey) {
     return (
-      <div className="w-full h-[calc(100vh-6.75rem)] min-h-[520px] flex items-center justify-center bg-white dark:bg-[#0a0b0e] px-4 py-10">
+      <div className="w-full h-[calc(100dvh-6rem)] lg:h-[calc(100dvh-6.5rem)] min-h-0 flex items-center justify-center bg-white dark:bg-[#0a0b0e] px-4 py-10">
         <div className="w-full max-w-md flex flex-col items-center text-center gap-6">
           <div className="flex flex-col items-center gap-4">
             <IconStack aria-hidden="true" className="h-28 w-24">
@@ -676,6 +691,7 @@ export default function AiFinancialAssistantPage({ onSelectStock = null }) {
       ownerKey={ownerKey}
       user={user}
       onSelectStock={onSelectStock}
+      onOpenSettings={onOpenSettings}
     />
   );
 }

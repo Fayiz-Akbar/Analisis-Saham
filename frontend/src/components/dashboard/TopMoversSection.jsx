@@ -376,12 +376,6 @@ export default function TopMoversSection({
               <span className="text-xs sm:text-[13px] font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate leading-tight">
                 {displayName}
               </span>
-              <span className="text-[10px] text-amber-500 font-bold flex-shrink-0" title="Dividen">
-                D
-              </span>
-              <span className="text-[10px] text-slate-400 font-bold flex-shrink-0">
-                -
-              </span>
             </div>
             <div className="mt-0.5">
               <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/90 px-1 py-0.2 rounded tracking-wide uppercase inline-block leading-none">

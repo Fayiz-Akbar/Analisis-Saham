@@ -71,7 +71,7 @@ const parseRouteFromLocation = () => {
     tab: "landing",
     symbol: "BBCA",
     range: "1y",
-    detailSubTab: "all",
+    detailSubTab: "pillars",
     sector: "ALL",
     compareSymbols: [],
     learningView: "auto",
@@ -95,7 +95,7 @@ const parseRouteFromLocation = () => {
       tab: "stock-detail",
       symbol: rawSymbol || "BBCA",
       range: VALID_RANGES.has(rawRange) ? rawRange : "1y",
-      detailSubTab: VALID_DETAIL_TABS.has(rawSubTab) ? rawSubTab : "all",
+      detailSubTab: VALID_DETAIL_TABS.has(rawSubTab) ? rawSubTab : "pillars",
       sector: "ALL",
       compareSymbols: [],
     };
@@ -201,7 +201,7 @@ const buildUrlFromRoute = (route) => {
     const sym = encodeURIComponent((route.symbol || "BBCA").toUpperCase());
     const params = new URLSearchParams();
     if (route.range && route.range !== "1y") params.set("range", route.range);
-    if (route.detailSubTab && route.detailSubTab !== "all") params.set("tab", route.detailSubTab);
+    if (route.detailSubTab && route.detailSubTab !== "pillars") params.set("tab", route.detailSubTab);
     const qs = params.toString();
     return `/saham/${sym}${qs ? `?${qs}` : ""}`;
   }
@@ -531,7 +531,7 @@ export default function App() {
         tab: "stock-detail",
         symbol: normalized,
         range: "1y",
-        detailSubTab: "all",
+        detailSubTab: "pillars",
         sector: prev.sector,
       }));
       if (typeof window !== "undefined") {
@@ -561,7 +561,7 @@ export default function App() {
       commitRoute(
         (prev) => ({
           ...prev,
-          detailSubTab: VALID_DETAIL_TABS.has(nextSubTab) ? nextSubTab : "all",
+          detailSubTab: VALID_DETAIL_TABS.has(nextSubTab) ? nextSubTab : "pillars",
         }),
         { replace: true }
       );
@@ -961,6 +961,7 @@ export default function App() {
                 {activeTab === "ai" && (
                   <AiFinancialAssistantPage
                     onSelectStock={handleSelectFromAnywhere}
+                    onOpenSettings={() => setActiveTab("settings")}
                   />
                 )}
 
