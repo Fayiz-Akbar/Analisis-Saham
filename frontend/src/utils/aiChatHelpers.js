@@ -265,19 +265,22 @@ export const parseMarkdownBlocks = (rawText = "") => {
 
     if (/^[-*]\s+/.test(line)) {
       const itemText = line.replace(/^[-*]\s+/, "");
-      if (!listBuffer || listBuffer.type !== "ul") {
+      const isNested = /^\s{2,}[-*]\s+/.test(rawLine);
+      if (!listBuffer || listBuffer.type !== "ul" || Boolean(listBuffer.nested) !== isNested) {
         flushList();
-        listBuffer = { type: "ul", items: [] };
+        listBuffer = { type: "ul", nested: isNested, items: [] };
       }
       listBuffer.items.push(itemText);
       continue;
     }
 
-    if (/^\d+\.\s+/.test(line)) {
-      const itemText = line.replace(/^\d+\.\s+/, "");
+    const olMatch = line.match(/^(\d+)\.\s+(.*)$/);
+    if (olMatch) {
+      const startNum = Number.parseInt(olMatch[1], 10) || 1;
+      const itemText = olMatch[2];
       if (!listBuffer || listBuffer.type !== "ol") {
         flushList();
-        listBuffer = { type: "ol", items: [] };
+        listBuffer = { type: "ol", start: startNum, items: [] };
       }
       listBuffer.items.push(itemText);
       continue;

@@ -233,7 +233,10 @@ export default function AiChatMessageItem({
             }
             if (block.type === "ul") {
               return (
-                <ul key={idx} className="list-disc pl-5 space-y-1">
+                <ul
+                  key={idx}
+                  className={`list-disc space-y-1 ${block.nested ? "pl-9" : "pl-5"}`}
+                >
                   {block.items.map((item, i) => (
                     <li key={i}>
                       <InlineMarkdownText text={item} />
@@ -244,7 +247,11 @@ export default function AiChatMessageItem({
             }
             if (block.type === "ol") {
               return (
-                <ol key={idx} className="list-decimal pl-5 space-y-1">
+                <ol
+                  key={idx}
+                  start={block.start || 1}
+                  className="list-decimal pl-5 space-y-1"
+                >
                   {block.items.map((item, i) => (
                     <li key={i}>
                       <InlineMarkdownText text={item} />

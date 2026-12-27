@@ -14,13 +14,6 @@ import AiAssistantHeroShowcase from "./AiAssistantHeroShowcase";
 const LEGACY_ASSISTANT_STORAGE_KEY = "investpedia_ai_financial_assistant_threads_v1";
 const LEGACY_ASSISTANT_STORAGE_PREFIX = "investpedia_ai_financial_assistant_threads_v2_";
 
-const ASSISTANT_PLATFORMS = [
-  { label: "Analisis Lengkap", icon: "spark" },
-  { label: "Fundamental", icon: "bars" },
-  { label: "Dinamika Harga", icon: "rocket" },
-  { label: "Sentimen & Pasar", icon: "eye" },
-];
-
 const ASSISTANT_MODELS = ["Ringkas", "Mendalam"];
 const ASSISTANT_MODEL_NOTES = [
   "Padat & langsung ke inti",
@@ -524,7 +517,7 @@ function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
                     ? `Tanyakan analisis ${activeContextSymbols.join(", ")}...`
                     : "Tulis nama emiten (mis. Mandiri) atau klik + Emiten di bawah..."
                 }
-                platforms={ASSISTANT_PLATFORMS}
+                platforms={[]}
                 models={ASSISTANT_MODELS}
                 modelNotes={ASSISTANT_MODEL_NOTES}
                 stocks={stocksCatalog}
@@ -594,7 +587,7 @@ function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
               </div>
             </div>
 
-            <div className="shrink-0 px-4 sm:px-6 pb-4 pt-2 bg-gradient-to-t from-white via-white to-transparent dark:from-[#0a0b0e] dark:via-[#0a0b0e]">
+            <div className="shrink-0 px-3 sm:px-6 pb-2.5 sm:pb-4 pt-1.5 sm:pt-2 bg-gradient-to-t from-white via-white to-transparent dark:from-[#0a0b0e] dark:via-[#0a0b0e]">
               <PromptComposer
                 prompts={ASSISTANT_PROMPTS}
                 placeholder={
@@ -602,7 +595,7 @@ function AiAssistantWorkspace({ ownerKey, user, onSelectStock = null }) {
                     ? `Lanjutkan pembahasan ${activeContextSymbols.join(", ")}...`
                     : "Tanyakan lanjutan atau tambah emiten lewat + Emiten..."
                 }
-                platforms={ASSISTANT_PLATFORMS}
+                platforms={[]}
                 models={ASSISTANT_MODELS}
                 modelNotes={ASSISTANT_MODEL_NOTES}
                 stocks={stocksCatalog}

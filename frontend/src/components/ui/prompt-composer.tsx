@@ -520,7 +520,7 @@ export default function PromptComposer({
             ref={inputRef}
             id={ids.input}
             className="ppc-input"
-            rows={2}
+            rows={1}
             value={prompt}
             disabled={disabled}
             onChange={(e) => setPrompt(e.target.value)}
@@ -640,25 +640,27 @@ export default function PromptComposer({
               </div>
             )}
 
-            <div
-              className="ppc-chips"
-              role="radiogroup"
-              aria-label="Fokus analisis"
-            >
-              {platforms.map((p, i) => (
-                <button
-                  key={p.label}
-                  type="button"
-                  role="radio"
-                  aria-checked={platform === i}
-                  className="ppc-chip"
-                  onClick={() => setPlatform(i)}
-                >
-                  <PixelIcon name={p.icon} />
-                  <span>{p.label}</span>
-                </button>
-              ))}
-            </div>
+            {platforms.length > 0 && (
+              <div
+                className="ppc-chips"
+                role="radiogroup"
+                aria-label="Fokus analisis"
+              >
+                {platforms.map((p, i) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={platform === i}
+                    className="ppc-chip"
+                    onClick={() => setPlatform(i)}
+                  >
+                    <PixelIcon name={p.icon} />
+                    <span>{p.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="ppc-right">
@@ -840,16 +842,24 @@ const PPC_CSS = `
 .ppc-chips-wrap,.ppc-chips{flex-wrap:wrap}
 }
 @media (max-width:760px){
-.ppc-card{padding:15px 13px 12px 15px;border-radius:18px}
-.ppc-tools{flex-direction:column;align-items:stretch;gap:10px;margin-top:12px}
-.ppc-right{justify-content:flex-end}
+.ppc-root{gap:6px}
+.ppc-card{padding:10px 11px 9px 13px;border-radius:18px}
+.ppc-stocks-bar{margin-bottom:6px;gap:5px}
+.ppc-stock-pill{height:26px;padding:0 5px;border-radius:8px}
+.ppc-input{min-height:28px;max-height:108px;font-size:14px;line-height:1.42}
+.ppc-ph{font-size:14px;line-height:1.42;-webkit-line-clamp:1}
+.ppc-tools{flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;margin-top:8px}
+.ppc-chips-wrap{flex:none}
+.ppc-right{flex:1;min-width:0;justify-content:space-between;gap:6px}
 .ppc-model-wrap{margin-right:auto}
+.ppc-add-stock-btn,.ppc-model{height:29px;padding:0 8px;font-size:11.5px;border-radius:9px}
+.ppc-send{width:32px;height:32px}
 .ppc-menu{left:0;right:auto;transform-origin:10% 100%}
 .ppc-hint{display:none}
 }
 @media (max-width:420px){
-.ppc-chip,.ppc-add-stock-btn{height:29px;padding:0 9px 0 8px;font-size:11.5px}
-.ppc-input,.ppc-ph{font-size:14.5px}
+.ppc-chip,.ppc-add-stock-btn,.ppc-model{height:28px;padding:0 8px;font-size:11.5px}
+.ppc-stock-pill-name{max-width:86px}
 }
 @media (prefers-reduced-motion:reduce){
 .ppc-root *{animation:none;transition-duration:.01ms}
