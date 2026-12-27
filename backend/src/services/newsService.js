@@ -395,6 +395,9 @@ const COMPANY_ALIASES = {
 
 const MACRO_NEWS_CACHE_KEY = "idx80_sentiment_news_sync_v2";
 const MACRO_NEWS_SYNC_TTL_MS = 6 * 60 * 60 * 1000; // Sinkronisasi berkala 6 jam (hemat kuota, dapat dipaksa refresh)
+const COMPANY_NEWS_SYNC_PREFIX = "company_news_sync_v1:";
+const companyNewsSyncMem = new Map();
+const inFlightCompanyNewsSync = new Map();
 export const ARTICLE_SENTIMENT_CACHE_PREFIX = "news_sent_v2:";
 const ARTICLE_SENTIMENT_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 hari untuk klasifikasi Gemini valid
 const LEXICON_FALLBACK_CACHE_TTL_MS = 30 * 60 * 1000; // 30 menit untuk fallback lexicon agar otomatis pulih saat Gemini tersedia
@@ -1132,75 +1135,76 @@ export async function fetchCompanyNewsWithPhotos(symbol, stock = null) {
     "https://foto.kontan.co.id/SatJ3Cl7tKOA0lVbsxy-JR4HO2w=/smart/2021/05/02/1683488261p.jpg",
   ];
 
-  // 1. Tarik dari Bing News RSS Indonesia (hanya media kredibel & dalam rentang 30 hari terakhir)
+  // 1. Tarik dari Bing News RSS Indonesia secara paralel (hanya media kredibel & 30 hari terakhir)
   const cutoffMs = Date.now() - NEWS_CREDIBILITY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
   const rawCandidates = [];
 
-  for (const q of queries) {
-    if (rawCandidates.length >= 24) break;
-    try {
+  const queryResults = await Promise.allSettled(
+    queries.map(async (q) => {
       const url = `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&cc=id&setlang=id`;
       const res = await fetch(url, {
         headers: { "User-Agent": USER_AGENT },
-        signal: AbortSignal.timeout(6000),
+        signal: AbortSignal.timeout(5500),
       });
-      if (!res.ok) continue;
+      if (!res.ok) return "";
+      return res.text();
+    })
+  );
 
-      const xml = await res.text();
-      const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
-      let match;
+  for (const qr of queryResults) {
+    if (qr.status !== "fulfilled" || !qr.value || rawCandidates.length >= 24) continue;
+    const xml = qr.value;
+    const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
+    let match;
 
-      while ((match = itemRegex.exec(xml)) !== null && rawCandidates.length < 24) {
-        const block = match[1];
-        const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
-        const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
-        const pubDateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
-        const sourceMatch = block.match(/<News:Source>([\s\S]*?)<\/News:Source>/i);
-        const imgMatch = block.match(/<News:Image>([\s\S]*?)<\/News:Image>/i);
+    while ((match = itemRegex.exec(xml)) !== null && rawCandidates.length < 24) {
+      const block = match[1];
+      const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
+      const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
+      const pubDateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
+      const sourceMatch = block.match(/<News:Source>([\s\S]*?)<\/News:Source>/i);
+      const imgMatch = block.match(/<News:Image>([\s\S]*?)<\/News:Image>/i);
 
-        let rawTitle = titleMatch ? titleMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
-        let link = linkMatch ? linkMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
-        let source = sourceMatch ? sourceMatch[1].trim() : "Media Finansial";
+      let rawTitle = titleMatch ? titleMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
+      let link = linkMatch ? linkMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
+      let source = sourceMatch ? sourceMatch[1].trim() : "Media Finansial";
 
-        if (!rawTitle || !link) continue;
+      if (!rawTitle || !link) continue;
 
-        const cleanLink = link.replace(/&amp;/g, "&");
-        const urlMatch = cleanLink.match(/[?&]url=([^&]+)/);
-        const realUrl = urlMatch ? decodeURIComponent(urlMatch[1]) : cleanLink;
-        if (!isCredibleNewsSource(source, realUrl)) continue;
+      const cleanLink = link.replace(/&amp;/g, "&");
+      const urlMatch = cleanLink.match(/[?&]url=([^&]+)/);
+      const realUrl = urlMatch ? decodeURIComponent(urlMatch[1]) : cleanLink;
+      if (!isCredibleNewsSource(source, realUrl)) continue;
 
-        const publishedAt = pubDateMatch ? new Date(pubDateMatch[1]) : new Date();
-        if (!Number.isFinite(publishedAt.getTime()) || publishedAt.getTime() < cutoffMs) continue;
+      const publishedAt = pubDateMatch ? new Date(pubDateMatch[1]) : new Date();
+      if (!Number.isFinite(publishedAt.getTime()) || publishedAt.getTime() < cutoffMs) continue;
 
-        let cleanTitle = rawTitle.replace(/^Home\s*[›>]\s*Investasi\s*[›>]\s*/i, "").trim();
-        const lowerTitle = cleanTitle.toLowerCase();
-        const titleKey = normalizeNewsTitleKey(cleanTitle);
+      let cleanTitle = rawTitle.replace(/^Home\s*[›>]\s*Investasi\s*[›>]\s*/i, "").trim();
+      const lowerTitle = cleanTitle.toLowerCase();
+      const titleKey = normalizeNewsTitleKey(cleanTitle);
 
-        if (!titleKey || seenTitles.has(titleKey)) continue;
+      if (!titleKey || seenTitles.has(titleKey)) continue;
 
-        const keywords = [sym.toLowerCase(), cleanName.toLowerCase(), ...aliases.map((a) => a.toLowerCase())].filter(
-          (k) => k && k.length >= 3
-        );
-        const isRelevant = keywords.length === 0 || keywords.some((kw) => lowerTitle.includes(kw));
-        if (!isRelevant && rawCandidates.length > 0) continue;
+      const keywords = [sym.toLowerCase(), cleanName.toLowerCase(), ...aliases.map((a) => a.toLowerCase())].filter(
+        (k) => k && k.length >= 3
+      );
+      const isRelevant = keywords.length === 0 || keywords.some((kw) => lowerTitle.includes(kw));
+      if (!isRelevant && rawCandidates.length > 0) continue;
 
-        let imageUrl = null;
-        if (imgMatch && imgMatch[1]) {
-          let rawImg = imgMatch[1].replace(/&amp;/g, "&");
-          imageUrl = rawImg.includes("&w=") ? rawImg : `${rawImg}&w=800&h=500&c=14&rs=2`;
-        }
-
-        seenTitles.add(titleKey);
-        rawCandidates.push({
-          title: cleanTitle,
-          source,
-          url: realUrl,
-          imageUrl,
-          publishedAt,
-        });
+      let imageUrl = null;
+      if (imgMatch && imgMatch[1]) {
+        let rawImg = imgMatch[1].replace(/&amp;/g, "&");
+        imageUrl = rawImg.includes("&w=") ? rawImg : `${rawImg}&w=800&h=500&c=14&rs=2`;
       }
-    } catch (err) {
-      console.warn(`Gagal fetch Bing News RSS untuk ${sym}:`, err.message);
+
+      seenTitles.add(titleKey);
+      rawCandidates.push({
+        title: cleanTitle,
+        source,
+        url: realUrl,
+        imageUrl,
+        publishedAt,
+      });
     }
   }
 
@@ -1535,6 +1539,33 @@ export class NewsService {
   }
 
   /**
+   * Cek apakah sinkronisasi RSS berita untuk emiten ini masih segar (< 20 menit),
+   * mencegah scrape ulang berulang-ulang untuk emiten yang memang hanya punya 0-2 berita.
+   */
+  static async isCompanyNewsSyncFresh(filterSymbol) {
+    const sym = String(filterSymbol || "").trim().toUpperCase();
+    if (!sym) return false;
+    const memExp = companyNewsSyncMem.get(sym);
+    if (memExp && memExp > Date.now()) return true;
+    try {
+      const marker = await prisma.apiCache.findUnique({
+        where: { endpointKey: `${COMPANY_NEWS_SYNC_PREFIX}${sym}` },
+        select: { expiresAt: true },
+      });
+      if (marker?.expiresAt) {
+        const expMs = new Date(marker.expiresAt).getTime();
+        if (expMs > Date.now()) {
+          companyNewsSyncMem.set(sym, expMs);
+          return true;
+        }
+      }
+    } catch {
+      // Abaikan kegagalan baca marker cache
+    }
+    return false;
+  }
+
+  /**
    * Ambil SELURUH berita kredibel untuk emiten tertentu dalam rentang waktu (default 30 hari)
    * tanpa batas angka kecil, sekaligus menyinkronkan RSS bila cache belum segar.
    */
@@ -1571,69 +1602,109 @@ export class NewsService {
         );
         const queryCap = Math.min(200, Math.max(limit * 3, 60));
 
-        // 1. Cek database lokal terlebih dahulu, lalu saring hanya media kredibel & deduplikasi
-        const rawCached = await prisma.newsSentiment.findMany({
-          where,
-          orderBy: { publishedAt: "desc" },
-          take: queryCap,
-        });
+        // 1. Cek database lokal & marker sinkronisasi secara paralel
+        const [rawCached, syncFresh] = await Promise.all([
+          prisma.newsSentiment.findMany({
+            where,
+            orderBy: { publishedAt: "desc" },
+            take: queryCap,
+          }),
+          this.isCompanyNewsSyncFresh(symbol),
+        ]);
         let cachedCompanyNews = filterCredibleRecentNews(rawCached, {
           maxDays,
           maxItems: limit,
         });
 
-        // 2. Cek apakah berita kredibel di DB sudah cukup dan masih segar
+        // 2. Cek apakah berita kredibel di DB sudah segar (baik lewat marker sync 20 menit maupun timestamp artikel)
         const hasAuthenticPhotos =
           cachedCompanyNews.length >= 3 &&
           cachedCompanyNews.every((n) => n.imageUrl && !n.imageUrl.includes("assets.stockbit.com"));
         const isFresh =
-          hasAuthenticPhotos &&
-          now.getTime() - new Date(cachedCompanyNews[0]?.cachedAt || 0).getTime() < CACHE_TTL_MS;
+          syncFresh ||
+          (hasAuthenticPhotos &&
+            now.getTime() - new Date(cachedCompanyNews[0]?.cachedAt || 0).getTime() < CACHE_TTL_MS);
 
         if (!isFresh) {
-          const freshItems = await fetchCompanyNewsWithPhotos(symbol, stock);
-          if (freshItems.length > 0) {
-            for (const item of freshItems) {
-              try {
-                const existing = await prisma.newsSentiment.findFirst({
-                  where: { title: item.title },
+          let syncJob = inFlightCompanyNewsSync.get(symbol);
+          if (!syncJob) {
+            syncJob = (async () => {
+              const freshItems = await fetchCompanyNewsWithPhotos(symbol, stock);
+              if (freshItems.length > 0) {
+                const titles = freshItems.map((i) => i.title);
+                const existingRows = await prisma.newsSentiment.findMany({
+                  where: { title: { in: titles } },
                 });
+                const existingByTitle = new Map(existingRows.map((r) => [r.title, r]));
 
-                if (!existing) {
-                  await prisma.newsSentiment.create({
-                    data: {
-                      id: crypto.randomUUID(),
-                      symbol: symbol,
-                      title: item.title,
-                      description: item.description,
-                      imageUrl: item.imageUrl,
-                      source: item.source,
-                      url: item.url,
-                      sentiment: item.sentiment,
-                      sentimentScore: item.sentimentScore,
-                      publishedAt: item.publishedAt,
-                      cachedAt: now,
-                    },
-                  });
-                } else if (
-                  (!existing.imageUrl || existing.imageUrl.includes("assets.stockbit.com")) &&
-                  item.imageUrl
-                ) {
-                  // Perbarui foto lama jika sebelumnya hanya berupa logo
-                  await prisma.newsSentiment.update({
-                    where: { id: existing.id },
-                    data: {
-                      imageUrl: item.imageUrl,
-                      url: item.url || existing.url,
-                    },
-                  });
+                for (const item of freshItems) {
+                  try {
+                    const existing = existingByTitle.get(item.title);
+                    if (!existing) {
+                      await prisma.newsSentiment.create({
+                        data: {
+                          id: crypto.randomUUID(),
+                          symbol: symbol,
+                          title: item.title,
+                          description: item.description,
+                          imageUrl: item.imageUrl,
+                          source: item.source,
+                          url: item.url,
+                          sentiment: item.sentiment,
+                          sentimentScore: item.sentimentScore,
+                          publishedAt: item.publishedAt,
+                          cachedAt: now,
+                        },
+                      });
+                    } else if (
+                      (!existing.imageUrl || existing.imageUrl.includes("assets.stockbit.com")) &&
+                      item.imageUrl
+                    ) {
+                      await prisma.newsSentiment.update({
+                        where: { id: existing.id },
+                        data: {
+                          imageUrl: item.imageUrl,
+                          url: item.url || existing.url,
+                        },
+                      });
+                    }
+                  } catch {
+                    // Abaikan jika duplikat
+                  }
                 }
-              } catch {
-                // Abaikan jika duplikat
               }
-            }
 
-            // Query ulang database setelah sinkronisasi lalu saring kredibilitas & deduplikasi
+              // Tandai sudah disinkronkan 20 menit ke depan (meskipun jumlah berita 0-2)
+              const expMs = Date.now() + CACHE_TTL_MS;
+              companyNewsSyncMem.set(symbol, expMs);
+              await prisma.apiCache
+                .upsert({
+                  where: { endpointKey: `${COMPANY_NEWS_SYNC_PREFIX}${symbol}` },
+                  update: {
+                    responseData: { syncedAt: new Date().toISOString(), count: freshItems.length },
+                    fetchedAt: new Date(),
+                    expiresAt: new Date(expMs),
+                  },
+                  create: {
+                    provider: "bing_news_rss",
+                    endpointKey: `${COMPANY_NEWS_SYNC_PREFIX}${symbol}`,
+                    responseData: { syncedAt: new Date().toISOString(), count: freshItems.length },
+                    expiresAt: new Date(expMs),
+                  },
+                })
+                .catch(() => {});
+
+              return freshItems.length;
+            })().finally(() => {
+              if (inFlightCompanyNewsSync.get(symbol) === syncJob) {
+                inFlightCompanyNewsSync.delete(symbol);
+              }
+            });
+            inFlightCompanyNewsSync.set(symbol, syncJob);
+          }
+
+          const syncedCount = await syncJob;
+          if (syncedCount > 0) {
             const refreshedRaw = await prisma.newsSentiment.findMany({
               where,
               orderBy: { publishedAt: "desc" },

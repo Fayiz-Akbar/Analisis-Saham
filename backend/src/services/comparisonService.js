@@ -18,6 +18,22 @@ const COMPARE_USER_AGENT =
 
 const DEFAULT_USD_TO_IDR = 16200;
 const inFlightFinancialFetches = new Map();
+const symbolCompareCache = new Map();
+const inFlightSymbolCompare = new Map();
+const SYMBOL_COMPARE_TTL_MS = 3 * 60 * 1000;
+const COLD_FINANCIAL_WAIT_MS = 1200;
+const COLD_NEWS_WAIT_MS = 1200;
+
+function raceWithTimeout(promise, ms) {
+  let timerId;
+  const timeout = new Promise((resolve) => {
+    timerId = setTimeout(() => resolve({ timedOut: true, value: null }), ms);
+  });
+  return Promise.race([
+    promise.then((value) => ({ timedOut: false, value })),
+    timeout,
+  ]).finally(() => clearTimeout(timerId));
+}
 
 const calcGrowthPct = (curr, prev) => {
   const c = toNumOrNull(curr);
@@ -604,64 +620,136 @@ export async function buildStockComparison({
 
   const settled = await Promise.allSettled(
     targetSymbols.map(async (sym) => {
-      const dbStock = dbBySymbol.get(sym);
-
-      let chartData = null;
-      try {
-        chartData = await fetchComparisonChart(sym, range);
-      } catch (chartErr) {
-        console.warn(`Compare chart fallback untuk ${sym}:`, chartErr.message);
+      const cacheKey = `${sym}|${range}`;
+      const memHit = symbolCompareCache.get(cacheKey);
+      if (memHit && Date.now() - memHit.at < SYMBOL_COMPARE_TTL_MS) {
+        return memHit.value;
       }
 
+      if (inFlightSymbolCompare.has(cacheKey)) {
+        return inFlightSymbolCompare.get(cacheKey);
+      }
+
+      const loadSymbolBundle = async () => {
+      const dbStock = dbBySymbol.get(sym);
+
       let baseFund = sanitizeFundamental(dbStock?.fundamentals) || {};
+      const hasCoreDbFund = Boolean(
+        baseFund.marketCap || baseFund.peRatio || baseFund.revenue || baseFund.netIncome
+      );
       let finHistoryData = finCacheBySym.get(sym)?.responseData || null;
       const cachedFin = finCacheBySym.get(sym);
+      let enrichmentPending = false;
 
-      if (finHistoryData) {
-        const isFresh = cachedFin && new Date(cachedFin.expiresAt) > new Date();
-        if (isFresh) {
-          const realFund = buildRealFundamentalObject(finHistoryData, sym);
-          if (realFund) {
-            baseFund = {
-              ...baseFund,
-              ...Object.fromEntries(
-                Object.entries(realFund).filter(([, v]) => v !== null && v !== undefined)
-              ),
-            };
+      // Jalankan 3 sumber data (Chart Yahoo, Laporan Keuangan, dan Berita) SECARA PARALEL
+      const chartTask = fetchComparisonChart(sym, range).catch((chartErr) => {
+        console.warn(`Compare chart fallback untuk ${sym}:`, chartErr.message);
+        return null;
+      });
+
+      const finTask = (async () => {
+        if (finHistoryData) {
+          const isFresh = cachedFin && new Date(cachedFin.expiresAt) > new Date();
+          if (isFresh) {
+            return finHistoryData;
           }
-        } else {
-          if (finHistoryData.financialCurrency) {
-            baseFund.financialCurrency = finHistoryData.financialCurrency;
+          // Cache lama tetap dipakai instan sementara refresh ringan berjalan di background
+          if (typeof fetchFinancialDataFromSource === "function" && !inFlightFinancialFetches.has(sym)) {
+            const bg = fetchFinancialDataFromSource(sym)
+              .catch(() => {})
+              .finally(() => inFlightFinancialFetches.delete(sym));
+            inFlightFinancialFetches.set(sym, bg);
           }
-          if (finHistoryData.usdToIdrRate) {
-            baseFund.usdToIdrRate = finHistoryData.usdToIdrRate;
-          }
+          return finHistoryData;
         }
-      } else if (typeof fetchFinancialDataFromSource === "function") {
-        // Hanya dijalankan untuk emiten yang SUDAH lolos whitelist IDX80 dan belum punya cache sama sekali
-        try {
-          let pending = inFlightFinancialFetches.get(sym);
-          if (!pending) {
-            pending = fetchFinancialDataFromSource(sym).finally(() => {
+
+        if (typeof fetchFinancialDataFromSource !== "function") return null;
+
+        let pending = inFlightFinancialFetches.get(sym);
+        if (!pending) {
+          pending = fetchFinancialDataFromSource(sym)
+            .catch((finErr) => {
+              console.warn(`Compare financial enrichment skip untuk ${sym}:`, finErr.message);
+              return null;
+            })
+            .finally(() => {
               inFlightFinancialFetches.delete(sym);
             });
-            inFlightFinancialFetches.set(sym, pending);
+          inFlightFinancialFetches.set(sym, pending);
+        }
+
+        // Jika fundamental dasar sudah ada di DB, jangan blokir user hingga 8 detik menunggu Python yfinance;
+        // beri jendela 1.2 detik lalu lanjut tampil instan sementara Python selesai di background.
+        const budgetMs = hasCoreDbFund ? COLD_FINANCIAL_WAIT_MS : 8000;
+        const raced = await raceWithTimeout(pending, budgetMs);
+        if (raced.timedOut) {
+          enrichmentPending = true;
+          return null;
+        }
+        return raced.value;
+      })();
+
+      const newsTask = (async () => {
+        try {
+          const [cachedNews, syncFresh] = await Promise.all([
+            NewsService.getCachedCompanyNews(100, sym, null, {
+              maxDays: NEWS_CREDIBILITY_WINDOW_DAYS,
+            }).catch(() => []),
+            NewsService.isCompanyNewsSyncFresh(sym).catch(() => false),
+          ]);
+
+          if (syncFresh) {
+            return cachedNews;
           }
-          const liveFin = await pending;
-          if (liveFin) {
-            finHistoryData = liveFin;
-            const realFund = buildRealFundamentalObject(liveFin, sym);
-            if (realFund) {
-              baseFund = {
-                ...baseFund,
-                ...Object.fromEntries(
-                  Object.entries(realFund).filter(([, v]) => v !== null && v !== undefined)
-                ),
-              };
-            }
+
+          if (cachedNews.length > 0) {
+            // Sudah ada berita di DB -> kembalikan instan, segarkan RSS di background
+            void NewsService.getCredibleCompanyNewsWindow(sym, {
+              maxDays: NEWS_CREDIBILITY_WINDOW_DAYS,
+              maxItems: 100,
+            }).catch(() => {});
+            return cachedNews;
           }
-        } catch (finErr) {
-          console.warn(`Compare financial enrichment skip untuk ${sym}:`, finErr.message);
+
+          // Belum ada berita sama sekali: tunggu maksimal 1.2 detik agar tambah saham tetap responsif
+          const livePromise = NewsService.getCredibleCompanyNewsWindow(sym, {
+            maxDays: NEWS_CREDIBILITY_WINDOW_DAYS,
+            maxItems: 100,
+          }).catch(() => []);
+          const raced = await raceWithTimeout(livePromise, COLD_NEWS_WAIT_MS);
+          if (!raced.timedOut && Array.isArray(raced.value)) {
+            return raced.value;
+          }
+          enrichmentPending = true;
+          return [];
+        } catch {
+          return [];
+        }
+      })();
+
+      const [chartData, resolvedFinData, symNews] = await Promise.all([
+        chartTask,
+        finTask,
+        newsTask,
+      ]);
+
+      if (resolvedFinData) {
+        finHistoryData = resolvedFinData;
+        const realFund = buildRealFundamentalObject(resolvedFinData, sym);
+        if (realFund) {
+          baseFund = {
+            ...baseFund,
+            ...Object.fromEntries(
+              Object.entries(realFund).filter(([, v]) => v !== null && v !== undefined)
+            ),
+          };
+        }
+      } else if (finHistoryData) {
+        if (finHistoryData.financialCurrency) {
+          baseFund.financialCurrency = finHistoryData.financialCurrency;
+        }
+        if (finHistoryData.usdToIdrRate) {
+          baseFund.usdToIdrRate = finHistoryData.usdToIdrRate;
         }
       }
 
@@ -778,43 +866,11 @@ export async function buildStockComparison({
 
       const normalizedFund = normalizeFundamentalCurrency(baseFund, currentPrice);
       const financialPeriods = buildFinancialPeriodSnapshots(finHistoryData, normalizedFund);
-
-      // Ambil seluruh berita kredibel dalam 30 hari terakhir (tanpa batas 9, dengan safety cap 100)
-      let symNews = [];
-      try {
-        let timerId;
-        const newsPromise = NewsService.getCredibleCompanyNewsWindow(sym, {
-          maxDays: NEWS_CREDIBILITY_WINDOW_DAYS,
-          maxItems: 100,
-        });
-        const timeoutPromise = new Promise((resolve) => {
-          timerId = setTimeout(() => resolve(null), 12000);
-        });
-        const liveNews = await Promise.race([newsPromise, timeoutPromise]);
-        clearTimeout(timerId);
-
-        if (Array.isArray(liveNews)) {
-          symNews = liveNews;
-        } else {
-          // Jika RSS sedang lambat (>12s), tetap baca seluruh cache kredibel 30 hari dari DB
-          symNews = await NewsService.getCachedCompanyNews(100, sym, null, {
-            maxDays: NEWS_CREDIBILITY_WINDOW_DAYS,
-          });
-        }
-      } catch {
-        try {
-          symNews = await NewsService.getCachedCompanyNews(100, sym, null, {
-            maxDays: NEWS_CREDIBILITY_WINDOW_DAYS,
-          });
-        } catch {
-          symNews = [];
-        }
-      }
       const newsSentiment = aggregateStockNewsSentiment(symNews, sym, {
         windowDays: NEWS_CREDIBILITY_WINDOW_DAYS,
       });
 
-      return {
+      const bundle = {
         symbol: sym,
         companyName: dbStock?.companyName || chartData?.longName || sym,
         sector: dbStock?.sector || "Lainnya",
@@ -841,7 +897,27 @@ export async function buildStockComparison({
         financialPeriods,
         newsSentiment,
         series: normalizedSeries,
+        _enrichmentPending: enrichmentPending,
       };
+
+      if (!enrichmentPending) {
+        if (symbolCompareCache.size >= 160) {
+          const oldest = symbolCompareCache.keys().next().value;
+          if (oldest !== undefined) symbolCompareCache.delete(oldest);
+        }
+        symbolCompareCache.set(cacheKey, { value: bundle, at: Date.now() });
+      }
+
+      return bundle;
+      };
+
+      const job = loadSymbolBundle().finally(() => {
+        if (inFlightSymbolCompare.get(cacheKey) === job) {
+          inFlightSymbolCompare.delete(cacheKey);
+        }
+      });
+      inFlightSymbolCompare.set(cacheKey, job);
+      return job;
     })
   );
 
@@ -922,12 +998,16 @@ export async function buildStockComparison({
   }
 
   const availableFinancialPeriods = collectAvailableFinancialPeriods(stocks);
+  const pendingEnrichmentSymbols = stocks
+    .filter((s) => s._enrichmentPending)
+    .map((s) => s.symbol);
 
   return {
     range,
     symbols: stocks.map((s) => s.symbol),
     availableFinancialPeriods,
-    stocks: stocks.map(({ series: _series, ...rest }) => rest),
+    pendingEnrichmentSymbols,
+    stocks: stocks.map(({ series: _series, _enrichmentPending, ...rest }) => rest),
     chartSeries,
     suggestedPeers: suggestedPeers.slice(0, 6),
   };
