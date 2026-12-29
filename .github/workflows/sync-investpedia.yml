@@ -6,15 +6,23 @@ on:
       - production
   workflow_dispatch:
 
+concurrency:
+  group: sync-production-investpedia
+  cancel-in-progress: false
+
 jobs:
   sync-to-personal-repo:
+    # Hanya berjalan di repo sumber agar tidak ikut terpicu & gagal di repo tujuan (investpedia) atau fork lain
+    if: github.repository == 'Fayiz-Akbar/Analisis-Saham'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
       - name: Checkout production branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
+          ref: production
           fetch-depth: 0
           persist-credentials: false
 
@@ -52,7 +60,11 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "chore(production): auto-strip markdown and non-runtime files [skip ci]"
-            git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:refs/heads/production
+
+            AUTH_B64="$(printf 'x-access-token:%s' "${GH_TOKEN:-}" | base64 -w0)"
+            echo "::add-mask::${AUTH_B64}"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_B64}" \
+              push "https://github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/production
           else
             echo "Production branch sudah bersih."
           fi
@@ -61,8 +73,14 @@ jobs:
         env:
           SYNC_TOKEN: ${{ secrets.INVESTPEDIA_SYNC_TOKEN }}
         run: |
-          if [ -z "$SYNC_TOKEN" ]; then
-            echo "ERROR: Secret INVESTPEDIA_SYNC_TOKEN belum diset di repo ini."
+          set -euo pipefail
+
+          if [ -z "${SYNC_TOKEN:-}" ]; then
+            echo "ERROR: Secret INVESTPEDIA_SYNC_TOKEN belum diset di repo ${GITHUB_REPOSITORY}."
             exit 1
           fi
-          git push https://x-access-token:${SYNC_TOKEN}@github.com/firmanfarelrichardo/investpedia.git HEAD:refs/heads/production
+
+          AUTH_B64="$(printf 'x-access-token:%s' "$SYNC_TOKEN" | base64 -w0)"
+          echo "::add-mask::${AUTH_B64}"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_B64}" \
+            push --force "https://github.com/firmanfarelrichardo/investpedia.git" HEAD:refs/heads/production
