@@ -13,6 +13,7 @@ const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SCRIPT_PATH = path.resolve(__dirname, "../scripts/fetchFinancialHistory.py");
+const inFlightFinancialSources = new Map();
 
 /**
  * Pencarian Saham Berdasarkan Ticker atau Nama Perusahaan
@@ -590,6 +591,12 @@ export async function fetchFinancialDataFromSource(symbol) {
     console.warn("Gagal membaca cache finansial historis:", cacheErr.message);
   }
 
+  // Deduplikasi subprocess Python jika /quote dan /financial-history dipanggil bersamaan
+  if (inFlightFinancialSources.has(sym)) {
+    return inFlightFinancialSources.get(sym);
+  }
+
+  const runPythonFetch = (async () => {
   // 2. Eksekusi Python script fetchFinancialHistory.py
   const pythonBin = process.env.PYTHON_BIN || "python";
   let stdoutData = "";
@@ -703,6 +710,16 @@ export async function fetchFinancialDataFromSource(symbol) {
   }
 
   return { ...parsedResult, fromCache: false };
+  })();
+
+  inFlightFinancialSources.set(sym, runPythonFetch);
+  try {
+    return await runPythonFetch;
+  } finally {
+    if (inFlightFinancialSources.get(sym) === runPythonFetch) {
+      inFlightFinancialSources.delete(sym);
+    }
+  }
 }
 
 /**
@@ -792,7 +809,11 @@ export const getStockFinancialHistory = async (req, res) => {
     return sendSuccess(res, 200, `Laporan keuangan historis ${symbol} berhasil dimuat`, realData);
   } catch (error) {
     console.error("Get Stock Financial History Error:", error);
-    return sendError(res, 500, `Terjadi kesalahan saat memuat laporan keuangan ${req.params.symbol}: ${error.message}`);
+    const clientMsg =
+      process.env.NODE_ENV === "production"
+        ? `Gagal memuat laporan keuangan ${req.params.symbol}.`
+        : `Terjadi kesalahan saat memuat laporan keuangan ${req.params.symbol}: ${error.message}`;
+    return sendError(res, 500, clientMsg);
   }
 };
 
@@ -827,7 +848,11 @@ export const getStockProfile = async (req, res) => {
     });
   } catch (error) {
     console.error("Get Stock Profile Error:", error);
-    return sendError(res, 500, `Gagal memuat profil perusahaan ${req.params.symbol}: ${error.message}`);
+    const clientMsg =
+      process.env.NODE_ENV === "production"
+        ? `Gagal memuat profil perusahaan ${req.params.symbol}.`
+        : `Gagal memuat profil perusahaan ${req.params.symbol}: ${error.message}`;
+    return sendError(res, 500, clientMsg);
   }
 };
 

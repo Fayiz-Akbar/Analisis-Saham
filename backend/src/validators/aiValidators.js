@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ValidationError } from "../utils/appError.js";
 
 const SAFE_SLUG_OR_ID_REGEX = /^[a-zA-Z0-9_-]{1,140}$/;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TICKER_REGEX = /^[A-Z0-9]{2,10}$/;
 
 const optionalTrimmedString = (maxLength) =>
@@ -86,6 +87,8 @@ export const askTutorBodySchema = z
     moduleId: optionalTrimmedString(140),
     context_text: optionalTrimmedString(2000),
     contextText: optionalTrimmedString(2000),
+    threadId: optionalTrimmedString(64),
+    autoSaveThread: z.boolean().optional(),
   })
   .transform((body) => {
     const mergedSymbols = [...(body.symbols || [])];
@@ -107,6 +110,8 @@ export const askTutorBodySchema = z
       courseSlug: body.courseSlug || null,
       moduleId: body.moduleId || null,
       contextText: body.context_text || body.contextText || null,
+      threadId: body.threadId && UUID_REGEX.test(body.threadId) ? body.threadId : null,
+      autoSaveThread: Boolean(body.autoSaveThread),
     };
   })
   .superRefine((data, ctx) => {
@@ -139,6 +144,24 @@ export const askTutorBodySchema = z
       });
     }
   });
+
+export const threadIdParamSchema = z.object({
+  threadId: z
+    .string({ required_error: "ID percakapan wajib diisi." })
+    .trim()
+    .regex(UUID_REGEX, "Format ID percakapan tidak valid."),
+});
+
+export const createThreadBodySchema = z.object({
+  title: optionalTrimmedString(120),
+  contextSymbols: optionalSymbolsArray,
+});
+
+export const updateThreadBodySchema = z.object({
+  title: optionalTrimmedString(120),
+  isPinned: z.boolean().optional(),
+  contextSymbols: z.array(z.string().trim().min(2).max(16)).max(4).optional(),
+});
 
 export const parseWithAiSchema = (schema, payload) => {
   const result = schema.safeParse(payload);

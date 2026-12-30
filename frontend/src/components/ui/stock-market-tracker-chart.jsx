@@ -8,7 +8,7 @@ import {
   CrosshairMode,
   LineStyle,
 } from "lightweight-charts";
-import { stocksApi } from "@/services/apiClient";
+import { fetchMarketOverview, fetchTickerTape } from "@/lib/api";
 
 /**
  * Format angka ke standar finansial Indonesia:
@@ -126,13 +126,13 @@ export const Idx80TickerTapeBar = ({ className = "" }) => {
   const isDark = useIsDarkMode();
 
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
     async function fetchTape() {
       try {
-        const json = await stocksApi.getTickerTape();
-        if (isMounted && json.success && Array.isArray(json.data) && json.data.length > 0) {
+        const list = await fetchTickerTape({ signal: controller.signal });
+        if (!controller.signal.aborted && Array.isArray(list) && list.length > 0) {
           setTapeItems(
-            json.data.map((item) => ({
+            list.map((item) => ({
               symbol: item.symbol,
               price: item.price,
               changePercent: item.changePercent,
@@ -145,7 +145,7 @@ export const Idx80TickerTapeBar = ({ className = "" }) => {
     }
     fetchTape();
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, []);
 
@@ -562,25 +562,29 @@ export const HeroMarketChart = ({ className = "" }) => {
 
   const isIHSG = selectedIndex === "IHSG";
 
-  // Ambil data riil dari backend setiap kali indeks atau periode berubah
+  // Ambil data riil dari backend setiap kali indeks atau periode berubah (dengan cache & AbortController)
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
     async function fetchMarketData() {
       setIsLoading(true);
       try {
-        const json = await stocksApi.getMarketOverview(selectedIndex, selectedPeriod);
-        if (isMounted && json.success && json.data) {
-          setMarketData(json.data);
+        const data = await fetchMarketOverview(selectedIndex, selectedPeriod, {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted && data) {
+          setMarketData(data);
         }
       } catch (err) {
-        console.warn("Gagal memuat overview pasar riil:", err);
+        if (err?.name !== "AbortError") {
+          console.warn("Gagal memuat overview pasar riil:", err);
+        }
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     }
     fetchMarketData();
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, [selectedIndex, selectedPeriod]);
 

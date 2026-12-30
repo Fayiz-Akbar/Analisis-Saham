@@ -113,7 +113,6 @@ function renderSparklineSvg(prices, isGainer, width = 260, height = 68, symbol =
 function StockHoverCard({
   stock,
   isGainer,
-  index,
   onSelectStock,
   onMouseEnter,
   onMouseLeave,
@@ -125,16 +124,15 @@ function StockHoverCard({
 
   React.useEffect(() => {
     if (intradayCache.has(stock.symbol)) {
-      setCandles(intradayCache.get(stock.symbol));
-      return;
+      return undefined;
     }
 
-    let isMounted = true;
+    const controller = new AbortController();
     stocksApi
-      .getHistory(stock.symbol, "1d", { interval: "5m" })
+      .getHistory(stock.symbol, "1d", { interval: "5m", signal: controller.signal })
       .then((json) => {
         if (
-          isMounted &&
+          !controller.signal.aborted &&
           json.success &&
           Array.isArray(json.data?.candles) &&
           json.data.candles.length > 0
@@ -144,11 +142,13 @@ function StockHoverCard({
         }
       })
       .catch((err) => {
-        console.warn("Intraday chart fetch failed, using fallback sparkline:", err.message);
+        if (err?.name !== "AbortError") {
+          console.warn("Intraday chart fetch failed, using fallback sparkline:", err.message);
+        }
       });
 
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, [stock.symbol]);
 
@@ -249,7 +249,7 @@ function StockHoverCard({
       <button
         onClick={(e) => {
           e.stopPropagation();
-          onSelectStock && onSelectStock(stock.symbol);
+          onSelectStock?.(stock.symbol);
         }}
         className="w-full py-2.5 px-3 rounded-xl border border-slate-300 dark:border-[#363a45] bg-white hover:bg-slate-50 dark:bg-[#2a2e39]/60 dark:hover:bg-[#2a2e39] text-xs sm:text-[13px] font-semibold text-slate-800 dark:text-slate-100 transition-all shadow-2xs hover:border-slate-400 dark:hover:border-slate-500 cursor-pointer flex items-center justify-center gap-1.5"
       >
@@ -376,12 +376,6 @@ export default function TopMoversSection({
             <div className="flex items-center gap-1 min-w-0">
               <span className="text-xs sm:text-[13px] font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate leading-tight">
                 {displayName}
-              </span>
-              <span className="text-[10px] text-amber-500 font-bold flex-shrink-0" title="Dividen">
-                D
-              </span>
-              <span className="text-[10px] text-slate-400 font-bold flex-shrink-0">
-                -
               </span>
             </div>
             <div className="mt-0.5">

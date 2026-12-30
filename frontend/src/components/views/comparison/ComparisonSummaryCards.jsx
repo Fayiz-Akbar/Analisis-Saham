@@ -251,23 +251,33 @@ export default function ComparisonSummaryCards({
                 <span className="text-slate-400 dark:text-slate-500">
                   Tren {activeRangeLabel}
                 </span>
-                <span
-                  className={`font-mono tabular-nums font-semibold ${
-                    st.performance?.periodReturn > 0
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : st.performance?.periodReturn < 0
-                        ? "text-rose-600 dark:text-rose-400"
-                        : "text-slate-500 dark:text-slate-400"
-                  }`}
-                >
-                  {formatPct(st.performance?.periodReturn, { signed: true })}
-                </span>
+                {st.isPending ? (
+                  <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 animate-pulse">
+                    Memuat...
+                  </span>
+                ) : (
+                  <span
+                    className={`font-mono tabular-nums font-semibold ${
+                      st.performance?.periodReturn > 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : st.performance?.periodReturn < 0
+                          ? "text-rose-600 dark:text-rose-400"
+                          : "text-slate-500 dark:text-slate-400"
+                    }`}
+                  >
+                    {formatPct(st.performance?.periodReturn, { signed: true })}
+                  </span>
+                )}
               </div>
-              <MiniSparkline
-                prices={priceSeriesBySymbol[st.symbol]}
-                periodReturn={st.performance?.periodReturn}
-                isDarkMode={isDarkMode}
-              />
+              {st.isPending ? (
+                <div className="h-10 rounded-md bg-slate-100 dark:bg-white/[0.05] animate-pulse" />
+              ) : (
+                <MiniSparkline
+                  prices={priceSeriesBySymbol[st.symbol]}
+                  periodReturn={st.performance?.periodReturn}
+                  isDarkMode={isDarkMode}
+                />
+              )}
             </div>
           </article>
         );

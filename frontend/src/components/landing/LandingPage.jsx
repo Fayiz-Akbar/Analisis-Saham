@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { stocksApi } from "../../services/apiClient";
+import { fetchIdx80Catalog, fetchTickerTape } from "../../lib/api";
 import LandingCurriculumShowcase from "./LandingCurriculumShowcase";
 import StockChartBackdrop from "./StockChartBackdrop";
 import {
@@ -275,25 +275,25 @@ export default function LandingPage({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [ctaPointer, setCtaPointer] = useState({ x: 0, y: 0, active: false });
 
-  // Ambil harga saham riil IDX80 dari backend agar kartu menampilkan emiten & harga aktual
+  // Ambil harga saham riil IDX80 dari backend (berbagi cache dengan Dashboard & Ticker Tape)
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
 
     async function loadLiveStocks() {
       try {
-        const [tapeJson, catalogJson] = await Promise.all([
-          stocksApi.getTickerTape(),
-          stocksApi.listStocks({ limit: 80 }),
+        const [tapeList, catalogList] = await Promise.all([
+          fetchTickerTape({ signal: controller.signal }).catch(() => []),
+          fetchIdx80Catalog({ signal: controller.signal }).catch(() => []),
         ]);
 
-        if (!isMounted) return;
+        if (controller.signal.aborted) return;
 
         const tapeMap = new Map();
-        if (tapeJson?.success && Array.isArray(tapeJson.data)) {
-          tapeJson.data.forEach((item) => tapeMap.set(item.symbol, item));
+        if (Array.isArray(tapeList)) {
+          tapeList.forEach((item) => tapeMap.set(item.symbol, item));
         }
 
-        if (catalogJson?.success && Array.isArray(catalogJson.data) && catalogJson.data.length > 0) {
+        if (Array.isArray(catalogList) && catalogList.length > 0) {
           const priority = [
             "BBCA",
             "BBRI",
@@ -310,7 +310,7 @@ export default function LandingPage({
             "PGAS",
             "UNVR",
           ];
-          const normalized = catalogJson.data.map((s) => {
+          const normalized = catalogList.map((s) => {
             const tape = tapeMap.get(s.symbol);
             const sparkline =
               Array.isArray(tape?.sparkline) && tape.sparkline.length >= 2
@@ -361,7 +361,7 @@ export default function LandingPage({
 
     loadLiveStocks();
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, []);
 
@@ -1252,7 +1252,7 @@ export default function LandingPage({
                 Modul Pendukung Keputusan Investasi.
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                Seluruh modul di bawah sudah terdaftar dalam arsitektur navigasi Investpedia dan dirilis bertahap.
+                Seluruh modul di bawah sudah aktif dan terintegrasi langsung dalam platform Investpedia.
               </p>
             </motion.div>
 
@@ -1498,8 +1498,8 @@ export default function LandingPage({
                     <div className="w-10 h-10 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 flex items-center justify-center shrink-0">
                       <GitCompareArrows className="w-5 h-5" />
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-white dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-black/[0.06] dark:border-white/10">
-                      Roadmap
+                    <span className="px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-white dark:bg-white/10 text-slate-700 dark:text-slate-200 border border-black/[0.06] dark:border-white/10">
+                      Aktif
                     </span>
                   </div>
 
@@ -1537,8 +1537,8 @@ export default function LandingPage({
                       <div className="w-10 h-10 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 flex items-center justify-center shrink-0">
                         <Globe2 className="w-5 h-5" />
                       </div>
-                      <span className="px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-white dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-black/[0.06] dark:border-white/10">
-                        Roadmap
+                      <span className="px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-white dark:bg-white/10 text-slate-700 dark:text-slate-200 border border-black/[0.06] dark:border-white/10">
+                        Aktif
                       </span>
                     </div>
 
@@ -1583,7 +1583,7 @@ export default function LandingPage({
                         <Briefcase className="w-5 h-5" />
                       </div>
                       <span className="px-2.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-white/10 text-slate-200 border border-white/15">
-                        Roadmap
+                        Aktif
                       </span>
                     </div>
 
@@ -1700,8 +1700,8 @@ export default function LandingPage({
                       <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
                         Simulasi DCA Berbasis Lot
                       </h3>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-white dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-black/[0.06] dark:border-white/10">
-                        Roadmap
+                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-white dark:bg-white/10 text-slate-700 dark:text-slate-200 border border-black/[0.06] dark:border-white/10">
+                        Aktif
                       </span>
                     </div>
                     <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">

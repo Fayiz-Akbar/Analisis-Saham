@@ -101,6 +101,29 @@ export function AuthProvider({ children, onRequireAuth = null }) {
     setUser(null);
   }, []);
 
+  const updateUserProfile = useCallback(
+    async ({ name, investorProfile }) => {
+      const payload = {};
+      if (name !== undefined) payload.name = name;
+      if (investorProfile !== undefined) payload.investorProfile = investorProfile;
+      const res = await authApi.updateProfile(payload);
+      const updatedUser = res?.data?.user;
+      const nextToken = res?.data?.token || token || getStoredToken();
+      if (updatedUser && nextToken) {
+        applySession(nextToken, updatedUser);
+      } else if (updatedUser) {
+        setUser(updatedUser);
+      }
+      return updatedUser;
+    },
+    [applySession, token]
+  );
+
+  const changeUserPassword = useCallback(async ({ currentPassword, newPassword }) => {
+    const res = await authApi.changePassword({ currentPassword, newPassword });
+    return res?.data || { updated: true };
+  }, []);
+
   const openAuthModal = useCallback(
     (mode = "login", options = null) => {
       if (typeof onRequireAuth === "function") {
@@ -127,11 +150,13 @@ export function AuthProvider({ children, onRequireAuth = null }) {
       register,
       loginAdmin,
       logout,
+      updateUserProfile,
+      changeUserPassword,
       authModalMode,
       openAuthModal,
       closeAuthModal,
     }),
-    [user, token, isLoading, login, register, loginAdmin, logout, authModalMode, openAuthModal, closeAuthModal]
+    [user, token, isLoading, login, register, loginAdmin, logout, updateUserProfile, changeUserPassword, authModalMode, openAuthModal, closeAuthModal]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

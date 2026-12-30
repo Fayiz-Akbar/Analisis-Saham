@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { GitCompareArrows, RefreshCw } from "lucide-react";
-import { fetchIdx80Catalog } from "../../lib/api";
-import { stocksApi } from "@/services/apiClient";
+import { fetchIdx80Catalog, fetchStockComparison } from "../../lib/api";
 import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import { useWatchlist } from "../../lib/watchlist";
 import ComparisonChartsPanel from "./ComparisonChartsPanel";
@@ -79,32 +78,55 @@ export default function ComparisonView({
   const requestKey = `${symbolsKey}|${range}|${reloadNonce}`;
   const isLoading = Boolean(symbolsKey) && loadedRequestKey !== requestKey;
 
-  // Muat data komparasi aktual dengan AbortController agar tidak ada race/waste request
+  // Muat data komparasi aktual via apiClient terpusat + cache memori + AbortController
   useEffect(() => {
     if (!symbolsKey) return undefined;
     const controller = new AbortController();
+    let bgTimer = null;
 
-    stocksApi
-      .compareStocks(symbolsKey, range, { signal: controller.signal })
-      .then((json) => {
+    fetchStockComparison(symbolsKey, range, {
+      forceRefresh: reloadNonce > 0,
+      signal: controller.signal,
+    })
+      .then((data) => {
         if (controller.signal.aborted) return;
-        if (!json?.success || !json?.data) {
-          setError(json?.message || "Gagal memuat data perbandingan saham.");
-        } else {
-          setError(null);
-          setCompareData(json.data);
+        setError(null);
+        setCompareData(data);
+
+        // Jika ada emiten baru yang laporan historis/beritanya masih dihangatkan di background backend,
+        // perbarui diam-diam 4 detik kemudian tanpa menampilkan skeleton ulang.
+        if (
+          Array.isArray(data?.pendingEnrichmentSymbols) &&
+          data.pendingEnrichmentSymbols.length > 0
+        ) {
+          bgTimer = setTimeout(() => {
+            if (controller.signal.aborted) return;
+            fetchStockComparison(symbolsKey, range, {
+              forceRefresh: true,
+              signal: controller.signal,
+            })
+              .then((upgraded) => {
+                if (!controller.signal.aborted && upgraded) {
+                  setCompareData(upgraded);
+                }
+              })
+              .catch(() => {});
+          }, 4000);
         }
       })
       .catch((err) => {
         if (err?.name === "AbortError") return;
-        setError("Tidak dapat terhubung ke server backend untuk memuat komparasi.");
+        setError(err?.message || "Tidak dapat terhubung ke server backend untuk memuat komparasi.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoadedRequestKey(requestKey);
       });
 
-    return () => controller.abort();
-  }, [symbolsKey, range, requestKey]);
+    return () => {
+      if (bgTimer) clearTimeout(bgTimer);
+      controller.abort();
+    };
+  }, [symbolsKey, range, reloadNonce, requestKey]);
 
   const updateSymbols = (nextList) => {
     const cleaned = Array.from(
@@ -141,7 +163,83 @@ export default function ComparisonView({
     updateSymbols(selectedSymbols.filter((s) => s !== symbol));
   };
 
-  const stocks = useMemo(() => compareData?.stocks || [], [compareData]);
+  const catalogBySymbol = useMemo(() => {
+    const map = new Map();
+    for (const c of catalog) {
+      if (c?.symbol) map.set(String(c.symbol).toUpperCase(), c);
+    }
+    return map;
+  }, [catalog]);
+
+  // Sinkronisasi instan (0ms): saat menghapus saham langsung potong dari daftar,
+  // saat menambah saham langsung tampilkan kartu pratinjau dari katalog sambil menunggu data grafik masuk.
+  const stocks = useMemo(() => {
+    const fetchedBySymbol = new Map(
+      (compareData?.stocks || []).map((st) => [String(st.symbol || "").toUpperCase(), st])
+    );
+
+    if (fetchedBySymbol.size === 0) return [];
+
+    return selectedSymbols
+      .map((sym) => {
+        const existing = fetchedBySymbol.get(sym);
+        if (existing) return existing;
+
+        const cat = catalogBySymbol.get(sym);
+        if (!cat) return null;
+        const dp = cat.dailyPrice || {};
+        const f = cat.fundamentals || {};
+        return {
+          symbol: cat.symbol,
+          companyName: cat.companyName || cat.symbol,
+          sector: cat.sector || "Lainnya",
+          industry: cat.industry || "-",
+          exchange: cat.exchange || "IDX",
+          logoUrl: cat.logoUrl || `https://assets.stockbit.com/logos/companies/${cat.symbol}.png`,
+          isPending: true,
+          price: {
+            current: dp.closePrice != null ? Number(dp.closePrice) : null,
+            changeAmount: dp.changeAmount != null ? Number(dp.changeAmount) : null,
+            changePercent: dp.changePercent != null ? Number(dp.changePercent) : null,
+            volume: dp.volume != null ? Number(dp.volume) : null,
+            avgVolume: null,
+            periodHigh: dp.highPrice != null ? Number(dp.highPrice) : null,
+            periodLow: dp.lowPrice != null ? Number(dp.lowPrice) : null,
+          },
+          performance: {
+            range,
+            periodReturn: null,
+            annualizedVolatility: null,
+            maxDrawdown: null,
+            dataPoints: 0,
+          },
+          fundamentals: {
+            marketCap: f.marketCap != null ? Number(f.marketCap) : null,
+            peRatio: f.peRatio != null ? Number(f.peRatio) : null,
+            pbvRatio: f.pbvRatio != null ? Number(f.pbvRatio) : null,
+            roe: f.roe != null ? Number(f.roe) : null,
+            roa: f.roa != null ? Number(f.roa) : null,
+            netProfitMargin: f.netProfitMargin != null ? Number(f.netProfitMargin) : null,
+            der: f.der != null ? Number(f.der) : null,
+            eps: f.eps != null ? Number(f.eps) : null,
+            dividendYield: f.dividendYield != null ? Number(f.dividendYield) : null,
+            revenue: f.revenue != null ? Number(f.revenue) : null,
+            netIncome: f.netIncome != null ? Number(f.netIncome) : null,
+            totalAssets: f.totalAssets != null ? Number(f.totalAssets) : null,
+            totalEquity: f.totalEquity != null ? Number(f.totalEquity) : null,
+            totalLiabilities: f.totalLiabilities != null ? Number(f.totalLiabilities) : null,
+            cashEquivalents: f.cashEquivalents != null ? Number(f.cashEquivalents) : null,
+            revenueGrowth: f.revenueGrowth != null ? Number(f.revenueGrowth) : null,
+            netIncomeGrowth: f.netIncomeGrowth != null ? Number(f.netIncomeGrowth) : null,
+            financialPeriod: f.financialPeriod || "FY Audit",
+            financialCurrency: "IDR",
+          },
+          financialPeriods: {},
+          newsSentiment: null,
+        };
+      })
+      .filter(Boolean);
+  }, [compareData, selectedSymbols, catalogBySymbol, range]);
   const chartSeries = useMemo(() => compareData?.chartSeries || [], [compareData]);
   const suggestedPeers = useMemo(() => compareData?.suggestedPeers || [], [compareData]);
   const availablePeriods = compareData?.availableFinancialPeriods || null;

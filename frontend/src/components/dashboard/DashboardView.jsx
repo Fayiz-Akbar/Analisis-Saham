@@ -2,9 +2,10 @@ import React, { useState, useEffect, useRef } from "react";
 import {
   MarketOverviewSection,
 } from "@/components/ui/stock-market-tracker-chart";
-import { stocksApi } from "@/services/apiClient";
+import { fetchIdx80Catalog, fetchTickerTape } from "@/lib/api";
 import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import TopMoversSection from "./TopMoversSection";
+import MarketSentimentSummarySection from "./MarketSentimentSummarySection";
 import LatestNewsSection from "./LatestNewsSection";
 import SectorFolderSection from "./SectorFolderSection";
 
@@ -58,7 +59,11 @@ function generateWatchlistStyleChart(values, width = 280, height = 110) {
   return { linePath, areaPath, gridLevels, padLeft, innerW };
 }
 
-export default function DashboardView({ onSelectStock, onOpenCategoryTable }) {
+export default function DashboardView({
+  onSelectStock,
+  onOpenCategoryTable,
+  onOpenMarketSentiment,
+}) {
   const [stocks, setStocks] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState("ALL");
@@ -71,29 +76,26 @@ export default function DashboardView({ onSelectStock, onOpenCategoryTable }) {
 
   // Ambil data seluruh 80 saham IDX80 & harga dari backend
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
 
     async function loadDashboardStocks() {
       try {
         setIsLoading(true);
 
-        // 1. Ambil data ticker-tape terkini dengan sparkline
-        let tickerMap = new Map();
-        try {
-          const tapeJson = await stocksApi.getTickerTape();
-          if (tapeJson.success && Array.isArray(tapeJson.data)) {
-            tapeJson.data.forEach((item) => tickerMap.set(item.symbol, item));
-          }
-        } catch (e) {
-          console.warn("Gagal fetch ticker-tape:", e);
+        // Muat ticker-tape & katalog 80 saham secara paralel + deduplikasi cache
+        const [tapeList, catalogList] = await Promise.all([
+          fetchTickerTape({ signal: controller.signal }).catch(() => []),
+          fetchIdx80Catalog({ signal: controller.signal }).catch(() => []),
+        ]);
+
+        const tickerMap = new Map();
+        if (Array.isArray(tapeList)) {
+          tapeList.forEach((item) => tickerMap.set(item.symbol, item));
         }
 
-        // 2. Ambil seluruh katalog 80 saham IDX80
-        const json = await stocksApi.listStocks({ limit: 80 });
-
-        if (isMounted && json.success && Array.isArray(json.data)) {
-          // Gabungkan data
-          const combined = json.data.map((s) => {
+        if (!controller.signal.aborted && Array.isArray(catalogList) && catalogList.length > 0) {
+          // Gabungkan data katalog dengan kuotasi live Yahoo Finance dari ticker-tape
+          const combined = catalogList.map((s) => {
             const tapeItem = tickerMap.get(s.symbol);
             
             // Sparkline mingguan (5 hari bursa riil)
@@ -114,11 +116,13 @@ export default function DashboardView({ onSelectStock, onOpenCategoryTable }) {
               ? tapeItem.changePercent
               : (startPrice > 0 ? Number(((change / startPrice) * 100).toFixed(2)) : 0);
 
-            const volume = Number(s.dailyPrice?.volume || tapeItem?.volume || 0);
-            const high = Number(s.dailyPrice?.highPrice) || price;
-            const low = Number(s.dailyPrice?.lowPrice) || price;
-            const open = Number(s.dailyPrice?.openPrice) || price;
+            // Prioritaskan volume & OHLC harian live dari ticker-tape agar Top Volume & Most Volatile selalu konsisten
+            const volume = Number(tapeItem?.volume || s.dailyPrice?.volume || 0);
+            const high = Number(tapeItem?.highPrice || s.dailyPrice?.highPrice) || price;
+            const low = Number(tapeItem?.lowPrice || s.dailyPrice?.lowPrice) || price;
+            const open = Number(tapeItem?.openPrice || s.dailyPrice?.openPrice) || price;
             const volatility = low > 0 ? ((high - low) / low) * 100 : Math.abs(pct);
+            const fund = s.fundamentals || null;
 
             return {
               symbol: s.symbol,
@@ -135,6 +139,11 @@ export default function DashboardView({ onSelectStock, onOpenCategoryTable }) {
               volatility,
               isUp: change >= 0,
               sparkline,
+              per: fund?.peRatio != null ? Number(fund.peRatio) : null,
+              pbv: fund?.pbvRatio != null ? Number(fund.pbvRatio) : null,
+              roe: fund?.roe != null ? Number(fund.roe) : null,
+              marketCap: fund?.marketCap != null ? Number(fund.marketCap) : null,
+              dividendYield: fund?.dividendYield != null ? Number(fund.dividendYield) : null,
             };
           });
 
@@ -152,16 +161,18 @@ export default function DashboardView({ onSelectStock, onOpenCategoryTable }) {
           setStocks(combined);
         }
       } catch (err) {
-        console.warn("Gagal memuat katalog dashboard:", err);
+        if (err?.name !== "AbortError") {
+          console.warn("Gagal memuat katalog dashboard:", err);
+        }
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     }
 
     loadDashboardStocks();
 
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, []);
 
@@ -224,6 +235,15 @@ export default function DashboardView({ onSelectStock, onOpenCategoryTable }) {
       />
 
       {/* ========================================================
+          BAGIAN 2.5: RINGKASAN SENTIMEN & KONDISI PASAR IDX80
+          Skor Fear & Greed, sebaran IDX80, sentimen berita 7H, sektor & acuan global
+          ======================================================== */}
+      <MarketSentimentSummarySection
+        onOpenMarketSentiment={onOpenMarketSentiment}
+        onOpenCategoryTable={onOpenCategoryTable}
+      />
+
+      {/* ========================================================
           BAGIAN 3: ARUS BERITA FINANSIAL TERKINI (LATEST NEWS)
           Label polaritas sentimen (Positif, Netral, Negatif) + Tombol Lihat Semua
           ======================================================== */}
@@ -234,6 +254,7 @@ export default function DashboardView({ onSelectStock, onOpenCategoryTable }) {
           Ditempatkan tepat di atas Pasar Saham IDX80
           ======================================================== */}
       <SectorFolderSection
+        stocks={stocks}
         onSelectStock={onSelectStock}
         onOpenCategoryTable={onOpenCategoryTable}
       />

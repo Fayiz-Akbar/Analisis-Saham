@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Clock, ArrowRight, RefreshCw, AlertCircle } from "lucide-react";
 import { PublisherLogo, SentimentLabel } from "../dashboard/LatestNewsSection";
-import { stocksApi } from "../../services/apiClient";
+import { fetchCompanyNews } from "../../lib/api";
 import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 
 /**
@@ -20,27 +20,43 @@ export default function CompanyNewsSection({ symbol, companyName }) {
   const [error, setError] = useState(null);
   const [activeSentimentFilter, setActiveSentimentFilter] = useState("ALL");
 
-  const fetchNews = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const json = await stocksApi.getNews(symbol, 9);
-      if (json.success && Array.isArray(json.data)) {
-        setNews(json.data);
-      } else {
-        setNews([]);
-      }
-    } catch (err) {
-      console.error("Gagal memuat berita emiten:", err);
-      setError("Tidak dapat memuat arus berita terkini dari server.");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
-    fetchNews();
-  }, [symbol]);
+    if (!symbol) return undefined;
+    const controller = new AbortController();
+
+    fetchCompanyNews(symbol, 9, {
+      forceRefresh: reloadNonce > 0,
+      signal: controller.signal,
+    })
+      .then((items) => {
+        if (!controller.signal.aborted) {
+          setNews(Array.isArray(items) ? items : []);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (err?.name === "AbortError") return;
+        console.error("Gagal memuat berita emiten:", err);
+        if (!controller.signal.aborted) {
+          setError("Tidak dapat memuat arus berita terkini dari server.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [symbol, reloadNonce]);
+
+  const fetchNews = () => {
+    setIsLoading(true);
+    setError(null);
+    setReloadNonce((n) => n + 1);
+  };
 
   // Format Waktu Relatif ringkas (e.g. "6 mnt lalu", "2 jam lalu", "1 hari lalu")
   const formatPublishedTime = (isoString) => {
@@ -98,41 +114,45 @@ export default function CompanyNewsSection({ symbol, companyName }) {
         {/* Filter Tombol Sentimen */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-1 sm:pb-0 sm:flex-wrap">
           <button
+            type="button"
             onClick={() => setActiveSentimentFilter("ALL")}
             className={`min-h-[34px] whitespace-nowrap shrink-0 px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
               activeSentimentFilter === "ALL"
-                ? "bg-white text-slate-950 dark:bg-slate-100 dark:text-slate-950 border-transparent"
-                : "bg-slate-100 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800"
+                ? "bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-950 dark:border-white"
+                : "bg-slate-100 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800"
             }`}
           >
             Semua ({news.length})
           </button>
           <button
+            type="button"
             onClick={() => setActiveSentimentFilter("POSITIVE")}
             className={`min-h-[34px] whitespace-nowrap shrink-0 px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
               activeSentimentFilter === "POSITIVE"
-                ? "bg-[#062c19] text-[#2fe695] border-[#0e4429]"
-                : "bg-slate-100 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-[#062c19]/30"
+                ? "bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-[#062c19] dark:text-[#2fe695] dark:border-[#0e4429]"
+                : "bg-slate-100 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-emerald-50/70 dark:hover:bg-[#062c19]/40"
             }`}
           >
             Positif ({countPositive})
           </button>
           <button
+            type="button"
             onClick={() => setActiveSentimentFilter("NEUTRAL")}
             className={`min-h-[34px] whitespace-nowrap shrink-0 px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
               activeSentimentFilter === "NEUTRAL"
-                ? "bg-slate-800 text-slate-200 border-slate-600"
-                : "bg-slate-100 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-800/60"
+                ? "bg-slate-200 text-slate-900 border-slate-300 dark:bg-slate-700 dark:text-white dark:border-slate-500"
+                : "bg-slate-100 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800"
             }`}
           >
             Netral ({countNeutral})
           </button>
           <button
+            type="button"
             onClick={() => setActiveSentimentFilter("NEGATIVE")}
             className={`min-h-[34px] whitespace-nowrap shrink-0 px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
               activeSentimentFilter === "NEGATIVE"
-                ? "bg-[#2a0e12] text-[#f87171] border-[#4c151c]"
-                : "bg-slate-100 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-[#2a0e12]/30"
+                ? "bg-rose-50 text-rose-800 border-rose-300 dark:bg-[#2a0e12] dark:text-[#f87171] dark:border-[#4c151c]"
+                : "bg-slate-100 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-rose-50/70 dark:hover:bg-[#2a0e12]/40"
             }`}
           >
             Negatif ({countNegative})
@@ -179,9 +199,9 @@ export default function CompanyNewsSection({ symbol, companyName }) {
         </div>
       )}
 
-      {/* Grid Kartu Berita Sesuai Foto Referensi */}
+      {/* Grid Kartu Berita: 2 kolom di HP (2x2), 3 kolom di desktop */}
       {!isLoading && !error && filteredNews.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
           {filteredNews.map((item) => {
             const cleanSource = (item.source || "Media Finansial")
               .replace(/^https?:\/\//i, "")
@@ -191,7 +211,7 @@ export default function CompanyNewsSection({ symbol, companyName }) {
             return (
               <article
                 key={item.id}
-                className="group flex flex-col rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] overflow-hidden hover:border-slate-300 dark:hover:border-white/25 transition-colors"
+                className="group flex flex-col rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] overflow-hidden hover:border-slate-300 dark:hover:border-white/25 transition-colors min-w-0"
               >
                 {/* 1. Gambar Artikel Full Bleed di Bagian Atas */}
                 <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-900 flex items-center justify-center">
@@ -201,6 +221,8 @@ export default function CompanyNewsSection({ symbol, companyName }) {
                       "https://awsimages.detik.net.id/visual/2026/10/19/layar-menampilkan-pergerakan-indeks-harga-saham-gabungan-ihsg-di-gedung-bursa-efek-indonesia-bei-jakarta-senin-19102026-1792382405134_169.jpeg?w=1200&q=90"
                     }
                     alt={item.title}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-103"
                     onError={(e) => {
                       e.target.src =
@@ -212,31 +234,31 @@ export default function CompanyNewsSection({ symbol, companyName }) {
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/40 pointer-events-none"></div>
 
                   {/* Badge Sumber di Pojok Kiri Atas dengan Logo Penerbit */}
-                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 select-none">
-                    <PublisherLogo source={cleanSource} className="w-3.5 h-3.5" />
-                    <span className="text-white text-[10px] font-semibold">
+                  <div className="absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-0.5 rounded-md bg-black/75 border border-white/10 select-none max-w-[58%] sm:max-w-[65%]">
+                    <PublisherLogo source={cleanSource} className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                    <span className="text-white text-[9px] sm:text-[10px] font-semibold truncate">
                       {cleanSource}
                     </span>
                   </div>
 
-                  {/* Sentimen di Pojok Kanan Atas Sesuai Foto 2 (Tanpa Container Background) */}
-                  <div className="absolute top-2.5 right-2.5 bg-black/60 backdrop-blur-xs px-2 py-0.5 rounded-md border border-white/10">
+                  {/* Sentimen di Pojok Kanan Atas */}
+                  <div className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 bg-black/60 backdrop-blur-xs px-1.5 sm:px-2 py-0.5 rounded-md border border-white/10">
                     <SentimentLabel sentiment={item.sentiment} />
                   </div>
 
                   {/* Badge Ticker di Pojok Kiri Bawah (Jika ada emiten spesifik) */}
                   {item.symbol && item.symbol !== "IHSG" && (
-                    <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/80 text-white font-bold text-[10px] tracking-wide border border-white/20 select-none">
+                    <span className="absolute bottom-1.5 left-1.5 sm:bottom-2.5 sm:left-2.5 px-1.5 sm:px-2 py-0.5 rounded-md bg-black/80 text-white font-bold text-[9px] sm:text-[10px] tracking-wide border border-white/20 select-none">
                       {item.symbol}
                     </span>
                   )}
                 </div>
 
                 {/* 2. Isi Berita: Judul, Ringkasan, & Footer */}
-                <div className="p-4 flex flex-col justify-between flex-1 space-y-3">
+                <div className="p-2.5 sm:p-4 flex flex-col justify-between flex-1 gap-2 sm:gap-3 min-w-0">
                   <div>
                     {/* Judul Berita (Monokrom Hitam / Putih, Tanpa Hover Hijau) */}
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white line-clamp-2 leading-snug transition-colors">
+                    <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white line-clamp-3 sm:line-clamp-2 leading-snug transition-colors">
                       <a
                         href={item.url}
                         target="_blank"
@@ -246,27 +268,28 @@ export default function CompanyNewsSection({ symbol, companyName }) {
                       </a>
                     </h3>
 
-                    {/* Ringkasan Berita */}
-                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-2 leading-relaxed">
+                    {/* Ringkasan Berita (disembunyikan di HP sempit agar kartu 2x2 ringkas & rapi) */}
+                    <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-2 leading-relaxed">
                       {item.description || item.title}
                     </p>
                   </div>
 
                   {/* Baris Bawah: Waktu & Tombol Baca Berita */}
-                  <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between text-xs">
-                    <span className="text-[11px] text-slate-400 flex items-center gap-1 font-sans">
-                      <Clock className="w-3 h-3 text-slate-500" />
-                      {formatPublishedTime(item.published_at)}
+                  <div className="pt-2 sm:pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-1 text-[10px] sm:text-xs">
+                    <span className="text-[10px] sm:text-[11px] text-slate-400 flex items-center gap-1 font-sans truncate">
+                      <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-slate-500 shrink-0" />
+                      <span className="truncate">{formatPublishedTime(item.published_at)}</span>
                     </span>
 
                     <a
                       href={item.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-bold text-xs text-slate-900 dark:text-white hover:text-slate-600 dark:hover:text-slate-300 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                      className="font-bold text-[10px] sm:text-xs text-slate-900 dark:text-white hover:text-slate-600 dark:hover:text-slate-300 inline-flex items-center gap-0.5 sm:gap-1 transition-colors cursor-pointer shrink-0"
                     >
-                      <span>Baca Berita</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <span className="sm:hidden">Baca</span>
+                      <span className="hidden sm:inline">Baca Berita</span>
+                      <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                     </a>
                   </div>
                 </div>

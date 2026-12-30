@@ -611,7 +611,7 @@ export default function AdminLoginPage({
                     id="admin-password"
                     name="password"
                     type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
+                    autoComplete={mode === "register" ? "new-password" : "current-password"}
                     required
                     disabled={isSubmitting}
                     value={password}
@@ -623,7 +623,7 @@ export default function AdminLoginPage({
                     }
                     aria-invalid={Boolean(fieldErrors.password)}
                     aria-describedby={fieldErrors.password ? "admin-password-error" : undefined}
-                    className={`w-full h-11 pl-4 pr-10 rounded-xl text-sm bg-slate-100 dark:bg-[#18181b] border text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 transition-colors focus-visible:outline-none disabled:opacity-50 ${
+                    className={`w-full h-11 pl-4 pr-12 rounded-xl text-sm bg-slate-100 dark:bg-[#18181b] border text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 transition-colors focus-visible:outline-none disabled:opacity-50 ${
                       fieldErrors.password
                         ? "border-rose-500 dark:border-[#f87171] focus:border-rose-600 dark:focus:border-[#f87171]"
                         : "border-slate-200 dark:border-[#27272a] focus:border-slate-900 dark:focus:border-zinc-400"
@@ -633,12 +633,12 @@ export default function AdminLoginPage({
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:text-zinc-500 dark:hover:text-zinc-300 transition-colors cursor-pointer"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-lg inline-flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-slate-400"
                   >
                     {showPassword ? (
-                      <Eye className="w-4 h-4" />
+                      <EyeOff className="w-4 h-4" aria-hidden="true" />
                     ) : (
-                      <EyeOff className="w-4 h-4" />
+                      <Eye className="w-4 h-4" aria-hidden="true" />
                     )}
                   </button>
                 </div>

@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Menu } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { stocksApi, virtualTradeApi } from "../../services/apiClient";
+import { virtualTradeApi } from "../../services/apiClient";
+import { fetchIdx80Catalog } from "../../lib/api";
 import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import { IdxSkylineIllustration, InvestMascotIllustration } from "../edusim/EduSimAssets";
 import SimulationPassSidebar from "../simulation/SimulationPassSidebar";
@@ -39,21 +40,18 @@ export default function VirtualTradingPage({ onSelectStock = null, onNavigateTab
       setIsLoadingDesk(true);
       setDeskError(null);
       try {
-        const [balRes, txRes, stocksRes] = await Promise.all([
+        const [balRes, txRes, stockRows] = await Promise.all([
           virtualTradeApi.getBalance({ signal: controller.signal }),
           virtualTradeApi.getTransactions(
             { page: 1, limit: 20 },
             { signal: controller.signal }
           ),
-          stocksApi.listStocks({ limit: 80 }, { signal: controller.signal }),
+          fetchIdx80Catalog({ signal: controller.signal }),
         ]);
         if (!active) return;
         setBalanceData(balRes?.data || null);
         setTransactions(txRes?.data?.transactions || []);
-        const stockRows = Array.isArray(stocksRes?.data)
-          ? stocksRes.data
-          : stocksRes?.data?.stocks || [];
-        setStocks(stockRows);
+        setStocks(Array.isArray(stockRows) ? stockRows : []);
       } catch (err) {
         if (!active || err?.name === "AbortError") return;
         setDeskError(err?.message || "Gagal memuat data simulasi transaksi virtual.");

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { ArrowRightLeft, GitCompareArrows, Star } from "lucide-react";
-import { stocksApi } from "@/services/apiClient";
+import { ArrowRightLeft, GitCompareArrows, HelpCircle, Star } from "lucide-react";
+import { fetchStockFinancialHistory } from "@/lib/api";
 import { useWatchlist } from "@/lib/watchlist";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PageLoader } from "@/components/ui/InvestpediaLoader";
 import VirtualTradingModal from "../virtual-trading/VirtualTradingModal";
 import TradingViewChart from "./TradingViewChart";
@@ -11,6 +12,56 @@ import FinancialStatementsTable from "./FinancialStatementsTable";
 import FundamentalGlossary from "./FundamentalGlossary";
 import CompanyNewsSection from "./CompanyNewsSection";
 import StockPeerComparisonSection from "./StockPeerComparisonSection";
+
+const MARKET_TERM_TIPS = {
+  previousClose: "Harga penutupan saham pada hari bursa sebelumnya sebagai acuan perhitungan perubahan hari ini.",
+  open: "Harga transaksi pertama yang terbentuk saat bursa dibuka pada sesi perdagangan hari ini.",
+  bid: "Harga penawaran beli tertinggi yang saat ini diajukan pembeli di pasar beserta jumlah lot/lembarnya.",
+  ask: "Harga penawaran jual terendah yang saat ini ditawarkan penjual di pasar beserta jumlah lot/lembarnya.",
+  daysRange: "Rentang harga terendah hingga tertinggi yang terjadi selama sesi perdagangan hari ini.",
+  week52Range: "Rentang harga terendah hingga tertinggi saham dalam 52 minggu (1 tahun) terakhir.",
+  volume: "Total jumlah lembar saham yang diperdagangkan selama sesi perdagangan berlangsung.",
+  avgVolume: "Rata-rata jumlah lembar saham yang diperdagangkan per hari sebagai ukuran likuiditas.",
+  marketCap: "Kapitalisasi pasar: nilai total perusahaan di bursa (Harga Saham x Total Saham Beredar).",
+  beta: "Ukuran sensitivitas gerak harga saham terhadap pasar (IHSG). Beta > 1 berarti lebih fluktuatif dari pasar.",
+  peRatio: "Price-to-Earnings Ratio (12 bulan terakhir): perbandingan harga saham terhadap laba bersih per lembar.",
+  eps: "Earnings Per Share (12 bulan terakhir): porsi laba bersih perusahaan untuk setiap 1 lembar saham.",
+  earningsDate: "Perkiraan tanggal rilis laporan keuangan kuartalan/tahunan perusahaan berikutnya.",
+  forwardDiv: "Perkiraan dividen tunai per lembar setahun ke depan dan persentase imbal hasilnya terhadap harga kini.",
+  exDivDate: "Tanggal batas pembelian: investor yang membeli mulai tanggal ini tidak berhak atas dividen periode berjalan.",
+  targetEst: "Rata-rata estimasi harga wajar 1 tahun ke depan dari konsensus analis (bersifat referensi, bukan kepastian).",
+};
+
+function MarketTermLabel({ label, tipKey }) {
+  const tip = MARKET_TERM_TIPS[tipKey];
+  if (!tip) {
+    return <span className="text-slate-500 dark:text-slate-400">{label}</span>;
+  }
+  return (
+    <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400 min-w-0">
+      <span className="truncate">{label}</span>
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label={`Penjelasan ${label}`}
+            className="inline-flex items-center justify-center w-5 h-5 -my-1 rounded text-slate-400 hover:text-slate-800 dark:text-slate-500 dark:hover:text-slate-200 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-slate-400"
+          >
+            <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          side="top"
+          className="w-64 p-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#141720] text-xs leading-relaxed text-slate-700 dark:text-slate-200 shadow-lg"
+        >
+          <p className="font-semibold text-slate-950 dark:text-white mb-1">{label}</p>
+          <p>{tip}</p>
+        </PopoverContent>
+      </Popover>
+    </span>
+  );
+}
 
 export default function StockDetailCard({
   stockData,
@@ -41,22 +92,16 @@ export default function StockDetailCard({
 
   const { watchlistSymbols, toggleWatchlist } = useWatchlist();
 
-  const fetchFinancialHistory = useCallback((sym, signalObj = { active: true }) => {
+  const fetchFinancialHistory = useCallback((sym, { signal, forceRefresh = false } = {}) => {
     if (!sym) return;
     setIsLoadingHistory(true);
     setHistoryError(null);
 
-    stocksApi
-      .getFinancialHistory(sym)
-      .then((json) => {
-        if (!signalObj.active) return;
-        if (!json.success || !json.data) {
-          setHistoryError(json.message || "Gagal memuat riwayat laporan keuangan.");
-          return;
-        }
-
-        setFinancialHistory(json.data);
-        const annual = json.data.annual;
+    fetchStockFinancialHistory(sym, { signal, forceRefresh })
+      .then((data) => {
+        if (signal?.aborted) return;
+        setFinancialHistory(data);
+        const annual = data.annual;
         if (!Array.isArray(annual) || annual.length === 0) return;
 
         const audit = annual[annual.length - 1];
@@ -76,7 +121,7 @@ export default function StockDetailCard({
           );
         }
 
-        const stats = json.data.keyStatistics || {};
+        const stats = data.keyStatistics || {};
 
         setFundamentalData((prev) => ({
           ...(prev || {}),
@@ -92,20 +137,20 @@ export default function StockDetailCard({
           roa: audit.roa ?? stats.roa ?? prev?.roa ?? null,
           der: audit.der,
           eps: audit.eps !== null && audit.eps !== undefined ? audit.eps : stats.eps,
-          epsTtm: json.data.ttm?.eps ?? stats.eps ?? prev?.epsTtm ?? null,
-          epsTtmIdr: json.data.ttm?.epsIdr ?? stats.epsIdr ?? prev?.epsTtmIdr ?? null,
+          epsTtm: data.ttm?.eps ?? stats.eps ?? prev?.epsTtm ?? null,
+          epsTtmIdr: data.ttm?.epsIdr ?? stats.epsIdr ?? prev?.epsTtmIdr ?? null,
           revenueGrowth: revGrowth !== null ? revGrowth : prev?.revenueGrowth,
           netIncomeGrowth: netGrowth !== null ? netGrowth : prev?.netIncomeGrowth,
           financialPeriod: `${audit.period} Audit (Konsolidasian)`,
         }));
       })
       .catch((err) => {
-        if (!signalObj.active) return;
+        if (err?.name === "AbortError" || signal?.aborted) return;
         console.warn("Gagal sync financial-history di StockDetailCard:", err);
-        setHistoryError("Tidak dapat terhubung ke layanan laporan keuangan.");
+        setHistoryError(err?.message || "Tidak dapat terhubung ke layanan laporan keuangan.");
       })
       .finally(() => {
-        if (signalObj.active) setIsLoadingHistory(false);
+        if (!signal?.aborted) setIsLoadingHistory(false);
       });
   }, []);
 
@@ -119,13 +164,13 @@ export default function StockDetailCard({
     setFinancialHistory(null);
 
     const sym = stockData?.quote?.symbol;
-    if (!sym) return;
+    if (!sym) return undefined;
 
-    const signalObj = { active: true };
-    fetchFinancialHistory(sym, signalObj);
+    const controller = new AbortController();
+    fetchFinancialHistory(sym, { signal: controller.signal });
 
     return () => {
-      signalObj.active = false;
+      controller.abort();
     };
   }, [stockData?.quote?.symbol, stockData?.stock?.fundamentals, fetchFinancialHistory]);
 
@@ -414,8 +459,8 @@ export default function StockDetailCard({
     { id: "pillars", label: "4 Pilar Fundamental" },
     { id: "statements", label: "Laporan Keuangan" },
     { id: "compare", label: "Komparasi" },
-    { id: "glossary", label: "Panduan Indikator" },
     { id: "news", label: "Berita Emiten" },
+    { id: "glossary", label: "Panduan Indikator" },
   ];
 
   return (
@@ -553,7 +598,7 @@ export default function StockDetailCard({
           </div>
           <div className="divide-y divide-slate-100 dark:divide-white/[0.04]">
             <div className="py-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">Previous Close</span>
+              <MarketTermLabel label="Previous Close" tipKey="previousClose" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {effectiveFundamentals?.previousClose
                   ? Number(effectiveFundamentals.previousClose).toLocaleString("id-ID", {
@@ -569,7 +614,7 @@ export default function StockDetailCard({
               </span>
             </div>
             <div className="py-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">Open</span>
+              <MarketTermLabel label="Open" tipKey="open" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {effectiveFundamentals?.open
                   ? Number(effectiveFundamentals.open).toLocaleString("id-ID", {
@@ -585,7 +630,7 @@ export default function StockDetailCard({
               </span>
             </div>
             <div className="py-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">Bid</span>
+              <MarketTermLabel label="Bid" tipKey="bid" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {effectiveFundamentals?.bid || quote.bid
                   ? `${Number(effectiveFundamentals?.bid || quote.bid).toLocaleString("id-ID", {
@@ -600,7 +645,7 @@ export default function StockDetailCard({
               </span>
             </div>
             <div className="pt-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">Ask</span>
+              <MarketTermLabel label="Ask" tipKey="ask" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {effectiveFundamentals?.ask || quote.ask
                   ? `${Number(effectiveFundamentals?.ask || quote.ask).toLocaleString("id-ID", {
@@ -619,12 +664,12 @@ export default function StockDetailCard({
 
         {/* Kartu 2: Rentang & Likuiditas */}
         <div className="p-4 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] flex flex-col justify-between">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 pb-2 mb-2 border-b border-slate-100 dark:border-white/[0.06]">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 pb-2 mb-2 border-b border-slate-100 dark:border-white/[0.06]">
             Rentang & Likuiditas
           </div>
           <div className="divide-y divide-slate-100 dark:divide-white/[0.04]">
             <div className="py-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">Day's Range</span>
+              <MarketTermLabel label="Day's Range" tipKey="daysRange" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {(effectiveFundamentals?.dayLow || quote.regularMarketDayLow) &&
                 (effectiveFundamentals?.dayHigh || quote.regularMarketDayHigh)
@@ -639,7 +684,7 @@ export default function StockDetailCard({
               </span>
             </div>
             <div className="py-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">52 Week Range</span>
+              <MarketTermLabel label="52 Week Range" tipKey="week52Range" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {(effectiveFundamentals?.fiftyTwoWeekLow || quote.fiftyTwoWeekLow) &&
                 (effectiveFundamentals?.fiftyTwoWeekHigh || quote.fiftyTwoWeekHigh)
@@ -654,7 +699,7 @@ export default function StockDetailCard({
               </span>
             </div>
             <div className="py-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">Volume</span>
+              <MarketTermLabel label="Volume" tipKey="volume" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {effectiveFundamentals?.volume || quote.regularMarketVolume
                   ? Number(effectiveFundamentals?.volume || quote.regularMarketVolume).toLocaleString("id-ID")
@@ -662,7 +707,7 @@ export default function StockDetailCard({
               </span>
             </div>
             <div className="pt-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">Avg. Volume</span>
+              <MarketTermLabel label="Avg. Volume" tipKey="avgVolume" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {effectiveFundamentals?.averageVolume || quote.averageVolume
                   ? Number(effectiveFundamentals?.averageVolume || quote.averageVolume).toLocaleString("id-ID")
@@ -674,18 +719,18 @@ export default function StockDetailCard({
 
         {/* Kartu 3: Valuasi Pasar (TTM) */}
         <div className="p-4 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] flex flex-col justify-between">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 pb-2 mb-2 border-b border-slate-100 dark:border-white/[0.06]">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 pb-2 mb-2 border-b border-slate-100 dark:border-white/[0.06]">
             Valuasi Pasar (TTM)
           </div>
           <div className="divide-y divide-slate-100 dark:divide-white/[0.04]">
             <div className="py-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">Market Cap</span>
+              <MarketTermLabel label="Market Cap" tipKey="marketCap" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {formatMarketCap(effectiveFundamentals?.marketCap || quote.marketCap)}
               </span>
             </div>
             <div className="py-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">Beta (5Y Monthly)</span>
+              <MarketTermLabel label="Beta (5Y Monthly)" tipKey="beta" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {effectiveFundamentals?.beta !== null && effectiveFundamentals?.beta !== undefined
                   ? Number(effectiveFundamentals.beta).toFixed(2)
@@ -695,7 +740,7 @@ export default function StockDetailCard({
               </span>
             </div>
             <div className="py-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">PE Ratio (TTM)</span>
+              <MarketTermLabel label="PE Ratio (TTM)" tipKey="peRatio" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {effectiveFundamentals?.peRatio !== null && effectiveFundamentals?.peRatio !== undefined
                   ? Number(effectiveFundamentals.peRatio).toFixed(2)
@@ -705,7 +750,7 @@ export default function StockDetailCard({
               </span>
             </div>
             <div className="pt-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">EPS (TTM)</span>
+              <MarketTermLabel label="EPS (TTM)" tipKey="eps" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {(() => {
                   const isForeign = effectiveFundamentals?.financialCurrency === "USD";
@@ -741,18 +786,18 @@ export default function StockDetailCard({
 
         {/* Kartu 4: Dividen & Proyeksi */}
         <div className="p-4 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] flex flex-col justify-between">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 pb-2 mb-2 border-b border-slate-100 dark:border-white/[0.06]">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 pb-2 mb-2 border-b border-slate-100 dark:border-white/[0.06]">
             Dividen & Proyeksi
           </div>
           <div className="divide-y divide-slate-100 dark:divide-white/[0.04]">
             <div className="py-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">Earnings Date</span>
+              <MarketTermLabel label="Earnings Date" tipKey="earningsDate" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums truncate text-right">
                 {effectiveFundamentals?.earningsDate || quote.earningsDate || "-"}
               </span>
             </div>
             <div className="py-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">Forward Div & Yield</span>
+              <MarketTermLabel label="Forward Div & Yield" tipKey="forwardDiv" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {(() => {
                   const dy =
@@ -771,13 +816,13 @@ export default function StockDetailCard({
               </span>
             </div>
             <div className="py-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">Ex-Dividend Date</span>
+              <MarketTermLabel label="Ex-Dividend Date" tipKey="exDivDate" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums truncate text-right">
                 {effectiveFundamentals?.exDividendDate || quote.exDividendDate || "-"}
               </span>
             </div>
             <div className="pt-1.5 flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">1y Target Est</span>
+              <MarketTermLabel label="1y Target Est" tipKey="targetEst" />
               <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-right">
                 {effectiveFundamentals?.targetMeanPrice || quote.targetMeanPrice
                   ? Number(effectiveFundamentals?.targetMeanPrice || quote.targetMeanPrice).toLocaleString("id-ID", {
@@ -800,7 +845,7 @@ export default function StockDetailCard({
         profile={effectiveProfile}
         isLoading={isLoadingHistory && !effectiveProfile}
         error={historyError}
-        onRetry={() => fetchFinancialHistory(quote.symbol)}
+        onRetry={() => fetchFinancialHistory(quote.symbol, { forceRefresh: true })}
       />
 
       {/* ========================================================
@@ -810,7 +855,7 @@ export default function StockDetailCard({
         <div
           role="tablist"
           aria-label="Navigasi modul analisis saham"
-          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-1 sm:pb-0 sm:flex-wrap"
+          className="flex flex-wrap items-center gap-1.5 max-w-full"
         >
           {SUB_TABS.map((tab) => {
             const isActive = activeSubTab === tab.id;
@@ -821,7 +866,7 @@ export default function StockDetailCard({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveSubTab(tab.id)}
-                className={`min-h-[36px] px-3 sm:px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${
+                className={`min-h-[34px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs whitespace-nowrap transition-colors cursor-pointer border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${
                   isActive
                     ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950 border-transparent font-bold"
                     : "bg-slate-100 dark:bg-[#0c0e14] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/[0.08] hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-white/[0.04] font-semibold"
@@ -864,7 +909,7 @@ export default function StockDetailCard({
               apiHistory={financialHistory}
               isLoadingHistory={isLoadingHistory}
               historyError={historyError}
-              onRetryHistory={() => fetchFinancialHistory(quote.symbol)}
+              onRetryHistory={() => fetchFinancialHistory(quote.symbol, { forceRefresh: true })}
             />
           </section>
         )}

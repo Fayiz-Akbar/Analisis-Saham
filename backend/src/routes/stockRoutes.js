@@ -47,49 +47,57 @@ const marketSentimentRateLimiter = rateLimit({
   },
 });
 
+const publicCache = (maxAgeSec, swrSec = maxAgeSec * 2) => (_req, res, next) => {
+  res.set(
+    "Cache-Control",
+    `public, max-age=${maxAgeSec}, stale-while-revalidate=${swrSec}`
+  );
+  next();
+};
+
 // Endpoint Ringkasan Indeks Pasar (Market Overview: IHSG, IDX80)
-router.get("/market-overview", getMarketOverview);
+router.get("/market-overview", publicCache(60, 180), getMarketOverview);
 
 // Endpoint Dasbor Global Market & Sentiment (IHSG/IDX80, Bursa Global, Komoditas, Rotasi Sektor, Top Movers & Berita Makro)
-router.get("/market-sentiment", marketSentimentRateLimiter, getMarketSentiment);
+router.get("/market-sentiment", marketSentimentRateLimiter, publicCache(60, 180), getMarketSentiment);
 
 // Endpoint ticker tape ringkasan pasar terpopuler
-router.get("/ticker-tape", getTickerTape);
+router.get("/ticker-tape", publicCache(45, 120), getTickerTape);
 
 // Endpoint pencarian saham (Search bar autocomplete)
-router.get("/search", searchStocks);
+router.get("/search", publicCache(60, 180), searchStocks);
 
 // Endpoint penyaringan saham IDX80 dengan filter fundamental & null-safe query
-router.get("/screener", screenStocks);
+router.get("/screener", publicCache(60, 180), screenStocks);
 
 // Endpoint perbandingan fundamental & performa historis 2-4 emiten IDX80 secara side-by-side
-router.get("/compare", compareRateLimiter, compareStocks);
+router.get("/compare", compareRateLimiter, publicCache(60, 180), compareStocks);
 
 // Endpoint katalog seluruh saham (IDX80)
-router.get("/", getAllStocks);
+router.get("/", publicCache(120, 300), getAllStocks);
 
 // Endpoint quote harga terkini saham
-router.get("/:symbol/quote", getStockQuote);
+router.get("/:symbol/quote", publicCache(30, 90), getStockQuote);
 
 // Endpoint data historis candlestick OHLCV (TradingView Lightweight Charts)
-router.get("/:symbol/history", getStockHistory);
+router.get("/:symbol/history", publicCache(60, 180), getStockHistory);
 
 // Endpoint rasio 4 pilar & laporan keuangan fundamental
-router.get("/:symbol/fundamentals", getStockFundamentals);
+router.get("/:symbol/fundamentals", publicCache(300, 600), getStockFundamentals);
 
 // Endpoint laporan keuangan historis multi-tahun & kuartalan riil
-router.get("/:symbol/financial-history", getStockFinancialHistory);
+router.get("/:symbol/financial-history", publicCache(600, 1800), getStockFinancialHistory);
 
 // Endpoint profil & penjelasan bisnis perusahaan dari Yahoo Finance API
-router.get("/:symbol/profile", getStockProfile);
+router.get("/:symbol/profile", publicCache(600, 1800), getStockProfile);
 
 // Endpoint berita spesifik emiten dengan label sentimen
-router.get("/:symbol/news", (req, res, next) => {
+router.get("/:symbol/news", publicCache(180, 360), (req, res, next) => {
   req.query.symbol = req.params.symbol;
   return getLatestNews(req, res, next);
 });
 
 // Endpoint detail komprehensif saham
-router.get("/:symbol", getStockDetail);
+router.get("/:symbol", publicCache(60, 180), getStockDetail);
 
 export default router;

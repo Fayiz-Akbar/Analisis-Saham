@@ -22,7 +22,7 @@ import { logAiInteraction } from "./ai/aiAuditLogger.js";
 import { resolveAndFetchStockContexts } from "./aiTutorService.js";
 
 export const AI_ASSISTANT_DISCLAIMER =
-  "Analisis ini disusun oleh AI Financial Assistant berdasarkan Context Data Bucket aktual (berita, fundamental, dinamika harga, dan pasar) untuk edukasi, bukan rekomendasi beli atau jual saham.";
+  "Analisis ini disusun oleh AI Financial Assistant berdasarkan Context Data aktual (berita, fundamental, dinamika harga, dan pasar) untuk edukasi, bukan rekomendasi beli atau jual saham.";
 
 const FINANCE_DOMAIN_PATTERN =
   /\b(saham|emiten|bursa|bei|idx|idx80|idx30|lq45|ihsg|per|pbv|roe|roa|der|npm|eps|bvps|dividen|yield|valuasi|fundamental|laporan keuangan|kuartal|triwulan|ttm|laba|pendapatan|revenue|omzet|ekuitas|liabilitas|utang|aset|kas|harga|volatilitas|return|tren|grafik|candlestick|volume|teknikal|indikator|rsi|moving average|ma20|ma50|ma200|golden cross|death cross|oversold|overbought|support|resistance|sentimen|berita|kabar|isu|krusial|makro|ekonomi|inflasi|suku bunga|bi rate|the fed|kurs|rupiah|komoditas|minyak|batubara|batu bara|emas|tembaga|nikel|sawit|sektor|perbankan|bank|energi|pertambangan|tambang|konsumer|teknologi|telekomunikasi|properti|kesehatan|farmasi|infrastruktur|transportasi|keuangan|industri|bahan baku|barang baku|manufaktur|otomotif|konstruksi|syariah|bluechip|blue chip|portofolio|dca|lot|investasi|investor|bandingkan|bandingin|komparasi|kinerja|prospek|analisis|analisa|bedah|risiko|pasar|halo|hai|selamat|bantu|bisa apa)\b/i;

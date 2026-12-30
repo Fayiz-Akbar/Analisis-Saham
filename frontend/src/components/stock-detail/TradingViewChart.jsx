@@ -6,8 +6,50 @@ import {
   HistogramSeries,
   ColorType,
 } from "lightweight-charts";
-import { stocksApi } from "../../services/apiClient";
 
+
+const RANGE_LOOKBACK_DAYS = {
+  "1d": 1,
+  "1mo": 31,
+  "3mo": 93,
+  "6mo": 184,
+  "1y": 366,
+  "12m": 366,
+  "5y": 1826,
+  max: null,
+};
+
+function filterCandlesByRange(rawCandles = [], activeRange = "1y") {
+  if (!Array.isArray(rawCandles) || rawCandles.length === 0) return [];
+  const days = RANGE_LOOKBACK_DAYS[activeRange];
+  if (!days) return rawCandles;
+
+  const parseSec = (t) => {
+    if (typeof t === "number") return t;
+    const ms = Date.parse(String(t));
+    return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+  };
+
+  const latestSec = parseSec(rawCandles[rawCandles.length - 1]?.time);
+  if (latestSec === null) return rawCandles;
+
+  if (activeRange === "1d") {
+    const latestDate = new Date(latestSec * 1000).toISOString().slice(0, 10);
+    const sameDay = rawCandles.filter((c) => {
+      const s = parseSec(c?.time);
+      if (s === null) return false;
+      return new Date(s * 1000).toISOString().slice(0, 10) === latestDate;
+    });
+    return sameDay.length >= 2 ? sameDay : rawCandles.slice(-Math.min(rawCandles.length, 48));
+  }
+
+  const cutoffSec = latestSec - days * 86400;
+  const filtered = rawCandles.filter((c) => {
+    const s = parseSec(c?.time);
+    return s !== null && s >= cutoffSec;
+  });
+  return filtered.length >= 2 ? filtered : rawCandles;
+}
 
 export default function TradingViewChart({
   candles = [],
@@ -26,95 +68,46 @@ export default function TradingViewChart({
   const [hoverData, setHoverData] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // State untuk candles aktif (yang dapat berkembang dinamis saat di-drag ke masa lalu)
-  const [activeCandles, setActiveCandles] = useState(candles);
-  const currentRangeRef = useRef(range);
-  const isLoadingHistoryRef = useRef(false);
+  // State candles terfilter ketat sesuai rentang waktu yang dipilih user (1D, 1Bln, 3Bln, 1Th, 5Th, Seluruhnya)
+  const [activeCandles, setActiveCandles] = useState(() => filterCandlesByRange(candles, range));
 
-  // Sinkronisasi data saat candles atau range dari parent berubah
   useEffect(() => {
-    setActiveCandles(candles);
-    currentRangeRef.current = range;
+    setActiveCandles(filterCandlesByRange(candles, range));
   }, [candles, range]);
 
-  // Urutan hierarki timeframe untuk auto-load riwayat masa lalu saat grafik ditarik ke kiri
-  const rangeSteps = {
-    "1d": "1mo",
-    "1mo": "3mo",
-    "3mo": "1y",
-    "1y": "5y",
-    "5y": "max",
-  };
-
-  const loadOlderHistory = async () => {
-    const nextRange = rangeSteps[currentRangeRef.current];
-    if (!nextRange || isLoadingHistoryRef.current) return;
-
-    try {
-      isLoadingHistoryRef.current = true;
-      const json = await stocksApi.getHistory(symbol, nextRange);
-
-      if (json.success && Array.isArray(json.data?.candles) && json.data.candles.length > 0) {
-        currentRangeRef.current = nextRange;
-        const newCandles = json.data.candles;
-
-        setActiveCandles((prev) => {
-          const map = new Map();
-          for (const c of newCandles) map.set(c.time, c);
-          for (const c of prev) map.set(c.time, c);
-
-          const sorted = Array.from(map.values()).sort((a, b) => {
-            if (typeof a.time === "number" && typeof b.time === "number") return a.time - b.time;
-            return String(a.time).localeCompare(String(b.time));
-          });
-          return sorted;
-        });
-      }
-    } catch (err) {
-      console.warn("Gagal memuat riwayat masa lalu:", err);
-    } finally {
-      isLoadingHistoryRef.current = false;
-    }
-  };
-
-  // Opsi Timeframe Persis Seperti Tampilan Dashboard
+  // Opsi rentang waktu historis (window) sesuai standar grafik finansial
   const ranges = [
-    { label: "1D", value: "1d", title: "1 Lilin = 1 Hari (Daily)" },
-    { label: "1Bln", value: "1mo", title: "1 Lilin = 1 Bulan (Monthly)" },
-    { label: "3Bln", value: "3mo", title: "1 Lilin = 3 Bulan (Kuartalan / Q)" },
-    { label: "1Th", value: "1y", title: "1 Lilin = 1 Tahun (Tahunan / 12M)" },
-    { label: "5Th", value: "5y", title: "1 Lilin = 5 Tahun" },
+    { label: "1D", value: "1d", title: "Pergerakan 1 Hari Terakhir (Intraday)" },
+    { label: "1Bln", value: "1mo", title: "Pergerakan 1 Bulan Terakhir" },
+    { label: "3Bln", value: "3mo", title: "Pergerakan 3 Bulan Terakhir" },
+    { label: "1Th", value: "1y", title: "Pergerakan 1 Tahun Terakhir" },
+    { label: "5Th", value: "5y", title: "Pergerakan 5 Tahun Terakhir" },
     { label: "Seluruhnya", value: "max", title: "Seluruh Riwayat Historis" },
   ];
 
-  // Helper format tanggal & jam yang adaptif terhadap resolusi lilin
+  // Helper format tanggal & jam adaptif terhadap rentang waktu
   const formatTimeDisplay = (time) => {
     if (!time) return "-";
     if (typeof time === "number") {
       const d = new Date(time * 1000);
-      if (range === "1y" || range === "12m") {
-        return `Tahun ${d.getFullYear()}`;
+      if (range === "1d") {
+        return d.toLocaleString("id-ID", {
+          day: "2-digit",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
       }
-      if (range === "6mo") {
-        const sem = d.getMonth() < 6 ? "Semester 1" : "Semester 2";
-        return `${sem} ${d.getFullYear()}`;
+      if (range === "max") {
+        return d.toLocaleDateString("id-ID", {
+          month: "short",
+          year: "numeric",
+        });
       }
-      if (range === "3mo") {
-        const q = Math.floor(d.getMonth() / 3) + 1;
-        return `Kuartal ${q} (Q${q}) ${d.getFullYear()}`;
-      }
-      if (range === "1mo") {
-        return d.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
-      }
-      if (range === "1d" || range === "1w") {
-        return d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
-      }
-      return d.toLocaleString("id-ID", {
+      return d.toLocaleDateString("id-ID", {
         day: "2-digit",
         month: "short",
-        year: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
+        year: "numeric",
       });
     }
     return time;
@@ -261,12 +254,6 @@ export default function TradingViewChart({
         color: c.close >= c.open ? "rgba(16, 185, 129, 0.35)" : "rgba(239, 68, 68, 0.35)",
       }));
       volumeSeries.setData(volumeData);
-
-      // Bentangkan grafik sampai mentok ujung kiri & kanan agar tidak ada area kosong
-      if (activeCandles.length > 1 && container.clientWidth) {
-        const optimalBarSpacing = Math.max(container.clientWidth / (activeCandles.length - 1), 6);
-        chart.timeScale().applyOptions({ barSpacing: optimalBarSpacing });
-      }
       chart.timeScale().fitContent();
     }
 
@@ -289,14 +276,6 @@ export default function TradingViewChart({
       }
     });
 
-    // Otomatis tarik data masa lalu ketika pengguna menggeser grafik mendekati batas kiri
-    chart.timeScale().subscribeVisibleLogicalRangeChange((logicalRange) => {
-      if (!logicalRange) return;
-      if (logicalRange.from < 5 && !isLoadingHistoryRef.current) {
-        loadOlderHistory();
-      }
-    });
-
     // Resize observer
     const handleResize = () => {
       if (container && chart) {
@@ -304,10 +283,6 @@ export default function TradingViewChart({
           width: container.clientWidth,
           height: container.clientHeight || initialHeight,
         });
-        if (activeCandles.length > 1) {
-          const optimalBarSpacing = Math.max(container.clientWidth / (activeCandles.length - 1), 6);
-          chart.timeScale().applyOptions({ barSpacing: optimalBarSpacing });
-        }
         chart.timeScale().fitContent();
       }
     };

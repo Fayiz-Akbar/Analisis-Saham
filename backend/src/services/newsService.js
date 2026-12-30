@@ -396,8 +396,14 @@ const COMPANY_ALIASES = {
 
 const MACRO_NEWS_CACHE_KEY = "idx80_sentiment_news_sync_v2";
 const MACRO_NEWS_SYNC_TTL_MS = 6 * 60 * 60 * 1000; // Sinkronisasi berkala 6 jam (hemat kuota, dapat dipaksa refresh)
+const COMPANY_NEWS_SYNC_PREFIX = "company_news_sync_v1:";
+const companyNewsSyncMem = new Map();
+const inFlightCompanyNewsSync = new Map();
 export const ARTICLE_SENTIMENT_CACHE_PREFIX = "news_sent_v2:";
-const ARTICLE_SENTIMENT_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 hari per artikel (key: hash URL)
+const ARTICLE_SENTIMENT_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 hari untuk klasifikasi Gemini valid
+const LEXICON_FALLBACK_CACHE_TTL_MS = 30 * 60 * 1000; // 30 menit untuk fallback lexicon agar otomatis pulih saat Gemini tersedia
+const DEFAULT_NEWS_GEMINI_MODEL = "gemini-2.5-flash-lite";
+const FALLBACK_NEWS_GEMINI_MODEL = "gemini-2.5-flash";
 
 export const MACRO_TOPIC_RULES = [
   { label: "Suku Bunga", weight: 1.0, re: /\b(suku bunga|bi[\s-]?rate|the fed|fomc|moneter|bank indonesia|bank sentral|powell)\b/i },
@@ -643,11 +649,13 @@ export async function classifySentimentBatch(
     fetchImpl = fetch,
     batchSize = 10,
     useCache = true,
-    timeoutMs = 7500,
+    timeoutMs = 14000,
   } = {}
 ) {
   const list = Array.isArray(articles) ? articles : [];
   if (list.length === 0) return [];
+
+  const geminiKey = String(env?.GEMINI_API_KEY || "").trim();
 
   const prepared = list.map((item, idx) => {
     const cleanTitle = cleanRawNewsText(item?.title || "").slice(0, 300);
@@ -674,9 +682,18 @@ export async function classifySentimentBatch(
       const nowMs = Date.now();
       const cacheMap = new Map();
       for (const row of cachedRows) {
-        if (row?.responseData && (!row.expiresAt || new Date(row.expiresAt).getTime() > nowMs)) {
-          cacheMap.set(row.endpointKey, row.responseData);
+        if (!row?.responseData) continue;
+        const notExpired = !row.expiresAt || new Date(row.expiresAt).getTime() > nowMs;
+        if (!notExpired) continue;
+        // Jika dulu sempat fallback ke lexicon saat Gemini error lalu disimpan 30 hari,
+        // biarkan di-reklasifikasi dengan Gemini bila usianya sudah > 30 menit
+        if (geminiKey && row.responseData.method === "lexicon") {
+          const fetchedMs = row.fetchedAt ? new Date(row.fetchedAt).getTime() : 0;
+          if (!fetchedMs || nowMs - fetchedMs > LEXICON_FALLBACK_CACHE_TTL_MS) {
+            continue;
+          }
         }
+        cacheMap.set(row.endpointKey, row.responseData);
       }
       for (const item of prepared) {
         const hit = cacheMap.get(item.cacheKey);
@@ -769,14 +786,20 @@ export async function classifySentimentBatch(
     });
   }
 
-  // Simpan hasil klasifikasi artikel baru ke cache per-artikel (key: hash URL)
+  // Simpan hasil klasifikasi artikel baru ke cache per-artikel (30 hari untuk Gemini, 30 menit untuk fallback lexicon)
   if (useCache && newlyClassified.length > 0) {
-    const expiresAt = new Date(Date.now() + ARTICLE_SENTIMENT_CACHE_TTL_MS);
+    const nowTs = Date.now();
     await Promise.allSettled(
-      newlyClassified.map(({ cacheKey, record }) =>
-        prisma.apiCache.upsert({
+      newlyClassified.map(({ cacheKey, record }) => {
+        const ttlMs =
+          record.method === "gemini-zero-shot"
+            ? ARTICLE_SENTIMENT_CACHE_TTL_MS
+            : LEXICON_FALLBACK_CACHE_TTL_MS;
+        const expiresAt = new Date(nowTs + ttlMs);
+        return prisma.apiCache.upsert({
           where: { endpointKey: cacheKey },
           update: {
+            provider: record.method === "gemini-zero-shot" ? "gemini_news_sentiment" : "lexicon_news_sentiment",
             responseData: {
               label: record.label,
               skor: record.skor,
@@ -785,7 +808,7 @@ export async function classifySentimentBatch(
               relevan: record.relevan,
               method: record.method,
             },
-            fetchedAt: new Date(),
+            fetchedAt: new Date(nowTs),
             expiresAt,
           },
           create: {
@@ -801,8 +824,8 @@ export async function classifySentimentBatch(
             },
             expiresAt,
           },
-        })
-      )
+        });
+      })
     );
   }
 
@@ -896,151 +919,156 @@ function generateContextualDescription(title = "", symbol = null, sentiment = "n
  * Menjamin 100% foto diambil dari media penerbit resmi, tanpa gambar placeholder eksternal.
  */
 async function fetchRawFinancialNews() {
-  const items = [];
   const seenTitles = new Set();
 
-  // 1. CNBC Indonesia Market RSS (Foto asli via tag enclosure)
-  try {
+  const fetchCnbc = async () => {
+    const out = [];
     const cnbcRes = await fetch("https://www.cnbcindonesia.com/market/rss", {
       headers: { "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(6000),
     });
-    if (cnbcRes.ok) {
-      const xml = await cnbcRes.text();
-      const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
-      let match;
-      while ((match = itemRegex.exec(xml)) !== null && items.length < 15) {
-        const block = match[1];
-        const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
-        const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
-        const descMatch = block.match(/<description>([\s\S]*?)<\/description>/i);
-        const pubDateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
-        const enclosureMatch = block.match(/<enclosure[^>]*url=["']([^"']+)["']/i);
-        const imgMatch = block.match(/<img[^>]*src=["']([^"']+)["']/i);
+    if (!cnbcRes.ok) return out;
+    const xml = await cnbcRes.text();
+    const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
+    let match;
+    while ((match = itemRegex.exec(xml)) !== null && out.length < 15) {
+      const block = match[1];
+      const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
+      const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
+      const descMatch = block.match(/<description>([\s\S]*?)<\/description>/i);
+      const pubDateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
+      const enclosureMatch = block.match(/<enclosure[^>]*url=["']([^"']+)["']/i);
+      const imgMatch = block.match(/<img[^>]*src=["']([^"']+)["']/i);
 
-        let rawTitle = titleMatch ? titleMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
-        let link = linkMatch ? linkMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
-        let desc = descMatch
-          ? descMatch[1]
-              .replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1")
-              .replace(/<[^>]+>/g, "")
-              .replace(/&amp;/g, "&")
-              .trim()
-          : "";
-        let imageUrl = enclosureMatch?.[1] || imgMatch?.[1] || null;
-        if (imageUrl) imageUrl = imageUrl.replace(/&amp;/g, "&");
+      const rawTitle = titleMatch ? titleMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
+      const link = linkMatch ? linkMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
+      const desc = descMatch
+        ? descMatch[1]
+            .replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1")
+            .replace(/<[^>]+>/g, "")
+            .replace(/&amp;/g, "&")
+            .trim()
+        : "";
+      let imageUrl = enclosureMatch?.[1] || imgMatch?.[1] || null;
+      if (imageUrl) imageUrl = imageUrl.replace(/&amp;/g, "&");
 
-        if (rawTitle && link && imageUrl && !seenTitles.has(rawTitle.toLowerCase())) {
-          seenTitles.add(rawTitle.toLowerCase());
-          items.push({
-            title: rawTitle,
-            description: desc || rawTitle,
-            source: "CNBC Indonesia",
-            url: link,
-            imageUrl: imageUrl,
-            publishedAt: pubDateMatch ? new Date(pubDateMatch[1]) : new Date(),
-          });
-        }
+      if (rawTitle && link && imageUrl) {
+        out.push({
+          title: rawTitle,
+          description: desc || rawTitle,
+          source: "CNBC Indonesia",
+          url: link,
+          imageUrl,
+          publishedAt: pubDateMatch ? new Date(pubDateMatch[1]) : new Date(),
+        });
       }
     }
-  } catch (err) {
-    console.warn("Gagal fetch CNBC Market RSS:", err.message);
-  }
+    return out;
+  };
 
-  // 2. DetikFinance Bursa & Valas RSS (Foto asli via tag enclosure)
-  try {
+  const fetchDetik = async () => {
+    const out = [];
     const detikRes = await fetch("https://finance.detik.com/bursa-dan-valas/rss", {
       headers: { "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(6000),
     });
-    if (detikRes.ok) {
-      const xml = await detikRes.text();
-      const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
-      let match;
-      let count = 0;
-      while ((match = itemRegex.exec(xml)) !== null && count < 10) {
-        const block = match[1];
-        const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
-        const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
-        const descMatch = block.match(/<description>([\s\S]*?)<\/description>/i);
-        const pubDateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
-        const enclosureMatch = block.match(/<enclosure[^>]*url=["']([^"']+)["']/i);
-        const imgMatch = block.match(/<img[^>]*src=["']([^"']+)["']/i);
+    if (!detikRes.ok) return out;
+    const xml = await detikRes.text();
+    const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
+    let match;
+    while ((match = itemRegex.exec(xml)) !== null && out.length < 10) {
+      const block = match[1];
+      const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
+      const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
+      const descMatch = block.match(/<description>([\s\S]*?)<\/description>/i);
+      const pubDateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
+      const enclosureMatch = block.match(/<enclosure[^>]*url=["']([^"']+)["']/i);
+      const imgMatch = block.match(/<img[^>]*src=["']([^"']+)["']/i);
 
-        let rawTitle = titleMatch ? titleMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
-        let link = linkMatch ? linkMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
-        let desc = descMatch
-          ? descMatch[1]
-              .replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1")
-              .replace(/<[^>]+>/g, "")
-              .replace(/&amp;/g, "&")
-              .trim()
-          : "";
-        let imageUrl = enclosureMatch?.[1] || imgMatch?.[1] || null;
-        if (imageUrl) imageUrl = imageUrl.replace(/&amp;/g, "&");
+      const rawTitle = titleMatch ? titleMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
+      const link = linkMatch ? linkMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
+      const desc = descMatch
+        ? descMatch[1]
+            .replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1")
+            .replace(/<[^>]+>/g, "")
+            .replace(/&amp;/g, "&")
+            .trim()
+        : "";
+      let imageUrl = enclosureMatch?.[1] || imgMatch?.[1] || null;
+      if (imageUrl) imageUrl = imageUrl.replace(/&amp;/g, "&");
 
-        if (rawTitle && link && imageUrl && !seenTitles.has(rawTitle.toLowerCase())) {
-          seenTitles.add(rawTitle.toLowerCase());
-          items.push({
-            title: rawTitle,
-            description: desc || rawTitle,
-            source: "detikFinance",
-            url: link,
-            imageUrl: imageUrl,
-            publishedAt: pubDateMatch ? new Date(pubDateMatch[1]) : new Date(),
-          });
-          count++;
-        }
+      if (rawTitle && link && imageUrl) {
+        out.push({
+          title: rawTitle,
+          description: desc || rawTitle,
+          source: "detikFinance",
+          url: link,
+          imageUrl,
+          publishedAt: pubDateMatch ? new Date(pubDateMatch[1]) : new Date(),
+        });
       }
     }
-  } catch (err) {
-    console.warn("Gagal fetch DetikFinance RSS:", err.message);
-  }
+    return out;
+  };
 
-  // 3. Kontan Investasi RSS (Ekstraksi foto asli halaman artikel via og:image)
-  try {
+  const fetchKontan = async () => {
+    const candidates = [];
     const kontanRes = await fetch("https://investasi.kontan.co.id/rss", {
       headers: { "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(6000),
     });
-    if (kontanRes.ok) {
-      const xml = await kontanRes.text();
-      const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
-      let match;
-      let count = 0;
-      while ((match = itemRegex.exec(xml)) !== null && count < 8) {
-        const block = match[1];
-        const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
-        const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
-        const descMatch = block.match(/<description>([\s\S]*?)<\/description>/i);
-        const pubDateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
+    if (!kontanRes.ok) return [];
+    const xml = await kontanRes.text();
+    const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
+    let match;
+    while ((match = itemRegex.exec(xml)) !== null && candidates.length < 8) {
+      const block = match[1];
+      const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
+      const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
+      const descMatch = block.match(/<description>([\s\S]*?)<\/description>/i);
+      const pubDateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
 
-        let rawTitle = titleMatch ? titleMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
-        let link = linkMatch ? linkMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
-        let desc = descMatch
-          ? descMatch[1]
-              .replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1")
-              .replace(/<[^>]+>/g, "")
-              .replace(/&amp;/g, "&")
-              .trim()
-          : "";
+      const rawTitle = titleMatch ? titleMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
+      const link = linkMatch ? linkMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
+      const desc = descMatch
+        ? descMatch[1]
+            .replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1")
+            .replace(/<[^>]+>/g, "")
+            .replace(/&amp;/g, "&")
+            .trim()
+        : "";
 
-        if (rawTitle && link && !seenTitles.has(rawTitle.toLowerCase())) {
-          seenTitles.add(rawTitle.toLowerCase());
-          const ogImage = await extractOgImage(link);
-          if (ogImage) {
-            items.push({
-              title: rawTitle,
-              description: desc || rawTitle,
-              source: "Kontan",
-              url: link,
-              imageUrl: ogImage,
-              publishedAt: pubDateMatch ? new Date(pubDateMatch[1]) : new Date(),
-            });
-            count++;
-          }
-        }
+      if (rawTitle && link) {
+        candidates.push({
+          title: rawTitle,
+          description: desc || rawTitle,
+          source: "Kontan",
+          url: link,
+          publishedAt: pubDateMatch ? new Date(pubDateMatch[1]) : new Date(),
+        });
       }
     }
-  } catch (err) {
-    console.warn("Gagal fetch Kontan RSS:", err.message);
+
+    const withImages = await Promise.all(
+      candidates.map(async (c) => {
+        const ogImage = await extractOgImage(c.url);
+        return ogImage ? { ...c, imageUrl: ogImage } : null;
+      })
+    );
+    return withImages.filter(Boolean);
+  };
+
+  const settled = await Promise.allSettled([fetchCnbc(), fetchDetik(), fetchKontan()]);
+  const items = [];
+  for (const res of settled) {
+    if (res.status !== "fulfilled" || !Array.isArray(res.value)) continue;
+    for (const entry of res.value) {
+      const key = entry.title.toLowerCase();
+      if (!seenTitles.has(key)) {
+        seenTitles.add(key);
+        items.push(entry);
+      }
+    }
   }
 
   // Sortir berita berdasarkan waktu rilis terbaru
@@ -1076,90 +1104,113 @@ export async function fetchCompanyNewsWithPhotos(symbol, stock = null) {
     "https://foto.kontan.co.id/SatJ3Cl7tKOA0lVbsxy-JR4HO2w=/smart/2021/05/02/1683488261p.jpg",
   ];
 
-  // 1. Tarik dari Bing News RSS Indonesia (hanya media kredibel & dalam rentang 30 hari terakhir)
+  // 1. Tarik dari Bing News RSS Indonesia secara paralel (hanya media kredibel & 30 hari terakhir)
   const cutoffMs = Date.now() - NEWS_CREDIBILITY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
-  for (const q of queries) {
-    if (items.length >= 24) break;
-    try {
+  const rawCandidates = [];
+
+  const queryResults = await Promise.allSettled(
+    queries.map(async (q) => {
       const url = `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&cc=id&setlang=id`;
-      const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
-      if (!res.ok) continue;
+      const res = await fetch(url, {
+        headers: { "User-Agent": USER_AGENT },
+        signal: AbortSignal.timeout(5500),
+      });
+      if (!res.ok) return "";
+      return res.text();
+    })
+  );
 
-      const xml = await res.text();
-      const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
-      let match;
+  for (const qr of queryResults) {
+    if (qr.status !== "fulfilled" || !qr.value || rawCandidates.length >= 24) continue;
+    const xml = qr.value;
+    const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
+    let match;
 
-      while ((match = itemRegex.exec(xml)) !== null && items.length < 24) {
-        const block = match[1];
-        const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
-        const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
-        const pubDateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
-        const sourceMatch = block.match(/<News:Source>([\s\S]*?)<\/News:Source>/i);
-        const imgMatch = block.match(/<News:Image>([\s\S]*?)<\/News:Image>/i);
+    while ((match = itemRegex.exec(xml)) !== null && rawCandidates.length < 24) {
+      const block = match[1];
+      const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/i);
+      const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/i);
+      const pubDateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
+      const sourceMatch = block.match(/<News:Source>([\s\S]*?)<\/News:Source>/i);
+      const imgMatch = block.match(/<News:Image>([\s\S]*?)<\/News:Image>/i);
 
-        let rawTitle = titleMatch ? titleMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
-        let link = linkMatch ? linkMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
-        let source = sourceMatch ? sourceMatch[1].trim() : "Media Finansial";
+      let rawTitle = titleMatch ? titleMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
+      let link = linkMatch ? linkMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim() : "";
+      let source = sourceMatch ? sourceMatch[1].trim() : "Media Finansial";
 
-        if (!rawTitle || !link) continue;
+      if (!rawTitle || !link) continue;
 
-        // Ekstraksi URL tujuan asli dan validasi kredibilitas sumber
-        const cleanLink = link.replace(/&amp;/g, "&");
-        const urlMatch = cleanLink.match(/[?&]url=([^&]+)/);
-        const realUrl = urlMatch ? decodeURIComponent(urlMatch[1]) : cleanLink;
-        if (!isCredibleNewsSource(source, realUrl)) continue;
+      const cleanLink = link.replace(/&amp;/g, "&");
+      const urlMatch = cleanLink.match(/[?&]url=([^&]+)/);
+      const realUrl = urlMatch ? decodeURIComponent(urlMatch[1]) : cleanLink;
+      if (!isCredibleNewsSource(source, realUrl)) continue;
 
-        // Tolak berita yang sudah melewati jendela kesegaran (30 hari terakhir)
-        const publishedAt = pubDateMatch ? new Date(pubDateMatch[1]) : new Date();
-        if (!Number.isFinite(publishedAt.getTime()) || publishedAt.getTime() < cutoffMs) continue;
+      const publishedAt = pubDateMatch ? new Date(pubDateMatch[1]) : new Date();
+      if (!Number.isFinite(publishedAt.getTime()) || publishedAt.getTime() < cutoffMs) continue;
 
-        // Bersihkan navigasi atau breadcrumb
-        let cleanTitle = rawTitle.replace(/^Home\s*[›>]\s*Investasi\s*[›>]\s*/i, "").trim();
-        const lowerTitle = cleanTitle.toLowerCase();
-        const titleKey = normalizeNewsTitleKey(cleanTitle);
+      let cleanTitle = rawTitle.replace(/^Home\s*[›>]\s*Investasi\s*[›>]\s*/i, "").trim();
+      const lowerTitle = cleanTitle.toLowerCase();
+      const titleKey = normalizeNewsTitleKey(cleanTitle);
 
-        if (!titleKey || seenTitles.has(titleKey)) continue;
+      if (!titleKey || seenTitles.has(titleKey)) continue;
 
-        // Validasi keterkaitan dengan emiten
-        const keywords = [sym.toLowerCase(), cleanName.toLowerCase(), ...aliases.map((a) => a.toLowerCase())].filter(
-          (k) => k && k.length >= 3
-        );
-        const isRelevant = keywords.length === 0 || keywords.some((kw) => lowerTitle.includes(kw));
-        if (!isRelevant && items.length > 0) continue;
+      const keywords = [sym.toLowerCase(), cleanName.toLowerCase(), ...aliases.map((a) => a.toLowerCase())].filter(
+        (k) => k && k.length >= 3
+      );
+      const isRelevant = keywords.length === 0 || keywords.some((kw) => lowerTitle.includes(kw));
+      if (!isRelevant && rawCandidates.length > 0) continue;
 
-        // Ambil foto artikel asli (bukan logo)
-        let imageUrl = null;
-        if (imgMatch && imgMatch[1]) {
-          let rawImg = imgMatch[1].replace(/&amp;/g, "&");
-          imageUrl = rawImg.includes("&w=") ? rawImg : `${rawImg}&w=800&h=500&c=14&rs=2`;
-        } else if (realUrl && realUrl.startsWith("http")) {
-          imageUrl = await extractOgImage(realUrl);
-        }
-
-        // Jika foto belum ada, gunakan foto jurnalistik bursa asli dari media finansial
-        if (!imageUrl) {
-          imageUrl = DEFAULT_MARKET_PHOTOS[items.length % DEFAULT_MARKET_PHOTOS.length];
-        }
-
-        seenTitles.add(titleKey);
-        const { label, score } = await classifySentiment(cleanTitle);
-
-        items.push({
-          title: cleanTitle,
-          description: generateContextualDescription(cleanTitle, sym, label),
-          source: source,
-          url: realUrl,
-          imageUrl: imageUrl,
-          publishedAt,
-          sentiment: label,
-          sentimentScore: score,
-          symbol: sym,
-        });
+      let imageUrl = null;
+      if (imgMatch && imgMatch[1]) {
+        let rawImg = imgMatch[1].replace(/&amp;/g, "&");
+        imageUrl = rawImg.includes("&w=") ? rawImg : `${rawImg}&w=800&h=500&c=14&rs=2`;
       }
-    } catch (err) {
-      console.warn(`Gagal fetch Bing News RSS untuk ${sym}:`, err.message);
+
+      seenTitles.add(titleKey);
+      rawCandidates.push({
+        title: cleanTitle,
+        source,
+        url: realUrl,
+        imageUrl,
+        publishedAt,
+      });
     }
   }
+
+  if (rawCandidates.length === 0) return items;
+
+  // Lengkapi foto og:image secara paralel + klasifikasi sentimen dalam 1 batch call (hemat waktu & kuota)
+  const [resolvedImages, sentiments] = await Promise.all([
+    Promise.all(
+      rawCandidates.map(async (c, idx) => {
+        if (c.imageUrl) return c.imageUrl;
+        if (c.url && c.url.startsWith("http")) {
+          const og = await extractOgImage(c.url);
+          if (og) return og;
+        }
+        return DEFAULT_MARKET_PHOTOS[idx % DEFAULT_MARKET_PHOTOS.length];
+      })
+    ),
+    classifySentimentBatch(
+      rawCandidates.map((c) => ({ title: c.title, description: c.title, url: c.url })),
+      { batchSize: 10, useCache: true }
+    ),
+  ]);
+
+  rawCandidates.forEach((c, idx) => {
+    const cls = sentiments[idx] || classifySentimentLexicon(c.title, "");
+    items.push({
+      title: c.title,
+      description: generateContextualDescription(c.title, sym, cls.label),
+      source: c.source,
+      url: c.url,
+      imageUrl: resolvedImages[idx],
+      publishedAt: c.publishedAt,
+      sentiment: cls.label,
+      sentimentScore: cls.skor ?? cls.score ?? 0,
+      symbol: sym,
+    });
+  });
 
   return items;
 }
@@ -1457,6 +1508,33 @@ export class NewsService {
   }
 
   /**
+   * Cek apakah sinkronisasi RSS berita untuk emiten ini masih segar (< 20 menit),
+   * mencegah scrape ulang berulang-ulang untuk emiten yang memang hanya punya 0-2 berita.
+   */
+  static async isCompanyNewsSyncFresh(filterSymbol) {
+    const sym = String(filterSymbol || "").trim().toUpperCase();
+    if (!sym) return false;
+    const memExp = companyNewsSyncMem.get(sym);
+    if (memExp && memExp > Date.now()) return true;
+    try {
+      const marker = await prisma.apiCache.findUnique({
+        where: { endpointKey: `${COMPANY_NEWS_SYNC_PREFIX}${sym}` },
+        select: { expiresAt: true },
+      });
+      if (marker?.expiresAt) {
+        const expMs = new Date(marker.expiresAt).getTime();
+        if (expMs > Date.now()) {
+          companyNewsSyncMem.set(sym, expMs);
+          return true;
+        }
+      }
+    } catch {
+      // Abaikan kegagalan baca marker cache
+    }
+    return false;
+  }
+
+  /**
    * Ambil SELURUH berita kredibel untuk emiten tertentu dalam rentang waktu (default 30 hari)
    * tanpa batas angka kecil, sekaligus menyinkronkan RSS bila cache belum segar.
    */
@@ -1493,69 +1571,109 @@ export class NewsService {
         );
         const queryCap = Math.min(200, Math.max(limit * 3, 60));
 
-        // 1. Cek database lokal terlebih dahulu, lalu saring hanya media kredibel & deduplikasi
-        const rawCached = await prisma.newsSentiment.findMany({
-          where,
-          orderBy: { publishedAt: "desc" },
-          take: queryCap,
-        });
+        // 1. Cek database lokal & marker sinkronisasi secara paralel
+        const [rawCached, syncFresh] = await Promise.all([
+          prisma.newsSentiment.findMany({
+            where,
+            orderBy: { publishedAt: "desc" },
+            take: queryCap,
+          }),
+          this.isCompanyNewsSyncFresh(symbol),
+        ]);
         let cachedCompanyNews = filterCredibleRecentNews(rawCached, {
           maxDays,
           maxItems: limit,
         });
 
-        // 2. Cek apakah berita kredibel di DB sudah cukup dan masih segar
+        // 2. Cek apakah berita kredibel di DB sudah segar (baik lewat marker sync 20 menit maupun timestamp artikel)
         const hasAuthenticPhotos =
           cachedCompanyNews.length >= 3 &&
           cachedCompanyNews.every((n) => n.imageUrl && !n.imageUrl.includes("assets.stockbit.com"));
         const isFresh =
-          hasAuthenticPhotos &&
-          now.getTime() - new Date(cachedCompanyNews[0]?.cachedAt || 0).getTime() < CACHE_TTL_MS;
+          syncFresh ||
+          (hasAuthenticPhotos &&
+            now.getTime() - new Date(cachedCompanyNews[0]?.cachedAt || 0).getTime() < CACHE_TTL_MS);
 
         if (!isFresh) {
-          const freshItems = await fetchCompanyNewsWithPhotos(symbol, stock);
-          if (freshItems.length > 0) {
-            for (const item of freshItems) {
-              try {
-                const existing = await prisma.newsSentiment.findFirst({
-                  where: { title: item.title },
+          let syncJob = inFlightCompanyNewsSync.get(symbol);
+          if (!syncJob) {
+            syncJob = (async () => {
+              const freshItems = await fetchCompanyNewsWithPhotos(symbol, stock);
+              if (freshItems.length > 0) {
+                const titles = freshItems.map((i) => i.title);
+                const existingRows = await prisma.newsSentiment.findMany({
+                  where: { title: { in: titles } },
                 });
+                const existingByTitle = new Map(existingRows.map((r) => [r.title, r]));
 
-                if (!existing) {
-                  await prisma.newsSentiment.create({
-                    data: {
-                      id: crypto.randomUUID(),
-                      symbol: symbol,
-                      title: item.title,
-                      description: item.description,
-                      imageUrl: item.imageUrl,
-                      source: item.source,
-                      url: item.url,
-                      sentiment: item.sentiment,
-                      sentimentScore: item.sentimentScore,
-                      publishedAt: item.publishedAt,
-                      cachedAt: now,
-                    },
-                  });
-                } else if (
-                  (!existing.imageUrl || existing.imageUrl.includes("assets.stockbit.com")) &&
-                  item.imageUrl
-                ) {
-                  // Perbarui foto lama jika sebelumnya hanya berupa logo
-                  await prisma.newsSentiment.update({
-                    where: { id: existing.id },
-                    data: {
-                      imageUrl: item.imageUrl,
-                      url: item.url || existing.url,
-                    },
-                  });
+                for (const item of freshItems) {
+                  try {
+                    const existing = existingByTitle.get(item.title);
+                    if (!existing) {
+                      await prisma.newsSentiment.create({
+                        data: {
+                          id: crypto.randomUUID(),
+                          symbol: symbol,
+                          title: item.title,
+                          description: item.description,
+                          imageUrl: item.imageUrl,
+                          source: item.source,
+                          url: item.url,
+                          sentiment: item.sentiment,
+                          sentimentScore: item.sentimentScore,
+                          publishedAt: item.publishedAt,
+                          cachedAt: now,
+                        },
+                      });
+                    } else if (
+                      (!existing.imageUrl || existing.imageUrl.includes("assets.stockbit.com")) &&
+                      item.imageUrl
+                    ) {
+                      await prisma.newsSentiment.update({
+                        where: { id: existing.id },
+                        data: {
+                          imageUrl: item.imageUrl,
+                          url: item.url || existing.url,
+                        },
+                      });
+                    }
+                  } catch {
+                    // Abaikan jika duplikat
+                  }
                 }
-              } catch {
-                // Abaikan jika duplikat
               }
-            }
 
-            // Query ulang database setelah sinkronisasi lalu saring kredibilitas & deduplikasi
+              // Tandai sudah disinkronkan 20 menit ke depan (meskipun jumlah berita 0-2)
+              const expMs = Date.now() + CACHE_TTL_MS;
+              companyNewsSyncMem.set(symbol, expMs);
+              await prisma.apiCache
+                .upsert({
+                  where: { endpointKey: `${COMPANY_NEWS_SYNC_PREFIX}${symbol}` },
+                  update: {
+                    responseData: { syncedAt: new Date().toISOString(), count: freshItems.length },
+                    fetchedAt: new Date(),
+                    expiresAt: new Date(expMs),
+                  },
+                  create: {
+                    provider: "bing_news_rss",
+                    endpointKey: `${COMPANY_NEWS_SYNC_PREFIX}${symbol}`,
+                    responseData: { syncedAt: new Date().toISOString(), count: freshItems.length },
+                    expiresAt: new Date(expMs),
+                  },
+                })
+                .catch(() => {});
+
+              return freshItems.length;
+            })().finally(() => {
+              if (inFlightCompanyNewsSync.get(symbol) === syncJob) {
+                inFlightCompanyNewsSync.delete(symbol);
+              }
+            });
+            inFlightCompanyNewsSync.set(symbol, syncJob);
+          }
+
+          const syncedCount = await syncJob;
+          if (syncedCount > 0) {
             const refreshedRaw = await prisma.newsSentiment.findMany({
               where,
               orderBy: { publishedAt: "desc" },
@@ -1596,23 +1714,29 @@ export class NewsService {
       const rawNewsList = await fetchRawFinancialNews();
 
       if (rawNewsList.length > 0) {
+        const titles = rawNewsList.map((i) => i.title);
+        const [existingRows, stockRows] = await Promise.all([
+          prisma.newsSentiment.findMany({ where: { title: { in: titles } } }),
+          prisma.stock.findMany({ select: { symbol: true } }),
+        ]);
+        const existingByTitle = new Map(existingRows.map((r) => [r.title, r]));
+        const validStockSet = new Set(stockRows.map((s) => s.symbol));
+
+        const toCreate = rawNewsList.filter((item) => !existingByTitle.has(item.title));
+        const batchCls =
+          toCreate.length > 0
+            ? await classifySentimentBatch(toCreate, { batchSize: 10, useCache: true })
+            : [];
+        const clsByTitle = new Map(toCreate.map((item, idx) => [item.title, batchCls[idx]]));
+
         for (const item of rawNewsList) {
           try {
-            const existing = await prisma.newsSentiment.findFirst({
-              where: { title: item.title },
-            });
-
+            const existing = existingByTitle.get(item.title);
             const sym = detectStockSymbol(item.title);
-            let validSymbol = null;
-            if (sym && sym !== "IHSG") {
-              const stockExists = await prisma.stock.findUnique({
-                where: { symbol: sym },
-              });
-              if (stockExists) validSymbol = sym;
-            }
+            const validSymbol = sym && sym !== "IHSG" && validStockSet.has(sym) ? sym : null;
 
             if (!existing) {
-              const { label, score } = await classifySentiment(item.title, item.description);
+              const cls = clsByTitle.get(item.title) || classifySentimentLexicon(item.title, item.description);
 
               await prisma.newsSentiment.create({
                 data: {
@@ -1623,8 +1747,8 @@ export class NewsService {
                   imageUrl: item.imageUrl,
                   source: item.source,
                   url: item.url,
-                  sentiment: label,
-                  sentimentScore: score,
+                  sentiment: cls.label,
+                  sentimentScore: cls.skor ?? cls.score ?? 0,
                   publishedAt: item.publishedAt,
                   cachedAt: now,
                 },

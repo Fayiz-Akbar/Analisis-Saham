@@ -3,6 +3,22 @@ import { syncIdx80Constituents, getLastIdx80SyncStatus } from "./idx80SyncServic
 
 const USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 const CACHE_TTL_MINUTES = 15; // 15 Menit TTL Cache
+const TICKER_TAPE_CACHE_KEY = "market_ticker_tape_all_idx80_v2";
+const TICKER_TAPE_TTL_MS = 15 * 60 * 1000; // 15 Menit agar harga, volume, dan breadth selalu sinkron
+
+// In-flight request deduplication agar panggilan bersamaan tidak menggandakan fetch ke Yahoo Finance
+const inFlightCharts = new Map();
+const inFlightMarketOverviews = new Map();
+let inFlightTickerTapeAll = null;
+
+function toJakartaDateKey(unixSec) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(unixSec * 1000));
+}
 
 /**
  * Normalisasi simbol saham ke ticker Yahoo Finance BEI (${symbol}.JK)
@@ -110,7 +126,7 @@ export class MarketDataService {
     let aggregateFactor = 1;
     let multiMonthMode = null;
 
-    // Menentukan resolusi batang lilin (1 lilin = interval yang dipilih)
+    // Menentukan rentang waktu & resolusi batang lilin (jika interval tidak dispesifikasikan, ikuti rentang waktu terakhir)
     if (interval === "5m" || interval === "1m" || interval === "2m" || interval === "15m" || range === "intraday") {
       queryInterval = interval || "5m";
       queryRange = range === "intraday" || range === "1d" ? "1d" : (range || "1d");
@@ -128,27 +144,58 @@ export class MarketDataService {
     } else if (range === "4h" || interval === "4h") {
       queryInterval = "4h";
       queryRange = "2y";
+    } else if (!interval) {
+      // Request window waktu dari halaman Detail Saham (1d, 1mo, 3mo, 6mo, 1y, 5y, max)
+      if (range === "1d") {
+        queryInterval = "5m";
+        queryRange = "1d";
+      } else if (range === "1w" || range === "1wk") {
+        queryInterval = "15m";
+        queryRange = "5d";
+      } else if (range === "1mo") {
+        queryInterval = "1d";
+        queryRange = "1mo";
+      } else if (range === "3mo") {
+        queryInterval = "1d";
+        queryRange = "3mo";
+      } else if (range === "6mo") {
+        queryInterval = "1d";
+        queryRange = "6mo";
+      } else if (range === "1y" || range === "12m") {
+        queryInterval = "1d";
+        queryRange = "1y";
+      } else if (range === "5y") {
+        queryInterval = "1wk";
+        queryRange = "5y";
+      } else {
+        queryInterval = "1mo";
+        queryRange = "max";
+      }
     } else if (range === "1d" || interval === "1d") {
       queryInterval = "1d";
-      queryRange = "max";
+      queryRange = ["5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd"].includes(range)
+        ? range
+        : "max";
     } else if (range === "1w" || range === "1wk" || interval === "1w" || interval === "1wk") {
       queryInterval = "1wk";
-      queryRange = "max";
+      queryRange = ["1mo", "3mo", "6mo", "1y", "2y", "5y", "10y"].includes(range)
+        ? range
+        : "max";
     } else if (range === "1mo" || interval === "1mo") {
       queryInterval = "1mo";
       queryRange = "max";
     } else if (range === "3mo" || interval === "3mo") {
       queryInterval = "1mo";
       queryRange = "max";
-      multiMonthMode = "3mo"; // 1 lilin = 3 bulan (Kuartalan)
+      multiMonthMode = "3mo";
     } else if (range === "6mo" || interval === "6mo") {
       queryInterval = "1mo";
       queryRange = "max";
-      multiMonthMode = "6mo"; // 1 lilin = 6 bulan (Semesteran)
+      multiMonthMode = "6mo";
     } else if (range === "1y" || range === "12m" || interval === "1y" || interval === "12m") {
       queryInterval = "1mo";
       queryRange = "max";
-      multiMonthMode = "1y"; // 1 lilin = 1 TAHUN PENUH (12M - Tahunan)
+      multiMonthMode = "1y";
     }
 
     const endpointKey = `chart_${ticker}_${range}_${interval || queryInterval}`;
@@ -166,10 +213,16 @@ export class MarketDataService {
       };
     }
 
+    if (inFlightCharts.has(endpointKey)) {
+      return inFlightCharts.get(endpointKey);
+    }
+
+    const fetchPromise = (async () => {
     // 2. Fetch ke Yahoo Finance API query2
     const url = `https://query2.finance.yahoo.com/v8/finance/chart/${ticker}?interval=${queryInterval}&range=${queryRange}`;
     const response = await fetch(url, {
       headers: { "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!response.ok) {
@@ -364,24 +417,41 @@ export class MarketDataService {
       ...formattedData,
       fromCache: false,
     };
+    })();
+
+    inFlightCharts.set(endpointKey, fetchPromise);
+    try {
+      return await fetchPromise;
+    } finally {
+      if (inFlightCharts.get(endpointKey) === fetchPromise) {
+        inFlightCharts.delete(endpointKey);
+      }
+    }
   }
 
   /**
-   * Mengambil data Market Ticker Tape untuk emiten terpopuler IDX80 dengan sparkline 5 hari
-   * Menghitung performa MINGGUAN (Weekly Performance)
+   * Mengambil data Market Ticker Tape untuk seluruh emiten IDX80 dengan sparkline 5 hari
+   * sekaligus menyinkronkan harga harian, OHLC, dan volume ke stock_daily_prices secara otomatis.
    */
   static async getTickerTape(symbols) {
     // 0. Pastikan daftar konstituen IDX80 tersinkronisasi (TTL 24 jam)
     await syncIdx80Constituents();
 
+    const isFullIdx80Request = !symbols || !Array.isArray(symbols) || symbols.length === 0;
+
     // 1. Cek PostgreSQL Cache untuk seluruh emiten IDX80
     let cachedAll = null;
     try {
       cachedAll = await prisma.apiCache.findUnique({
-        where: { endpointKey: "market_ticker_tape_all_idx80" },
+        where: { endpointKey: TICKER_TAPE_CACHE_KEY },
       });
-      if (cachedAll && new Date(cachedAll.expiresAt) > new Date() && Array.isArray(cachedAll.responseData) && cachedAll.responseData.length > 0) {
-        if (symbols && Array.isArray(symbols) && symbols.length > 0) {
+      if (
+        cachedAll &&
+        new Date(cachedAll.expiresAt) > new Date() &&
+        Array.isArray(cachedAll.responseData) &&
+        cachedAll.responseData.length > 0
+      ) {
+        if (!isFullIdx80Request) {
           const symSet = new Set(symbols);
           return cachedAll.responseData.filter((item) => symSet.has(item.symbol) && item.price > 0);
         }
@@ -391,115 +461,286 @@ export class MarketDataService {
       console.warn("Peringatan membaca cache ticker tape:", e.message);
     }
 
-    // Pastikan daftar simbol terisi (hanya konstituen IDX80 aktif)
-    if (!symbols || !Array.isArray(symbols) || symbols.length === 0) {
-      const allStocks = await prisma.stock.findMany({
-        where: { isIdx80: true },
-        select: { symbol: true },
-        orderBy: { symbol: "asc" },
-      });
-      symbols = allStocks.map((s) => s.symbol);
+    // Deduplikasi panggilan bersamaan untuk seluruh IDX80 agar tidak memicu batch Yahoo Finance ganda
+    if (isFullIdx80Request && inFlightTickerTapeAll) {
+      return inFlightTickerTapeAll;
     }
 
-    // Ambil data master emiten dari database
-    const dbStocks = await prisma.stock.findMany({
-      where: { symbol: { in: symbols } },
-      include: { dailyPrice: true },
-    });
-    const stockMap = new Map(dbStocks.map((s) => [s.symbol, s]));
-
-    // 2. Fetch parallel ke Yahoo Finance API query2 (5d / 1h untuk sparkline presisi tinggi ~30-35 titik)
-    const tapeItems = await Promise.all(
-      symbols.map(async (sym) => {
-        const dbStock = stockMap.get(sym);
-        try {
-          const res = await fetch(
-            `https://query2.finance.yahoo.com/v8/finance/chart/${sym}.JK?interval=1h&range=5d`,
-            { headers: { "User-Agent": USER_AGENT } }
-          );
-
-          if (res.status === 404) {
-            // Emiten tidak ditemukan / delisting di Yahoo Finance -> tandai non-IDX80 & lewati dari tape
-            await prisma.stock
-              .updateMany({ where: { symbol: sym }, data: { isIdx80: false } })
-              .catch(() => {});
-            return null;
-          }
-
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-          const json = await res.json();
-          const result = json?.chart?.result?.[0];
-          const meta = result?.meta;
-          const closes = (result?.indicators?.quote?.[0]?.close || []).filter((c) => c != null && !isNaN(c));
-
-          const price = meta?.regularMarketPrice || (closes.length > 0 ? closes[closes.length - 1] : dbStock?.dailyPrice?.closePrice) || 0;
-          if (!price || price <= 0) return null;
-          
-          // Perhitungan MINGGUAN (Weekly): Selisih harga awal minggu (closes[0]) vs harga terkini
-          const startOfWeekPrice = closes.length > 0 ? closes[0] : (meta?.chartPreviousClose || price);
-          const weeklyChange = Number((price - startOfWeekPrice).toFixed(2));
-          const weeklyPct = startOfWeekPrice > 0 ? Number(((weeklyChange / startOfWeekPrice) * 100).toFixed(2)) : 0;
-
-          return {
-            symbol: sym,
-            companyName: dbStock?.companyName || sym,
-            logoUrl: dbStock?.logoUrl || `https://assets.stockbit.com/logos/companies/${sym}.png`,
-            price: Number(price),
-            changeAmount: weeklyChange,
-            changePercent: weeklyPct,
-            sparkline: closes.length >= 2 ? closes : [startOfWeekPrice, price],
-          };
-        } catch (err) {
-          // Fallback ke data cachedAll jika tersedia dan harganya valid
-          const cachedItem = Array.isArray(cachedAll?.responseData) ? cachedAll.responseData.find((c) => c.symbol === sym && c.price > 0) : null;
-          if (cachedItem) {
-            return cachedItem;
-          }
-
-          // Fallback ke data database jika Yahoo Finance offline/error sementara
-          const dp = dbStock?.dailyPrice;
-          const price = Number(dp?.closePrice || 0);
-          if (price <= 0) return null;
-          return {
-            symbol: sym,
-            companyName: dbStock?.companyName || sym,
-            logoUrl: dbStock?.logoUrl || `https://assets.stockbit.com/logos/companies/${sym}.png`,
-            price,
-            changeAmount: Number(dp?.changeAmount || 0),
-            changePercent: Number(dp?.changePercent || 0),
-            sparkline: [price, price],
-          };
-        }
-      })
-    );
-
-    const validTapeItems = tapeItems.filter((item) => item && item.price > 0);
-
-    // 3. Simpan ke Cache PostgreSQL (TTL 2 Jam)
-    try {
-      if (validTapeItems.length > 0) {
-        const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
-        await prisma.apiCache.upsert({
-          where: { endpointKey: "market_ticker_tape_all_idx80" },
-          update: {
-            responseData: validTapeItems,
-            fetchedAt: new Date(),
-            expiresAt,
-          },
-          create: {
-            provider: "yahoo_finance",
-            endpointKey: "market_ticker_tape_all_idx80",
-            responseData: validTapeItems,
-            expiresAt,
-          },
+    const runTapeFetch = async () => {
+      let targetSymbols = symbols;
+      if (isFullIdx80Request) {
+        const allStocks = await prisma.stock.findMany({
+          where: { isIdx80: true },
+          select: { symbol: true },
+          orderBy: { symbol: "asc" },
         });
+        targetSymbols = allStocks.map((s) => s.symbol);
       }
-    } catch (cacheErr) {
-      console.warn("Peringatan: Gagal menyimpan cache ticker tape:", cacheErr.message);
+
+      const dbStocks = await prisma.stock.findMany({
+        where: { symbol: { in: targetSymbols } },
+        include: { dailyPrice: true },
+      });
+      const stockMap = new Map(dbStocks.map((s) => [s.symbol, s]));
+
+      // 2. Fetch secara batched (16 paralel per batch) agar stabil terhadap rate-limit Yahoo di server cloud
+      const tapeItems = [];
+      const dailyPriceSyncRows = [];
+      const BATCH_SIZE = 16;
+
+      for (let i = 0; i < targetSymbols.length; i += BATCH_SIZE) {
+        const chunk = targetSymbols.slice(i, i + BATCH_SIZE);
+        const batchResults = await Promise.all(
+          chunk.map(async (sym) => {
+            const dbStock = stockMap.get(sym);
+            try {
+              const res = await fetch(
+                `https://query2.finance.yahoo.com/v8/finance/chart/${sym}.JK?interval=1h&range=5d`,
+                {
+                  headers: { "User-Agent": USER_AGENT },
+                  signal: AbortSignal.timeout(6500),
+                }
+              );
+
+              if (res.status === 404) {
+                await prisma.stock
+                  .updateMany({ where: { symbol: sym }, data: { isIdx80: false } })
+                  .catch(() => {});
+                return null;
+              }
+
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+              const json = await res.json();
+              const result = json?.chart?.result?.[0];
+              const meta = result?.meta || {};
+              const timestamps = Array.isArray(result?.timestamp) ? result.timestamp : [];
+              const q = result?.indicators?.quote?.[0] || {};
+              const rawCloses = Array.isArray(q.close) ? q.close : [];
+              const rawOpens = Array.isArray(q.open) ? q.open : [];
+              const rawHighs = Array.isArray(q.high) ? q.high : [];
+              const rawLows = Array.isArray(q.low) ? q.low : [];
+              const rawVolumes = Array.isArray(q.volume) ? q.volume : [];
+
+              const validPoints = [];
+              for (let idx = 0; idx < rawCloses.length; idx++) {
+                const cVal = Number(rawCloses[idx]);
+                if (rawCloses[idx] != null && Number.isFinite(cVal) && cVal > 0) {
+                  validPoints.push({
+                    ts: Number(timestamps[idx] || 0),
+                    open: rawOpens[idx] != null && Number.isFinite(Number(rawOpens[idx])) ? Number(rawOpens[idx]) : cVal,
+                    high: rawHighs[idx] != null && Number.isFinite(Number(rawHighs[idx])) ? Number(rawHighs[idx]) : cVal,
+                    low: rawLows[idx] != null && Number.isFinite(Number(rawLows[idx])) ? Number(rawLows[idx]) : cVal,
+                    close: cVal,
+                    volume: rawVolumes[idx] != null && Number.isFinite(Number(rawVolumes[idx])) ? Math.max(0, Number(rawVolumes[idx])) : 0,
+                  });
+                }
+              }
+
+              const closes = validPoints.map((p) => p.close);
+              const price =
+                (Number.isFinite(Number(meta.regularMarketPrice)) && Number(meta.regularMarketPrice) > 0
+                  ? Number(meta.regularMarketPrice)
+                  : null) ||
+                (closes.length > 0 ? closes[closes.length - 1] : null) ||
+                Number(dbStock?.dailyPrice?.closePrice || 0);
+              if (!price || price <= 0) return null;
+
+              // Perhitungan MINGGUAN (Weekly): Selisih harga awal minggu vs terkini (untuk ticker & kartu Dashboard)
+              const startOfWeekPrice = closes.length > 0 ? closes[0] : (Number(meta.chartPreviousClose) || price);
+              const weeklyChange = Number((price - startOfWeekPrice).toFixed(2));
+              const weeklyPct = startOfWeekPrice > 0 ? Number(((weeklyChange / startOfWeekPrice) * 100).toFixed(2)) : 0;
+
+              // Ekstrak sesi perdagangan hari terakhir (WIB) untuk harga harian, OHLC, dan volume aktual
+              let prevSessionClose = null;
+              let todayOpen = null;
+              let todayHigh = null;
+              let todayLow = null;
+              let todayVolumeSum = 0;
+
+              if (validPoints.length > 0 && validPoints[validPoints.length - 1].ts > 0) {
+                const lastDayKey = toJakartaDateKey(validPoints[validPoints.length - 1].ts);
+                for (let idx = 0; idx < validPoints.length; idx++) {
+                  const pt = validPoints[idx];
+                  if (pt.ts <= 0) continue;
+                  const dKey = toJakartaDateKey(pt.ts);
+                  if (dKey === lastDayKey) {
+                    if (todayOpen === null) todayOpen = pt.open;
+                    todayHigh = todayHigh === null ? pt.high : Math.max(todayHigh, pt.high);
+                    todayLow = todayLow === null ? pt.low : Math.min(todayLow, pt.low);
+                    todayVolumeSum += pt.volume;
+                  } else {
+                    prevSessionClose = pt.close;
+                  }
+                }
+              }
+
+              const prevDailyClose =
+                (Number.isFinite(Number(meta.regularMarketPreviousClose)) && Number(meta.regularMarketPreviousClose) > 0
+                  ? Number(meta.regularMarketPreviousClose)
+                  : null) ||
+                (prevSessionClose && prevSessionClose > 0 ? prevSessionClose : null) ||
+                (Number.isFinite(Number(meta.previousClose)) && Number(meta.previousClose) > 0
+                  ? Number(meta.previousClose)
+                  : null) ||
+                price;
+
+              const dailyChangeAmount = Number((price - prevDailyClose).toFixed(2));
+              const dailyChangePercent =
+                prevDailyClose > 0 ? Number(((dailyChangeAmount / prevDailyClose) * 100).toFixed(2)) : 0;
+
+              const openPrice =
+                Number.isFinite(Number(meta.regularMarketOpen)) && Number(meta.regularMarketOpen) > 0
+                  ? Number(meta.regularMarketOpen)
+                  : todayOpen || price;
+              const highPrice =
+                Number.isFinite(Number(meta.regularMarketDayHigh)) && Number(meta.regularMarketDayHigh) > 0
+                  ? Number(meta.regularMarketDayHigh)
+                  : todayHigh || price;
+              const lowPrice =
+                Number.isFinite(Number(meta.regularMarketDayLow)) && Number(meta.regularMarketDayLow) > 0
+                  ? Number(meta.regularMarketDayLow)
+                  : todayLow || price;
+              const volume =
+                Number.isFinite(Number(meta.regularMarketVolume)) && Number(meta.regularMarketVolume) > 0
+                  ? Math.round(Number(meta.regularMarketVolume))
+                  : todayVolumeSum > 0
+                    ? Math.round(todayVolumeSum)
+                    : Number(dbStock?.dailyPrice?.volume || 0);
+
+              if (dbStock) {
+                dailyPriceSyncRows.push({
+                  symbol: sym,
+                  closePrice: Number(price),
+                  changeAmount: dailyChangeAmount,
+                  changePercent: dailyChangePercent,
+                  openPrice: Number(openPrice),
+                  highPrice: Number(highPrice),
+                  lowPrice: Number(lowPrice),
+                  volume: BigInt(Math.max(0, Math.round(volume))),
+                });
+              }
+
+              return {
+                symbol: sym,
+                companyName: dbStock?.companyName || sym,
+                logoUrl: dbStock?.logoUrl || `https://assets.stockbit.com/logos/companies/${sym}.png`,
+                price: Number(price),
+                changeAmount: weeklyChange,
+                changePercent: weeklyPct,
+                dailyChangeAmount,
+                dailyChangePercent,
+                openPrice: Number(openPrice),
+                highPrice: Number(highPrice),
+                lowPrice: Number(lowPrice),
+                volume,
+                sparkline: closes.length >= 2 ? closes : [startOfWeekPrice, price],
+              };
+            } catch {
+              const cachedItem = Array.isArray(cachedAll?.responseData)
+                ? cachedAll.responseData.find((c) => c.symbol === sym && c.price > 0)
+                : null;
+              if (cachedItem) {
+                return cachedItem;
+              }
+
+              const dp = dbStock?.dailyPrice;
+              const price = Number(dp?.closePrice || 0);
+              if (price <= 0) return null;
+              return {
+                symbol: sym,
+                companyName: dbStock?.companyName || sym,
+                logoUrl: dbStock?.logoUrl || `https://assets.stockbit.com/logos/companies/${sym}.png`,
+                price,
+                changeAmount: Number(dp?.changeAmount || 0),
+                changePercent: Number(dp?.changePercent || 0),
+                dailyChangeAmount: Number(dp?.changeAmount || 0),
+                dailyChangePercent: Number(dp?.changePercent || 0),
+                openPrice: Number(dp?.openPrice || price),
+                highPrice: Number(dp?.highPrice || price),
+                lowPrice: Number(dp?.lowPrice || price),
+                volume: Number(dp?.volume || 0),
+                sparkline: [price, price],
+              };
+            }
+          })
+        );
+        tapeItems.push(...batchResults);
+      }
+
+      const validTapeItems = tapeItems.filter((item) => item && item.price > 0);
+
+      // 3. Sinkronkan stock_daily_prices secara otomatis agar Breadth, Volume, dan Screener selalu segar di lokal & produksi
+      if (dailyPriceSyncRows.length > 0) {
+        const nowTs = new Date();
+        const DB_CHUNK = 20;
+        for (let i = 0; i < dailyPriceSyncRows.length; i += DB_CHUNK) {
+          const part = dailyPriceSyncRows.slice(i, i + DB_CHUNK);
+          await Promise.allSettled(
+            part.map((row) =>
+              prisma.stockDailyPrice.upsert({
+                where: { symbol: row.symbol },
+                update: {
+                  closePrice: row.closePrice,
+                  changeAmount: row.changeAmount,
+                  changePercent: row.changePercent,
+                  openPrice: row.openPrice,
+                  highPrice: row.highPrice,
+                  lowPrice: row.lowPrice,
+                  volume: row.volume,
+                  lastUpdated: nowTs,
+                },
+                create: {
+                  symbol: row.symbol,
+                  closePrice: row.closePrice,
+                  changeAmount: row.changeAmount,
+                  changePercent: row.changePercent,
+                  openPrice: row.openPrice,
+                  highPrice: row.highPrice,
+                  lowPrice: row.lowPrice,
+                  volume: row.volume,
+                  lastUpdated: nowTs,
+                },
+              })
+            )
+          );
+        }
+      }
+
+      // 4. Simpan ke Cache PostgreSQL (TTL 15 Menit)
+      try {
+        if (isFullIdx80Request && validTapeItems.length > 0) {
+          const expiresAt = new Date(Date.now() + TICKER_TAPE_TTL_MS);
+          await prisma.apiCache.upsert({
+            where: { endpointKey: TICKER_TAPE_CACHE_KEY },
+            update: {
+              responseData: validTapeItems,
+              fetchedAt: new Date(),
+              expiresAt,
+            },
+            create: {
+              provider: "yahoo_finance",
+              endpointKey: TICKER_TAPE_CACHE_KEY,
+              responseData: validTapeItems,
+              expiresAt,
+            },
+          });
+        }
+      } catch (cacheErr) {
+        console.warn("Peringatan: Gagal menyimpan cache ticker tape:", cacheErr.message);
+      }
+
+      return validTapeItems;
+    };
+
+    if (isFullIdx80Request) {
+      inFlightTickerTapeAll = runTapeFetch().finally(() => {
+        inFlightTickerTapeAll = null;
+      });
+      return inFlightTickerTapeAll;
     }
 
-    return validTapeItems;
+    return runTapeFetch();
   }
 
   /**
@@ -529,6 +770,12 @@ export class MarketDataService {
     } catch (e) {
       console.warn("Peringatan membaca cache market overview:", e.message);
     }
+
+    if (inFlightMarketOverviews.has(endpointKey)) {
+      return inFlightMarketOverviews.get(endpointKey);
+    }
+
+    const overviewPromise = (async () => {
 
     // Tentukan ticker Yahoo Finance yang sesuai
     let yahooSymbol = cleanSymbol;
@@ -746,7 +993,10 @@ export class MarketDataService {
     let comparisonText = "Perubahan harian vs penutupan sebelumnya";
 
     try {
-      let res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+      let res = await fetch(url, {
+        headers: { "User-Agent": USER_AGENT },
+        signal: AbortSignal.timeout(8000),
+      });
       let json = res.ok ? await res.json() : null;
       let result = json?.chart?.result?.[0];
 
@@ -1040,7 +1290,10 @@ export class MarketDataService {
               } else {
                 const r52 = await fetch(
                   "https://query2.finance.yahoo.com/v8/finance/chart/IDX80.JK?interval=1h&range=1y",
-                  { headers: { "User-Agent": USER_AGENT } }
+                  {
+                    headers: { "User-Agent": USER_AGENT },
+                    signal: AbortSignal.timeout(8000),
+                  }
                 );
                 if (r52.ok) {
                   const j52 = await r52.json();
@@ -1158,6 +1411,16 @@ export class MarketDataService {
     } catch (err) {}
 
     return payload;
+    })();
+
+    inFlightMarketOverviews.set(endpointKey, overviewPromise);
+    try {
+      return await overviewPromise;
+    } finally {
+      if (inFlightMarketOverviews.get(endpointKey) === overviewPromise) {
+        inFlightMarketOverviews.delete(endpointKey);
+      }
+    }
   }
 }
 

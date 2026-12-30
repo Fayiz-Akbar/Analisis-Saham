@@ -11,10 +11,10 @@ export default function SearchModal({
   darkMode,
 }) {
   const [query, setQuery] = useState("");
-  const [primaryTab, setPrimaryTab] = useState("symbols");
   const [activeCategory, setActiveCategory] = useState("ALL");
   const [results, setResults] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const inputRef = useRef(null);
@@ -24,14 +24,15 @@ export default function SearchModal({
   // Auto focus input saat modal terbuka & reset query
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         inputRef.current?.focus();
       }, 50);
-      fetchStocks("");
-    } else {
-      setQuery("");
-      setSelectedIndex(0);
+      return () => clearTimeout(timer);
     }
+    setQuery("");
+    setSelectedIndex(0);
+    setFetchError(null);
+    return undefined;
   }, [isOpen]);
 
   // Handle keyboard: Escape untuk close, ArrowUp / ArrowDown untuk navigasi, Enter untuk pilih
@@ -59,28 +60,33 @@ export default function SearchModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, selectedIndex, results, activeCategory]);
 
-  // Debounced search query
+  // Debounced search query (tunggal agar tidak double-fetch saat modal baru dibuka)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) return undefined;
+    const delay = query.trim() ? 200 : 0;
     const timer = setTimeout(() => {
-      fetchStocks(query);
-    }, 200);
+      fetchStocks(query.trim());
+    }, delay);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [isOpen, query]);
 
   // Fetch stocks dari backend
   const fetchStocks = async (searchQuery) => {
     try {
       setIsLoading(true);
+      setFetchError(null);
       const data = searchQuery
         ? await stocksApi.searchStocks(searchQuery)
         : await stocksApi.listStocks({ limit: 80 });
       if (data.success && Array.isArray(data.data)) {
         setResults(data.data);
         setSelectedIndex(0);
+      } else {
+        setFetchError("Daftar saham belum dapat dimuat.");
       }
     } catch (err) {
       console.warn("Gagal mencari saham:", err);
+      setFetchError("Koneksi pencarian saham bermasalah. Coba lagi.");
     } finally {
       setIsLoading(false);
     }
@@ -103,10 +109,17 @@ export default function SearchModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-start justify-center pt-6 sm:pt-16 px-2.5 sm:px-4">
-      {/* Modal Container Bergaya TradingView */}
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-start justify-center pt-6 sm:pt-16 px-2.5 sm:px-4"
+    >
+      {/* Modal Container */}
       <div
         ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Pencarian saham IDX80"
+        onClick={(e) => e.stopPropagation()}
         className={`w-full max-w-2xl rounded-2xl sm:rounded-3xl shadow-2xl border flex flex-col max-h-[88dvh] overflow-hidden transition-colors ${
           darkMode
             ? "bg-[#1e222d] border-[#2a2e39] text-[#d1d4dc]"
@@ -136,13 +149,14 @@ export default function SearchModal({
           <input
             ref={inputRef}
             type="text"
+            aria-label="Cari kode saham atau nama perusahaan IDX80"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Simbol, ISIN, atau CUSIP..."
+            placeholder="Cari kode saham atau nama perusahaan IDX80..."
             className={`flex-1 text-sm bg-transparent focus:outline-none font-medium placeholder:font-normal ${
               darkMode
-                ? "text-white placeholder-[#787b86]"
-                : "text-slate-900 placeholder-slate-400"
+                ? "text-white placeholder-[#9aa0ac]"
+                : "text-slate-900 placeholder-slate-500"
             }`}
           />
 
@@ -181,8 +195,6 @@ export default function SearchModal({
             2. TAB KATEGORI UTAMA & PILLS FILTER
             ======================================================== */}
         <SearchFilterTabs
-          primaryTab={primaryTab}
-          setPrimaryTab={setPrimaryTab}
           activeCategory={activeCategory}
           setActiveCategory={setActiveCategory}
           darkMode={darkMode}
@@ -198,6 +210,17 @@ export default function SearchModal({
           {isLoading ? (
             <div className="p-10 flex items-center justify-center">
               <InlineLoader size="sm" label="Memuat instrumen bursa..." />
+            </div>
+          ) : fetchError ? (
+            <div className="p-10 text-center text-xs space-y-2.5">
+              <span className="font-bold block text-sm">{fetchError}</span>
+              <button
+                type="button"
+                onClick={() => fetchStocks(query.trim())}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white dark:bg-white dark:text-slate-950 cursor-pointer"
+              >
+                Coba Lagi
+              </button>
             </div>
           ) : filteredResults.length === 0 ? (
             <div className="p-12 text-center text-xs space-y-1">

@@ -13,6 +13,15 @@ import {
 
 let server;
 let apiBase;
+let testTokenA;
+let testTokenB;
+const testEmailA = `ai_test_a_${Date.now()}@investpedia.test`;
+const testEmailB = `ai_test_b_${Date.now()}@investpedia.test`;
+
+const authHeaders = (token) => ({
+  "Content-Type": "application/json",
+  Authorization: `Bearer ${token}`,
+});
 
 before(async () => {
   await new Promise((resolve) => {
@@ -22,9 +31,36 @@ before(async () => {
       resolve();
     });
   });
+
+  const regA = await fetch(`${apiBase}/api/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "AI Test User A",
+      email: testEmailA,
+      password: "Password123",
+      investorProfile: "BEGINNER",
+    }),
+  });
+  testTokenA = (await regA.json())?.data?.token;
+
+  const regB = await fetch(`${apiBase}/api/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "AI Test User B",
+      email: testEmailB,
+      password: "Password123",
+      investorProfile: "EXPERIENCED",
+    }),
+  });
+  testTokenB = (await regB.json())?.data?.token;
 });
 
 after(async () => {
+  await prisma.user.deleteMany({
+    where: { email: { in: [testEmailA, testEmailB] } },
+  });
   if (server) {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -87,10 +123,82 @@ describe("POST /api/ai/tutor stock-context & guardrail tests", () => {
 });
 
 describe("POST /api/ai/assistant 4-pillar Context Data Bucket tests", () => {
+  it("menolak akses POST /api/ai/assistant dan GET /api/ai/assistant/threads tanpa JWT (401)", async () => {
+    const resAsk = await fetch(`${apiBase}/api/ai/assistant`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: "Analisis fundamental BMRI" }),
+    });
+    assert.equal(resAsk.status, 401);
+
+    const resThreads = await fetch(`${apiBase}/api/ai/assistant/threads`);
+    assert.equal(resThreads.status, 401);
+  });
+
+  it("menyinkronkan riwayat thread chat di PostgreSQL per akun & menegakkan proteksi IDOR antar akun", async () => {
+    const resAsk = await fetch(`${apiBase}/api/ai/assistant`, {
+      method: "POST",
+      headers: authHeaders(testTokenA),
+      body: JSON.stringify({
+        question: "Kasih sinyal beli saham paling cuan besok",
+        autoSaveThread: true,
+      }),
+    });
+    assert.equal(resAsk.status, 200);
+    const jsonAsk = await resAsk.json();
+    const createdThread = jsonAsk?.data?.thread;
+    assert.ok(createdThread?.id, "Thread tersimpan di DB wajib mengembalikan UUID");
+    assert.equal(createdThread.messages.length, 2);
+
+    const listA = await fetch(`${apiBase}/api/ai/assistant/threads`, {
+      headers: authHeaders(testTokenA),
+    });
+    assert.equal(listA.status, 200);
+    const listAJson = await listA.json();
+    assert.ok(listAJson.data.threads.some((t) => t.id === createdThread.id));
+
+    // User B tidak boleh melihat, mengubah, atau menghapus thread milik User A (IDOR)
+    const listB = await fetch(`${apiBase}/api/ai/assistant/threads`, {
+      headers: authHeaders(testTokenB),
+    });
+    const listBJson = await listB.json();
+    assert.equal(listBJson.data.threads.length, 0);
+
+    const idorPatch = await fetch(`${apiBase}/api/ai/assistant/threads/${createdThread.id}`, {
+      method: "PATCH",
+      headers: authHeaders(testTokenB),
+      body: JSON.stringify({ title: "Dibajak" }),
+    });
+    assert.equal(idorPatch.status, 404);
+
+    const idorDelete = await fetch(`${apiBase}/api/ai/assistant/threads/${createdThread.id}`, {
+      method: "DELETE",
+      headers: authHeaders(testTokenB),
+    });
+    assert.equal(idorDelete.status, 404);
+
+    // User A rename & pin lalu hapus thread miliknya
+    const patchA = await fetch(`${apiBase}/api/ai/assistant/threads/${createdThread.id}`, {
+      method: "PATCH",
+      headers: authHeaders(testTokenA),
+      body: JSON.stringify({ title: "Evaluasi BMRI", isPinned: true }),
+    });
+    assert.equal(patchA.status, 200);
+    const patchAJson = await patchA.json();
+    assert.equal(patchAJson.data.thread.title, "Evaluasi BMRI");
+    assert.equal(patchAJson.data.thread.isPinned, true);
+
+    const delA = await fetch(`${apiBase}/api/ai/assistant/threads/${createdThread.id}`, {
+      method: "DELETE",
+      headers: authHeaders(testTokenA),
+    });
+    assert.equal(delA.status, 200);
+  });
+
   it("menghimpun 4 pilar Context Data Bucket untuk query Bank Mandiri (BMRI)", async () => {
     const res = await fetch(`${apiBase}/api/ai/assistant`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders(testTokenA),
       body: JSON.stringify({
         question: "Analisis fundamental dan dinamika harga bank mandiri",
         focusMode: "Analisis Lengkap",
@@ -127,7 +235,7 @@ describe("POST /api/ai/assistant 4-pillar Context Data Bucket tests", () => {
   it("menolak rekomendasi beli/jual di /api/ai/assistant dengan guardrail", async () => {
     const res = await fetch(`${apiBase}/api/ai/assistant`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders(testTokenA),
       body: JSON.stringify({
         question: "Kasih sinyal beli saham paling cuan besok",
       }),
@@ -141,7 +249,7 @@ describe("POST /api/ai/assistant 4-pillar Context Data Bucket tests", () => {
   it("menolak pertanyaan di luar topik pasar modal (out-of-scope) tanpa melenceng", async () => {
     const res = await fetch(`${apiBase}/api/ai/assistant`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders(testTokenA),
       body: JSON.stringify({
         question: "Buatkan resep nasi goreng spesial yang enak",
       }),
@@ -155,7 +263,7 @@ describe("POST /api/ai/assistant 4-pillar Context Data Bucket tests", () => {
   it("KF-15: mengembalikan 'Data fakta tidak tersedia' bila emiten eksplisit tidak ada di basis data", async () => {
     const res = await fetch(`${apiBase}/api/ai/assistant`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders(testTokenA),
       body: JSON.stringify({
         question: "Analisis fundamental emiten ini",
         symbols: ["ZZZZ"],
@@ -325,7 +433,7 @@ describe("POST /api/ai/assistant 4-pillar Context Data Bucket tests", () => {
   it("KF-17 & tombol fokus: mendukung profil BEGINNER/EXPERIENCED, gaya Ringkas/Mendalam, dan fokus Dinamika Harga serta Sentimen & Pasar", async () => {
     const resHarga = await fetch(`${apiBase}/api/ai/assistant`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders(testTokenA),
       body: JSON.stringify({
         question: "Jelaskan dinamika harga dan indikator teknikal BMRI",
         symbols: ["BMRI"],
@@ -346,7 +454,7 @@ describe("POST /api/ai/assistant 4-pillar Context Data Bucket tests", () => {
 
     const resSentimen = await fetch(`${apiBase}/api/ai/assistant`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders(testTokenA),
       body: JSON.stringify({
         question: "Bagaimana sentimen berita BMRI dan kondisi pasar?",
         symbols: ["BMRI"],

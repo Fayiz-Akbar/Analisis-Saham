@@ -13,7 +13,7 @@ import {
   ChevronRight,
   ExternalLink,
 } from "lucide-react";
-import { newsApi } from "@/services/apiClient";
+import { fetchLatestNews } from "@/lib/api";
 import { LoadingMark, SectionLoader } from "@/components/ui/InvestpediaLoader";
 
 /**
@@ -156,7 +156,7 @@ export function SentimentLabel({ sentiment, className = "" }) {
   if (norm === "positive" || norm === "positif") {
     return (
       <span
-        className={`inline-flex items-center gap-1 text-xs font-semibold text-[#2fe695] select-none ${className}`}
+        className={`inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-[#2fe695] select-none ${className}`}
       >
         <TrendingUp className="w-3.5 h-3.5 stroke-[2.5]" />
         <span>Positif</span>
@@ -167,7 +167,7 @@ export function SentimentLabel({ sentiment, className = "" }) {
   if (norm === "negative" || norm === "negatif") {
     return (
       <span
-        className={`inline-flex items-center gap-1 text-xs font-semibold text-[#f87171] select-none ${className}`}
+        className={`inline-flex items-center gap-1 text-xs font-semibold text-rose-600 dark:text-[#f87171] select-none ${className}`}
       >
         <TrendingDown className="w-3.5 h-3.5 stroke-[2.5]" />
         <span>Negatif</span>
@@ -177,7 +177,7 @@ export function SentimentLabel({ sentiment, className = "" }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1 text-xs font-semibold text-slate-400 select-none ${className}`}
+      className={`inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-400 select-none ${className}`}
     >
       <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
       <span>Netral</span>
@@ -194,36 +194,34 @@ export default function LatestNewsSection({ className = "" }) {
   const [searchQuery, setSearchQuery] = useState("");
   const breakingScrollRef = useRef(null);
 
-  const fetchNewsData = async (limit = 20) => {
+  const fetchNewsData = async (limit = 20, { forceRefresh = false, signal } = {}) => {
     try {
-      const json = await newsApi.getLatest(limit);
-      if (json.success && Array.isArray(json.data)) {
-        return json.data;
-      }
-      return [];
+      const items = await fetchLatestNews(limit, { forceRefresh, signal });
+      return Array.isArray(items) ? items : [];
     } catch (err) {
-      console.warn("Gagal mengambil data berita:", err.message);
+      if (err?.name !== "AbortError") {
+        console.warn("Gagal mengambil data berita:", err.message);
+      }
       return [];
     }
   };
 
   useEffect(() => {
-    let isMounted = true;
-    setIsLoading(true);
-    fetchNewsData(20).then((data) => {
-      if (isMounted) {
+    const controller = new AbortController();
+    fetchNewsData(20, { signal: controller.signal }).then((data) => {
+      if (!controller.signal.aborted) {
         setAllNews(data);
         setIsLoading(false);
       }
     });
     return () => {
-      isMounted = false;
+      controller.abort();
     };
   }, []);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    const data = await fetchNewsData(20);
+    const data = await fetchNewsData(20, { forceRefresh: true });
     setAllNews(data);
     setIsRefreshing(false);
   };
@@ -303,7 +301,7 @@ export default function LatestNewsSection({ className = "" }) {
             className="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 dark:border-white/10 bg-white hover:bg-slate-50 dark:bg-[#0c0e14] dark:hover:bg-slate-900 text-slate-900 dark:text-white flex items-center gap-1.5 transition-colors cursor-pointer group hover:border-slate-400 dark:hover:border-white/25"
           >
             <span>Lihat Semua</span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-white group-hover:translate-x-0.5 transition-transform" />
+            <ArrowRight className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 group-hover:text-slate-950 dark:group-hover:text-white group-hover:translate-x-0.5 transition-transform" />
           </button>
         </div>
       </div>
@@ -330,8 +328,9 @@ export default function LatestNewsSection({ className = "" }) {
 
                 <div className="flex items-center gap-3">
                   <button
+                    type="button"
                     onClick={handleOpenAllModal}
-                    className="text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
+                    className="text-xs font-semibold text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
                   >
                     <span>View More</span>
                     <ArrowRight className="w-3 h-3" />
@@ -340,15 +339,17 @@ export default function LatestNewsSection({ className = "" }) {
                   {/* Tombol Panah Geser Breaking News */}
                   <div className="flex items-center gap-1">
                     <button
+                      type="button"
                       onClick={() => handleScroll(breakingScrollRef, "left")}
-                      className="p-1 rounded-lg border border-slate-200 dark:border-white/10 hover:border-slate-400 dark:hover:border-white/25 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                      className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:border-slate-400 dark:hover:border-white/25 text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer"
                       aria-label="Geser ke kiri"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleScroll(breakingScrollRef, "right")}
-                      className="p-1 rounded-lg border border-slate-200 dark:border-white/10 hover:border-slate-400 dark:hover:border-white/25 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                      className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:border-slate-400 dark:hover:border-white/25 text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer"
                       aria-label="Geser ke kanan"
                     >
                       <ChevronRight className="w-3.5 h-3.5" />
