@@ -12,9 +12,9 @@ import {
   CartesianGrid,
   ReferenceLine,
 } from "recharts";
-import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { stocksApi } from "@/services/apiClient";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import {
   Card,
   CardContent,
@@ -595,10 +595,11 @@ export default function FinancialStatementsTable({
 
       {/* Loading / Error State */}
       {isLoading && !apiHistory && (
-        <div className="p-8 rounded-2xl border border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-[#0f1014] flex items-center justify-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
-          <RefreshCw className="w-4 h-4 animate-spin text-zinc-400" aria-hidden="true" />
-          <span>Memuat laporan keuangan historis...</span>
-        </div>
+        <SectionLoader
+          variant="card"
+          title="Memuat laporan keuangan historis"
+          subtitle="Mengambil riwayat laba rugi, neraca, dan metrik pertumbuhan."
+        />
       )}
 
       {propError && !apiHistory && !isLoading && (

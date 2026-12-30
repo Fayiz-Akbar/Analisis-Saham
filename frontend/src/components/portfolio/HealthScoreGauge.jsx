@@ -1,5 +1,6 @@
 import React from "react";
-import { Camera, Check, CircleDot, Loader2 } from "lucide-react";
+import { Camera, Check, CircleDot } from "lucide-react";
+import { LoadingMark } from "@/components/ui/InvestpediaLoader";
 
 const ZONE_META = {
   HIGH_RISK: {
@@ -199,7 +200,7 @@ export default function HealthScoreGauge({
           className="edusim-btn-primary w-full min-h-[44px] px-4 text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
         >
           {isRecording ? (
-            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            <LoadingMark size="xs" className="text-current" />
           ) : (
             <Camera className="w-4 h-4" aria-hidden="true" />
           )}

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, GitCompareArrows, Plus, X } from "lucide-react";
-import { API_BASE_URL, fetchIdx80Catalog } from "../../lib/api";
+import { fetchIdx80Catalog } from "../../lib/api";
+import { stocksApi } from "@/services/apiClient";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import {
   BAR_METRICS,
   COMPARISON_METRICS,
@@ -83,11 +85,8 @@ export default function StockPeerComparisonSection({
     if (!baseSymbol || allSymbols.length < 2) return undefined;
     const controller = new AbortController();
 
-    fetch(
-      `${API_BASE_URL}/api/stocks/compare?symbols=${encodeURIComponent(symbolsKey)}&range=1y`,
-      { signal: controller.signal }
-    )
-      .then((res) => res.json())
+    stocksApi
+      .compareStocks(symbolsKey, "1y", { signal: controller.signal })
       .then((json) => {
         if (!controller.signal.aborted && json?.success && json?.data) {
           setCompareData(json.data);
@@ -223,10 +222,12 @@ export default function StockPeerComparisonSection({
       </div>
 
       {isLoading && stocks.length === 0 ? (
-        <div className="p-6 space-y-3 animate-pulse">
-          <div className="h-6 w-48 rounded bg-slate-100 dark:bg-white/[0.06]" />
-          <div className="h-40 rounded-lg bg-slate-100 dark:bg-white/[0.04]" />
-        </div>
+        <SectionLoader
+          variant="compact"
+          title="Membandingkan emiten sejenis"
+          subtitle="Menyelaraskan metrik valuasi dan profitabilitas sektor."
+          className="border-0 rounded-none"
+        />
       ) : (
         stocks.length > 0 && (
           <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-slate-200 dark:divide-white/[0.08]">

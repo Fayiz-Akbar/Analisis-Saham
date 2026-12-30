@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useWatchlist } from "@/lib/watchlist";
 import { fetchIdx80Catalog } from "@/lib/api";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import QuickSearchAddBar from "@/components/watchlist/QuickSearchAddBar";
 import WatchlistStockCard from "@/components/watchlist/WatchlistStockCard";
 
@@ -165,14 +166,12 @@ export default function WatchlistView({
 
       {/* Konten Utama */}
       {isInitialLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 sm:gap-5">
-          {[0, 1, 2, 3].map((idx) => (
-            <div
-              key={idx}
-              className="h-[340px] rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse"
-            />
-          ))}
-        </div>
+        <SectionLoader
+          variant="card"
+          title="Memuat daftar watchlist"
+          subtitle="Menyinkronkan emiten pantauan dan metrik valuasi terkini."
+          minHeight="min-h-[260px]"
+        />
       ) : watchedStocks.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 sm:gap-5">
           <AnimatePresence mode="popLayout">

@@ -1,5 +1,6 @@
 import React from "react";
 import { stocksApi } from "@/services/apiClient";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 
 /**
  * Format angka ke standar Indonesia (titik sebagai ribuan)
@@ -535,20 +536,13 @@ export default function TopMoversSection({
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
-            {isLoading
-              ? Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="py-2 px-2 flex items-center justify-between animate-pulse">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800" />
-                      <div className="space-y-1">
-                        <div className="h-3 w-20 bg-slate-200 dark:bg-slate-800 rounded" />
-                        <div className="h-2.5 w-10 bg-slate-200 dark:bg-slate-800 rounded" />
-                      </div>
-                    </div>
-                    <div className="h-3 w-12 bg-slate-200 dark:bg-slate-800 rounded" />
-                  </div>
-                ))
-              : (
+            {isLoading ? (
+              <SectionLoader
+                variant="compact"
+                title="Memuat saham volume tertinggi"
+                className="sm:col-span-2"
+              />
+            ) : (
                   <>
                     <div className="space-y-1">
                       {volumeStocks.slice(0, 3).map((stock, idx) => renderActivityStockRow(stock, "vol-left", idx))}
@@ -571,20 +565,13 @@ export default function TopMoversSection({
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
-            {isLoading
-              ? Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="py-2 px-2 flex items-center justify-between animate-pulse">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800" />
-                      <div className="space-y-1">
-                        <div className="h-3 w-20 bg-slate-200 dark:bg-slate-800 rounded" />
-                        <div className="h-2.5 w-10 bg-slate-200 dark:bg-slate-800 rounded" />
-                      </div>
-                    </div>
-                    <div className="h-3 w-12 bg-slate-200 dark:bg-slate-800 rounded" />
-                  </div>
-                ))
-              : (
+            {isLoading ? (
+              <SectionLoader
+                variant="compact"
+                title="Memuat saham paling volatile"
+                className="sm:col-span-2"
+              />
+            ) : (
                   <>
                     <div className="space-y-1">
                       {volatileStocks.slice(0, 3).map((stock, idx) => renderActivityStockRow(stock, "vlt-left", idx))}
@@ -612,26 +599,14 @@ export default function TopMoversSection({
           </h2>
 
           <div className="space-y-2">
-            {isLoading
-              ? Array.from({ length: 5 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="py-2 px-2 flex items-center justify-between animate-pulse"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-800" />
-                      <div className="space-y-1.5">
-                        <div className="h-4 w-36 bg-slate-200 dark:bg-slate-800 rounded" />
-                        <div className="h-3 w-12 bg-slate-200 dark:bg-slate-800 rounded" />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="h-4 w-16 bg-slate-200 dark:bg-slate-800 rounded" />
-                      <div className="h-6 w-16 bg-slate-200 dark:bg-slate-800 rounded-md" />
-                    </div>
-                  </div>
-                ))
-              : topGainers.map((stock, idx) => renderStockRow(stock, true, "gain", idx))}
+            {isLoading ? (
+              <SectionLoader
+                variant="compact"
+                title="Memuat daftar Top Gainers"
+              />
+            ) : (
+              topGainers.map((stock, idx) => renderStockRow(stock, true, "gain", idx))
+            )}
           </div>
         </div>
 
@@ -645,26 +620,14 @@ export default function TopMoversSection({
           </h2>
 
           <div className="space-y-2">
-            {isLoading
-              ? Array.from({ length: 5 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="py-2 px-2 flex items-center justify-between animate-pulse"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-800" />
-                      <div className="space-y-1.5">
-                        <div className="h-4 w-36 bg-slate-200 dark:bg-slate-800 rounded" />
-                        <div className="h-3 w-12 bg-slate-200 dark:bg-slate-800 rounded" />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="h-4 w-16 bg-slate-200 dark:bg-slate-800 rounded" />
-                      <div className="h-6 w-16 bg-slate-200 dark:bg-slate-800 rounded-md" />
-                    </div>
-                  </div>
-                ))
-              : topLosers.map((stock, idx) => renderStockRow(stock, false, "loss", idx))}
+            {isLoading ? (
+              <SectionLoader
+                variant="compact"
+                title="Memuat daftar Top Loss"
+              />
+            ) : (
+              topLosers.map((stock, idx) => renderStockRow(stock, false, "loss", idx))
+            )}
           </div>
         </div>
       </div>

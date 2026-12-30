@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Menu, TrendingUp, TrendingDown } from "lucide-react";
 import { simulationApi, stocksApi } from "../../services/apiClient";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import { IdxSkylineIllustration } from "../edusim/EduSimAssets";
 import SimulationPassSidebar from "./SimulationPassSidebar";
 import DcaParametersForm from "./DcaParametersForm";
@@ -135,6 +136,15 @@ export default function DcaSimulatorPage({ onNavigateTab }) {
             </div>
 
             <div className="xl:col-span-8 space-y-5 min-w-0">
+              {loading && !summary && (
+                <SectionLoader
+                  variant="edusim"
+                  title={`Menghitung simulasi DCA ${symbol}`}
+                  subtitle="Memproses harga historis bulanan, pembelian lot, dan rollover kas."
+                  minHeight="min-h-[260px]"
+                />
+              )}
+
               {/* KPI Summary Strip */}
               {summary && (
                 <div className="edusim-stagger grid grid-cols-1 sm:grid-cols-2 gap-3.5">

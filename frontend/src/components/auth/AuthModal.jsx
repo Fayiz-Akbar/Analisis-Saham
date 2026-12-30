@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Eye, EyeOff, Lock, Mail, User, X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { LoadingMark } from "@/components/ui/InvestpediaLoader";
 
 export default function AuthModal({ onNavigateToAdmin }) {
   const { authModalMode, closeAuthModal, login, register } = useAuth();
@@ -264,13 +265,16 @@ export default function AuthModal({ onNavigateToAdmin }) {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-950 hover:opacity-90 disabled:opacity-50 transition-all cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-950 hover:opacity-90 disabled:opacity-50 transition-all cursor-pointer inline-flex items-center justify-center gap-2"
           >
-            {isSubmitting
-              ? "Memproses..."
-              : mode === "login"
-                ? "Masuk Sekarang"
-                : "Buat Akun Investor"}
+            {isSubmitting ? <LoadingMark size="xs" className="text-current" /> : null}
+            <span>
+              {isSubmitting
+                ? "Memproses..."
+                : mode === "login"
+                  ? "Masuk Sekarang"
+                  : "Buat Akun Investor"}
+            </span>
           </button>
         </form>
       </div>

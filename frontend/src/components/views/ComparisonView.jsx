@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { GitCompareArrows, RefreshCw } from "lucide-react";
-import { API_BASE_URL, fetchIdx80Catalog } from "../../lib/api";
+import { fetchIdx80Catalog } from "../../lib/api";
+import { stocksApi } from "@/services/apiClient";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import { useWatchlist } from "../../lib/watchlist";
 import ComparisonChartsPanel from "./ComparisonChartsPanel";
 import ComparisonStatsPanel from "./ComparisonStatsPanel";
@@ -82,11 +84,8 @@ export default function ComparisonView({
     if (!symbolsKey) return undefined;
     const controller = new AbortController();
 
-    fetch(
-      `${API_BASE_URL}/api/stocks/compare?symbols=${encodeURIComponent(symbolsKey)}&range=${encodeURIComponent(range)}`,
-      { signal: controller.signal }
-    )
-      .then((res) => res.json())
+    stocksApi
+      .compareStocks(symbolsKey, range, { signal: controller.signal })
       .then((json) => {
         if (controller.signal.aborted) return;
         if (!json?.success || !json?.data) {
@@ -221,16 +220,13 @@ export default function ComparisonView({
         </div>
       )}
 
-      {/* Loading Skeleton */}
+      {/* Loading State */}
       {isLoading && stocks.length === 0 ? (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="h-[240px] rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse" />
-            <div className="h-[240px] rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse" />
-            <div className="h-[240px] rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse" />
-          </div>
-          <div className="h-[390px] rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse" />
-        </div>
+        <SectionLoader
+          title="Memuat perbandingan emiten"
+          subtitle="Menyelaraskan grafik kinerja dan metrik fundamental 4 pilar."
+          minHeight="min-h-[320px]"
+        />
       ) : (
         stocks.length > 0 && (
           <>

@@ -2,13 +2,13 @@ import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
-  Loader2,
   Minus,
   Plus,
   X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { virtualTradeApi } from "../../services/apiClient";
+import { InlineLoader, LoadingMark } from "@/components/ui/InvestpediaLoader";
 import MarketPriceReferenceBadge from "./MarketPriceReferenceBadge";
 import OrderSummaryCard from "./OrderSummaryCard";
 
@@ -180,9 +180,8 @@ export default function VirtualTradingModal({
               </button>
             </div>
           ) : isLoading && !quote ? (
-            <div className="py-10 flex items-center justify-center gap-2 text-xs text-slate-500">
-              <Loader2 className="w-4 h-4 animate-spin text-[#e3252f]" aria-hidden="true" />
-              <span>Memuat harga acuan {symbol}...</span>
+            <div className="py-10 flex items-center justify-center">
+              <InlineLoader size="sm" label={`Memuat harga acuan ${symbol}...`} />
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -357,7 +356,7 @@ export default function VirtualTradingModal({
                     : "bg-[#e3252f] hover:bg-[#c91f28]"
                 }`}
               >
-                {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                {isSubmitting && <LoadingMark size="xs" className="text-white dark:text-white" />}
                 <span>
                   {isSubmitting
                     ? "Memproses Order Virtual..."

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { ArrowRightLeft, GitCompareArrows, Star } from "lucide-react";
-import { API_BASE_URL } from "@/lib/api";
+import { stocksApi } from "@/services/apiClient";
 import { useWatchlist } from "@/lib/watchlist";
+import { PageLoader } from "@/components/ui/InvestpediaLoader";
 import VirtualTradingModal from "../virtual-trading/VirtualTradingModal";
 import TradingViewChart from "./TradingViewChart";
 import CompanyProfileSection from "./CompanyProfileSection";
@@ -45,8 +46,8 @@ export default function StockDetailCard({
     setIsLoadingHistory(true);
     setHistoryError(null);
 
-    fetch(`${API_BASE_URL}/api/stocks/${sym}/financial-history`)
-      .then((res) => res.json())
+    stocksApi
+      .getFinancialHistory(sym)
       .then((json) => {
         if (!signalObj.active) return;
         if (!json.success || !json.data) {
@@ -313,22 +314,10 @@ export default function StockDetailCard({
 
   if (isLoading) {
     return (
-      <div className="p-6 sm:p-8 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse space-y-6">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-slate-200 dark:bg-slate-800" />
-            <div className="space-y-2">
-              <div className="h-7 bg-slate-200 dark:bg-slate-800 rounded-md w-28" />
-              <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded-md w-48" />
-            </div>
-          </div>
-          <div className="space-y-2 text-right">
-            <div className="h-8 bg-slate-200 dark:bg-slate-800 rounded-md w-36 ml-auto" />
-            <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded-md w-24 ml-auto" />
-          </div>
-        </div>
-        <div className="h-[420px] bg-slate-100 dark:bg-slate-800/50 rounded-xl" />
-      </div>
+      <PageLoader
+        title="Memuat analisis emiten"
+        subtitle="Mengambil kuotasi harga terkini, grafik candlestick, dan rasio 4 pilar fundamental."
+      />
     );
   }
 

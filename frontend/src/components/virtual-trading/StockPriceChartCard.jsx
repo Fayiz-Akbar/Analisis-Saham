@@ -9,6 +9,7 @@ import {
   YAxis,
 } from "recharts";
 import { stocksApi } from "../../services/apiClient";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import MarketPriceReferenceBadge from "./MarketPriceReferenceBadge";
 
 const RANGES = [
@@ -191,7 +192,11 @@ export default function StockPriceChartCard({
 
       <div className="h-52 w-full">
         {isLoadingChart ? (
-          <div className="h-full w-full rounded-xl bg-slate-100 dark:bg-[#162033] animate-pulse" />
+          <SectionLoader
+            variant="compact"
+            title={`Memuat grafik ${symbol}`}
+            className="h-full"
+          />
         ) : series.length > 1 ? (
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={series} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>

@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 
 const formatRupiah = (amount) => {
   const num = Number(amount) || 0;
@@ -87,14 +88,11 @@ export default function TransactionHistoryTable({
       </div>
 
       {isLoading ? (
-        <div className="space-y-2 animate-pulse">
-          {[0, 1, 2, 3].map((row) => (
-            <div
-              key={row}
-              className="h-11 rounded-lg bg-slate-100 dark:bg-[#162033]"
-            />
-          ))}
-        </div>
+        <SectionLoader
+          variant="compact"
+          title="Memuat riwayat transaksi"
+          className="border-0 rounded-none"
+        />
       ) : transactions.length === 0 ? (
         <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
           Belum ada riwayat transaksi yang sesuai filter.

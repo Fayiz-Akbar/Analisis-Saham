@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import SearchFilterTabs from "./SearchFilterTabs";
 import SearchResultItem from "./SearchResultItem";
 import { stocksApi } from "../../services/apiClient";
+import { InlineLoader } from "@/components/ui/InvestpediaLoader";
 
 export default function SearchModal({
   isOpen,
@@ -195,9 +196,8 @@ export default function SearchModal({
           className="flex-1 overflow-y-auto divide-y divide-transparent min-h-[240px] max-h-[54dvh] sm:max-h-[460px] custom-scrollbar"
         >
           {isLoading ? (
-            <div className="p-8 text-center text-xs space-y-2 opacity-60">
-              <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto" />
-              <span>Memuat instrumen bursa...</span>
+            <div className="p-10 flex items-center justify-center">
+              <InlineLoader size="sm" label="Memuat instrumen bursa..." />
             </div>
           ) : filteredResults.length === 0 ? (
             <div className="p-12 text-center text-xs space-y-1">

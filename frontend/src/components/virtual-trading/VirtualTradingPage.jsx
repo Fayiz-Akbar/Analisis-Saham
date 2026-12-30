@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Menu } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { stocksApi, virtualTradeApi } from "../../services/apiClient";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import { IdxSkylineIllustration, InvestMascotIllustration } from "../edusim/EduSimAssets";
 import SimulationPassSidebar from "../simulation/SimulationPassSidebar";
 import MarketWatchlistRail from "./MarketWatchlistRail";
@@ -153,13 +154,13 @@ export default function VirtualTradingPage({ onSelectStock = null, onNavigateTab
 
   if (isAuthLoading) {
     return (
-      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-pulse space-y-5">
-        <div className="h-32 edusim-paper" />
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-3 h-96 edusim-paper" />
-          <div className="lg:col-span-5 h-96 edusim-paper" />
-          <div className="lg:col-span-4 h-96 edusim-paper" />
-        </div>
+      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <SectionLoader
+          variant="edusim"
+          title="Memuat ruang simulasi transaksi"
+          subtitle="Menyinkronkan saldo kas virtual, daftar saham, dan harga acuan."
+          minHeight="min-h-[340px]"
+        />
       </div>
     );
   }

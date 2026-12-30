@@ -1,5 +1,6 @@
 import React from "react";
-import { AlertCircle, CheckCircle2, Loader2, Minus, Plus } from "lucide-react";
+import { AlertCircle, CheckCircle2, Minus, Plus } from "lucide-react";
+import { LoadingMark } from "@/components/ui/InvestpediaLoader";
 import OrderSummaryCard from "./OrderSummaryCard";
 
 const formatRupiah = (amount) => {
@@ -200,7 +201,7 @@ export default function VirtualOrderTicket({
               : "bg-[#e3252f] hover:bg-[#c91f28]"
           }`}
         >
-          {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+          {isSubmitting && <LoadingMark size="xs" className="text-white dark:text-white" />}
           <span>
             {isSubmitting
               ? "Mengeksekusi Order..."

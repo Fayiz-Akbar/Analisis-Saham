@@ -14,6 +14,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { newsApi } from "@/services/apiClient";
+import { LoadingMark, SectionLoader } from "@/components/ui/InvestpediaLoader";
 
 /**
  * Fallback topic image jika foto berita gagal dimuat
@@ -290,9 +291,11 @@ export default function LatestNewsSection({ className = "" }) {
             title="Muat Ulang Berita"
             aria-label="Muat Ulang Berita"
           >
-            <RefreshCw
-              className={`w-4 h-4 ${isRefreshing ? "animate-spin text-slate-300" : ""}`}
-            />
+            {isRefreshing ? (
+              <LoadingMark size="xs" />
+            ) : (
+              <RefreshCw className="w-4 h-4" />
+            )}
           </button>
 
           <button
@@ -306,18 +309,12 @@ export default function LatestNewsSection({ className = "" }) {
       </div>
 
       {isLoading ? (
-        <div className="space-y-6 animate-pulse">
-          <div className="flex gap-4 overflow-hidden">
-            <div className="h-56 w-72 shrink-0 bg-slate-200 dark:bg-[#0c0e14] rounded-2xl border border-slate-200 dark:border-white/10" />
-            <div className="h-56 w-72 shrink-0 bg-slate-200 dark:bg-[#0c0e14] rounded-2xl border border-slate-200 dark:border-white/10" />
-            <div className="h-56 w-72 shrink-0 bg-slate-200 dark:bg-[#0c0e14] rounded-2xl border border-slate-200 dark:border-white/10" />
-            <div className="h-56 w-72 shrink-0 bg-slate-200 dark:bg-[#0c0e14] rounded-2xl border border-slate-200 dark:border-white/10" />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="h-28 bg-slate-200 dark:bg-[#0c0e14] rounded-2xl border border-slate-200 dark:border-white/10" />
-            <div className="h-28 bg-slate-200 dark:bg-[#0c0e14] rounded-2xl border border-slate-200 dark:border-white/10" />
-          </div>
-        </div>
+        <SectionLoader
+          variant="card"
+          title="Memuat berita pasar saham"
+          subtitle="Mengumpulkan berita finansial terkini dan klasifikasi sentimen."
+          minHeight="min-h-[240px]"
+        />
       ) : (
         <div className="space-y-8">
           {/* ========================================================

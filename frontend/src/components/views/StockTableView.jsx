@@ -24,6 +24,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useWatchlist } from "@/lib/watchlist";
 import { stocksApi } from "@/services/apiClient";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -1135,10 +1136,11 @@ export default function StockTableView({
               ==================================================== */}
           <div className="md:hidden space-y-2.5">
             {isLoading ? (
-              <div className="rounded-2xl border border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-[#0f1014] py-14 text-center text-xs text-zinc-400">
-                <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2" />
-                <span>Memuat data fundamental emiten bursa...</span>
-              </div>
+              <SectionLoader
+                variant="card"
+                title="Memuat data fundamental emiten"
+                subtitle="Menyaring dan mengurutkan saham bursa IDX80."
+              />
             ) : (
               paginatedStocks.map((stock) => {
                 const sym = String(stock.symbol).toUpperCase();
@@ -1350,9 +1352,13 @@ export default function StockTableView({
               <TableBody>
                 {isLoading ? (
                   <TableRow>
-                    <TableCell colSpan={desktopColCount} className="h-36 text-center text-zinc-400">
-                      <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2" />
-                      <span>Memuat data fundamental emiten bursa...</span>
+                    <TableCell colSpan={desktopColCount} className="p-0">
+                      <SectionLoader
+                        variant="table"
+                        title="Memuat data fundamental emiten"
+                        subtitle="Menyaring dan mengurutkan saham bursa IDX80."
+                        className="border-0 rounded-none"
+                      />
                     </TableCell>
                   </TableRow>
                 ) : (

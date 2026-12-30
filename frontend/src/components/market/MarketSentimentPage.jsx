@@ -5,46 +5,15 @@ import GlobalAndCommoditiesSection from "./GlobalAndCommoditiesSection";
 import SectorRotationAndAiSection from "./SectorRotationAndAiSection";
 import MoversAndMacroNewsSection from "./MoversAndMacroNewsSection";
 import { FOCUS_RING, PANEL_CLASS } from "./marketUi";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 
-/**
- * Rangka pemuatan: tata letak akhir dengan blok abu-abu datar seukuran isinya,
- * agar tidak ada lompatan saat data masuk.
- */
 function LoadingFrame() {
-  const bar = "rounded bg-slate-200 dark:bg-white/[0.08]";
   return (
-    <div className="space-y-4 motion-safe:animate-pulse" aria-busy="true" aria-live="polite">
-      <span className="sr-only">Memuat data pasar IDX80</span>
-      <div className={`${PANEL_CLASS} grid grid-cols-1 lg:grid-cols-12`}>
-        <div className="lg:col-span-6 p-6 space-y-5">
-          <div className={`${bar} h-5 w-44`} />
-          <div className={`${bar} h-44 w-64 mx-auto`} />
-          <div className="grid grid-cols-4 gap-2.5">
-            <div className={`${bar} h-20`} />
-            <div className={`${bar} h-20`} />
-            <div className={`${bar} h-20`} />
-            <div className={`${bar} h-20`} />
-          </div>
-        </div>
-        <div className="lg:col-span-6 p-6 space-y-4">
-          <div className={`${bar} h-5 w-48`} />
-          <div className={`${bar} h-10 w-full`} />
-          <div className={`${bar} h-10 w-full`} />
-          <div className={`${bar} h-10 w-full`} />
-          <div className={`${bar} h-10 w-full`} />
-          <div className={`${bar} h-10 w-full`} />
-        </div>
-      </div>
-      <div className={`${PANEL_CLASS} p-6 space-y-4`}>
-        <div className={`${bar} h-4 w-52`} />
-        <div className={`${bar} h-24 w-full`} />
-        <div className={`${bar} h-24 w-full`} />
-      </div>
-      <div className={`${PANEL_CLASS} p-6 space-y-3`}>
-        <div className={`${bar} h-4 w-44`} />
-        <div className={`${bar} h-36 w-full`} />
-      </div>
-    </div>
+    <SectionLoader
+      title="Memuat arah pasar IDX80"
+      subtitle="Mengambil indeks global, komoditas, rotasi sektor, dan sentimen berita."
+      minHeight="min-h-[340px]"
+    />
   );
 }
 

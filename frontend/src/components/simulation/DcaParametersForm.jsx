@@ -1,5 +1,6 @@
 import React from "react";
 import { Play, Calendar, Coins, Layers } from "lucide-react";
+import { LoadingMark } from "@/components/ui/InvestpediaLoader";
 import StockSymbolCombobox from "./StockSymbolCombobox";
 
 const POPULAR_IDX_TICKERS = ["BBCA", "BBRI", "BMRI", "TLKM", "ASII", "ADRO", "ICBP", "UNVR"];
@@ -177,7 +178,11 @@ export default function DcaParametersForm({
         disabled={loading}
         className="edusim-btn-primary w-full h-11 disabled:opacity-60 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
       >
-        <Play className="w-4 h-4" />
+        {loading ? (
+          <LoadingMark size="xs" className="text-current" />
+        ) : (
+          <Play className="w-4 h-4" aria-hidden="true" />
+        )}
         {loading ? "Menjalankan Simulasi..." : "Jalankan Simulasi DCA"}
       </button>
     </form>

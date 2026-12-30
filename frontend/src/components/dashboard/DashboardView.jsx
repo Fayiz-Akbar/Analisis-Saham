@@ -3,6 +3,7 @@ import {
   MarketOverviewSection,
 } from "@/components/ui/stock-market-tracker-chart";
 import { stocksApi } from "@/services/apiClient";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import TopMoversSection from "./TopMoversSection";
 import LatestNewsSection from "./LatestNewsSection";
 import SectorFolderSection from "./SectorFolderSection";
@@ -316,28 +317,14 @@ export default function DashboardView({ onSelectStock, onOpenCategoryTable }) {
           onMouseMove={handleMouseMove}
           className="flex items-center gap-5 overflow-x-auto pb-6 pt-2 scrollbar-none scroll-smooth select-none cursor-grab active:cursor-grabbing px-1"
         >
-          {isLoading
-            ? // Skeleton Loading Cards
-              Array.from({ length: 5 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="min-w-[268px] w-[78vw] max-w-[320px] sm:w-[320px] sm:min-w-[320px] h-[335px] sm:h-[370px] rounded-2xl sm:rounded-[30px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#12151e]/80 p-5 sm:p-6 flex flex-col justify-between animate-pulse shrink-0"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-13 h-13 rounded-2xl bg-slate-200 dark:bg-slate-800" />
-                    <div className="space-y-2 flex-1">
-                      <div className="h-5 bg-slate-200 dark:bg-slate-800 rounded w-20" />
-                      <div className="h-3 bg-slate-200 dark:bg-slate-800 rounded w-32" />
-                    </div>
-                  </div>
-                  <div className="h-28 bg-slate-100 dark:bg-slate-800/60 rounded-xl" />
-                  <div className="space-y-2">
-                    <div className="h-7 bg-slate-200 dark:bg-slate-800 rounded w-28" />
-                    <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-20" />
-                  </div>
-                </div>
-              ))
-            : filteredStocks.map((stock) => {
+          {isLoading ? (
+            <SectionLoader
+              variant="card"
+              title="Memuat saham IDX80"
+              subtitle="Mengambil harga pasar terkini dan grafik pergerakan mingguan."
+              className="w-full min-h-[320px]"
+            />
+          ) : filteredStocks.map((stock) => {
                 const { linePath, areaPath, gridLevels, padLeft, innerW } = generateWatchlistStyleChart(stock.sparkline);
                 const changeSign = stock.changeAmount > 0 ? "+" : (stock.changeAmount < 0 ? "-" : "");
                 const formattedPrice = `Rp ${stock.price.toLocaleString("id-ID")}`;

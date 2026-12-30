@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Menu, Play, TrendingUp, TrendingDown } from "lucide-react";
 import { simulationApi, stocksApi } from "../../services/apiClient";
+import { LoadingMark, SectionLoader } from "@/components/ui/InvestpediaLoader";
 import { IdxSkylineIllustration } from "../edusim/EduSimAssets";
 import SimulationPassSidebar from "./SimulationPassSidebar";
 import StockSymbolCombobox from "./StockSymbolCombobox";
@@ -224,12 +225,24 @@ export default function HistoricalSimulatorPage({ onNavigateTab }) {
                 disabled={loading}
                 className="edusim-btn-primary w-full h-11 disabled:opacity-60 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Play className="w-4 h-4" />
+                {loading ? (
+                  <LoadingMark size="xs" className="text-current" />
+                ) : (
+                  <Play className="w-4 h-4" aria-hidden="true" />
+                )}
                 {loading ? "Menghitung Backtest..." : "Jalankan Backtest"}
               </button>
             </form>
 
             <div className="xl:col-span-8 space-y-5 min-w-0">
+              {loading && !result && (
+                <SectionLoader
+                  variant="edusim"
+                  title={`Menghitung backtest ${symbol}`}
+                  subtitle="Memproses data historis harga, nilai akhir, dan drawdown."
+                  minHeight="min-h-[260px]"
+                />
+              )}
               {result && (
                 <div className="edusim-stagger grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="edusim-paper p-4 min-w-0 space-y-1">

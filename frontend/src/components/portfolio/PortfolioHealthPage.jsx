@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, CheckCircle2, Menu } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { portfolioApi } from "../../services/apiClient";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import { IdxSkylineIllustration, InvestMascotIllustration } from "../edusim/EduSimAssets";
 import SimulationPassSidebar from "../simulation/SimulationPassSidebar";
 import HealthScoreGauge from "./HealthScoreGauge";
@@ -70,9 +71,13 @@ export default function PortfolioHealthPage({
 
   if (isAuthLoading) {
     return (
-      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-pulse space-y-5">
-        <div className="h-12 w-72 edusim-paper" />
-        <div className="h-80 edusim-paper" />
+      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <SectionLoader
+          variant="edusim"
+          title="Memuat Portfolio Health Score"
+          subtitle="Menghitung rasio imbal hasil, diversifikasi, dan profil risiko."
+          minHeight="min-h-[320px]"
+        />
       </div>
     );
   }
@@ -189,10 +194,12 @@ export default function PortfolioHealthPage({
           )}
 
           {isLoading && !health ? (
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 animate-pulse">
-              <div className="xl:col-span-4 h-80 edusim-paper" />
-              <div className="xl:col-span-8 h-80 edusim-paper" />
-            </div>
+            <SectionLoader
+              variant="edusim"
+              title="Menghitung kesehatan portofolio"
+              subtitle="Menganalisis imbal hasil, volatilitas, dan alokasi sektor Anda."
+              minHeight="min-h-[300px]"
+            />
           ) : (
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
               <div className="xl:col-span-4 min-w-0">

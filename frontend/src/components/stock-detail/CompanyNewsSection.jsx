@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Clock, ArrowRight, RefreshCw, AlertCircle } from "lucide-react";
 import { PublisherLogo, SentimentLabel } from "../dashboard/LatestNewsSection";
 import { stocksApi } from "../../services/apiClient";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 
 /**
  * Berita Emiten & Klasifikasi Sentimen
@@ -139,23 +140,14 @@ export default function CompanyNewsSection({ symbol, companyName }) {
         </div>
       </div>
 
-      {/* Loading Skeleton */}
+      {/* Loading State */}
       {isLoading && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c0e14] overflow-hidden animate-pulse"
-            >
-              <div className="aspect-[16/10] bg-slate-200 dark:bg-slate-800/60"></div>
-              <div className="p-4 space-y-2.5">
-                <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded-md w-3/4"></div>
-                <div className="h-8 bg-slate-100 dark:bg-slate-800/40 rounded-md w-full"></div>
-                <div className="h-3 bg-slate-100 dark:bg-slate-800/30 rounded-md w-1/3 pt-2"></div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <SectionLoader
+          variant="card"
+          title="Memuat berita emiten"
+          subtitle="Mengumpulkan artikel terbaru dan analisis sentimen terkait."
+          minHeight="min-h-[200px]"
+        />
       )}
 
       {/* Error State */}
