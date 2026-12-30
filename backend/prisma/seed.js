@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { IDX80_STOCKS, INITIAL_LEARNING_MODULES } from "./masterData.js";
+import { syncAllCuratedCurricula } from "../src/services/curriculumSeedService.js";
 
 const prisma = new PrismaClient();
 
@@ -163,6 +164,12 @@ async function main() {
 
   console.log(
     `${seededModulesCount} Modul Kurikulum dipastikan aktif (${seededQuizzesCount} butir soal kuis baru ditambahkan).`
+  );
+
+  // 5. Sinkronisasi Kurikulum Terkurasi 3 Level (12 Modul, 48 Micro-Lessons, 60 Soal Kuis)
+  const curatedSummary = await syncAllCuratedCurricula({ db: prisma });
+  console.log(
+    `Kurikulum Terkurasi Level 1, 2 & 3 siap: ${curatedSummary.totalModulesSynced} modul, ${curatedSummary.totalLessonsSynced} micro-lessons, ${curatedSummary.totalQuizzesAdded} soal kuis baru.`
   );
   console.log("Seeding Database Master Selesai.");
 }

@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { IDX80_STOCKS, INITIAL_LEARNING_MODULES } from "./masterData.js";
+import { syncAllCuratedCurricula } from "../src/services/curriculumSeedService.js";
 
 const prisma = new PrismaClient();
 
@@ -102,6 +103,12 @@ async function main() {
   }
   console.log(
     `Kurikulum siap: ${modulesUpserted} modul aktif (${quizzesInserted} soal kuis baru ditambahkan).`
+  );
+
+  // 2b. Sinkronisasi Kurikulum Terkurasi 3 Level (12 Modul, 48 Micro-Lessons) secara idempoten
+  const curatedSummary = await syncAllCuratedCurricula({ db: prisma });
+  console.log(
+    `Kurikulum Terkurasi Level 1, 2 & 3 siap: ${curatedSummary.totalModulesSynced} modul, ${curatedSummary.totalLessonsSynced} micro-lessons, ${curatedSummary.totalQuizzesAdded} soal kuis baru.`
   );
 
   // 3. Opsional: Bootstrap Akun ADMIN Production via Env Var (Zero Hardcoded Password)
