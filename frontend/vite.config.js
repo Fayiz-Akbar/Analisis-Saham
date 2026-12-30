@@ -17,6 +17,28 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  optimizeDeps: {
+    include: [
+      'react',
+      'react-dom',
+      'react-dom/client',
+      '@radix-ui/react-checkbox',
+      '@radix-ui/react-dropdown-menu',
+      '@radix-ui/react-label',
+      '@radix-ui/react-popover',
+      '@radix-ui/react-select',
+      '@radix-ui/react-slot',
+      '@tanstack/react-table',
+      'class-variance-authority',
+      'clsx',
+      'framer-motion',
+      'gsap',
+      'lightweight-charts',
+      'lucide-react',
+      'recharts',
+      'tailwind-merge',
+    ],
+  },
   build: {
     rollupOptions: {
       output: {

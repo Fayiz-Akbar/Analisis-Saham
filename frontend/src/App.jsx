@@ -1,12 +1,16 @@
-import React, { Component, useState, useEffect, useCallback, useRef, Suspense, lazy } from "react";
+import React, { Component, useState, useEffect, useCallback, useRef, Suspense } from "react";
 // Context Autentikasi & RBAC + Watchlist Personal
 import { AuthProvider } from "./context/AuthContext";
 import { WatchlistProvider } from "./context/WatchlistContext";
 import { stocksApi } from "./services/apiClient";
+import { beginPageLoad } from "./lib/loadingBus";
+import { isChunkLoadError, lazyWithRetry } from "./lib/lazyWithRetry";
 
 // Layout Components
 import AppHeader from "./components/layout/AppHeader";
 import { Idx80TickerTapeBar } from "./components/ui/stock-market-tracker-chart";
+import { RouteSuspenseFallback } from "./components/ui/InvestpediaLoader";
+import { GlobalLoadingPopup } from "./components/ui/LoadingPopup";
 import EduSimShell from "./components/edusim/EduSimShell";
 
 // Search Components (TradingView Style)
@@ -15,20 +19,20 @@ import SearchModal from "./components/search/SearchModal";
 // Feature / View Components (Landing & Dashboard dimuat langsung, view sekunder di-lazy load untuk performa bundle)
 import LandingPage from "./components/landing/LandingPage";
 import DashboardView from "./components/dashboard/DashboardView";
-const StockDetailCard = lazy(() => import("./components/stock-detail/StockDetailCard"));
-const StockTableView = lazy(() => import("./components/views/StockTableView"));
-const WatchlistView = lazy(() => import("./components/views/WatchlistView"));
-const ComparisonView = lazy(() => import("./components/views/ComparisonView"));
-const MarketSentimentPage = lazy(() => import("./components/market/MarketSentimentPage"));
-const AdminDashboardPage = lazy(() => import("./components/admin/AdminDashboardPage"));
-const AdminLoginPage = lazy(() => import("./components/admin/AdminLoginPage"));
-const UserLearningPage = lazy(() => import("./components/learning/UserLearningPage"));
-const AiFinancialAssistantPage = lazy(() => import("./components/ai-assistant/AiFinancialAssistantPage"));
-const VirtualTradingPage = lazy(() => import("./components/virtual-trading/VirtualTradingPage"));
-const VirtualPortfolioPage = lazy(() => import("./components/portfolio/VirtualPortfolioPage"));
-const PortfolioHealthPage = lazy(() => import("./components/portfolio/PortfolioHealthPage"));
-const DcaSimulatorPage = lazy(() => import("./components/simulation/DcaSimulatorPage"));
-const HistoricalSimulatorPage = lazy(() => import("./components/simulation/HistoricalSimulatorPage"));
+const StockDetailCard = lazyWithRetry(() => import("./components/stock-detail/StockDetailCard"), "stock-detail");
+const StockTableView = lazyWithRetry(() => import("./components/views/StockTableView"), "stock-table");
+const WatchlistView = lazyWithRetry(() => import("./components/views/WatchlistView"), "watchlist");
+const ComparisonView = lazyWithRetry(() => import("./components/views/ComparisonView"), "comparison");
+const MarketSentimentPage = lazyWithRetry(() => import("./components/market/MarketSentimentPage"), "market");
+const AdminDashboardPage = lazyWithRetry(() => import("./components/admin/AdminDashboardPage"), "admin");
+const AdminLoginPage = lazyWithRetry(() => import("./components/admin/AdminLoginPage"), "login");
+const UserLearningPage = lazyWithRetry(() => import("./components/learning/UserLearningPage"), "learning");
+const AiFinancialAssistantPage = lazyWithRetry(() => import("./components/ai-assistant/AiFinancialAssistantPage"), "ai");
+const VirtualTradingPage = lazyWithRetry(() => import("./components/virtual-trading/VirtualTradingPage"), "virtual-trading");
+const VirtualPortfolioPage = lazyWithRetry(() => import("./components/portfolio/VirtualPortfolioPage"), "portfolio");
+const PortfolioHealthPage = lazyWithRetry(() => import("./components/portfolio/PortfolioHealthPage"), "portfolio-health");
+const DcaSimulatorPage = lazyWithRetry(() => import("./components/simulation/DcaSimulatorPage"), "sim-dca");
+const HistoricalSimulatorPage = lazyWithRetry(() => import("./components/simulation/HistoricalSimulatorPage"), "sim-historical");
 
 const THEME_STORAGE_KEY = "investpedia_theme";
 const VALID_RANGES = new Set(["1d", "1mo", "3mo", "1y", "5y", "max"]);
@@ -244,11 +248,18 @@ const buildUrlFromRoute = (route) => {
 class RouteErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, errorMessage: "" };
+    this.state = { hasError: false, errorMessage: "", isChunkError: false };
   }
 
   static getDerivedStateFromError(error) {
-    return { hasError: true, errorMessage: error?.message || "Terjadi kesalahan saat menampilkan halaman." };
+    const chunkError = isChunkLoadError(error);
+    return {
+      hasError: true,
+      isChunkError: chunkError,
+      errorMessage: chunkError
+        ? "Modul halaman sedang diperbarui atau cache Vite kedaluwarsa. Muat ulang halaman untuk mengambil versi terbaru."
+        : error?.message || "Terjadi kesalahan saat menampilkan halaman.",
+    };
   }
 
   componentDidCatch(error, info) {
@@ -268,10 +279,16 @@ class RouteErrorBoundary extends Component {
           <div className="flex items-center justify-center gap-2 pt-2">
             <button
               type="button"
-              onClick={() => this.setState({ hasError: false, errorMessage: "" })}
+              onClick={() => {
+                if (this.state.isChunkError && typeof window !== "undefined") {
+                  window.location.reload();
+                  return;
+                }
+                this.setState({ hasError: false, errorMessage: "", isChunkError: false });
+              }}
               className="px-4 py-2 rounded-lg text-xs font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 cursor-pointer"
             >
-              Coba Lagi
+              {this.state.isChunkError ? "Muat Ulang Halaman" : "Coba Lagi"}
             </button>
             {this.props.onBackToDashboard && (
               <button
@@ -391,6 +408,120 @@ export default function App() {
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
+
+  // Mulai siklus pop-up menunggu satu halaman penuh setiap rute/halaman berganti
+  useEffect(() => {
+    const pageMetaMap = {
+      landing: {
+        label: "Memuat beranda Investpedia",
+        subtitle: "Menyiapkan ringkasan fitur dan data pasar IDX80.",
+      },
+      dashboard: {
+        label: "Memuat Dashboard Pasar",
+        subtitle: "Mengambil indeks, daftar saham IDX80, dan berita pasar.",
+      },
+      "stock-detail": {
+        label: `Memuat analisis ${selectedSymbol}`,
+        subtitle: "Mengambil kuotasi harga, grafik, dan laporan keuangan.",
+      },
+      screener: {
+        label: "Memuat Stock Screener",
+        subtitle: "Menyiapkan data fundamental emiten bursa IDX80.",
+      },
+      "category-table": {
+        label:
+          tableSector && tableSector !== "ALL"
+            ? `Memuat sektor ${tableSector}`
+            : "Memuat kategori saham",
+        subtitle: "Menyaring daftar emiten sesuai sektor terpilih.",
+      },
+      watchlist: {
+        label: "Memuat Watchlist",
+        subtitle: "Menyinkronkan emiten pantauan dan valuasi terkini.",
+      },
+      market: {
+        label: "Memuat Market & Sentiment",
+        subtitle: "Mengambil arah pasar IDX80, global, dan rotasi sektor.",
+      },
+      komparasi: {
+        label: "Memuat Stock Comparison",
+        subtitle: "Menyelaraskan metrik fundamental dan grafik emiten.",
+      },
+      portofolio: {
+        label: "Memuat Portofolio Virtual",
+        subtitle: "Menyiapkan aset, alokasi sektor, dan riwayat transaksi.",
+      },
+      "portfolio-health": {
+        label: "Memuat Portfolio Health Score",
+        subtitle: "Menghitung skor diversifikasi, imbal hasil, dan risiko.",
+      },
+      simulasi: {
+        label: "Memuat Simulasi Transaksi",
+        subtitle: "Menyiapkan saldo virtual dan harga acuan emiten.",
+      },
+      "simulasi-dca": {
+        label: "Memuat Simulasi DCA",
+        subtitle: "Menyiapkan parameter dan proyeksi akumulasi berkala.",
+      },
+      dca: {
+        label: "Memuat Simulasi DCA",
+        subtitle: "Menyiapkan parameter dan proyeksi akumulasi berkala.",
+      },
+      "simulasi-historis": {
+        label: "Memuat Backtest Historis",
+        subtitle: "Menyiapkan data historis harga dan perbandingan periode.",
+      },
+      learning: {
+        label:
+          route.learningView === "quiz" && route.quizModuleId
+            ? "Memuat Evaluasi Kuis"
+            : "Memuat Ruang Belajar",
+        subtitle: "Menyiapkan kurikulum, materi, dan progres belajar.",
+      },
+      ai: {
+        label: "Memuat AI Assistant",
+        subtitle: "Menyiapkan ruang percakapan analisis saham.",
+      },
+      admin: {
+        label: "Memuat Portal Admin",
+        subtitle: "Menyiapkan manajemen kurikulum dan bank soal.",
+      },
+      login: {
+        label:
+          route.authMode === "register"
+            ? "Memuat halaman pendaftaran"
+            : "Memuat halaman masuk",
+        subtitle: "Menyiapkan formulir autentikasi portal.",
+      },
+    };
+
+    const pageKey = [
+      activeTab,
+      activeTab === "stock-detail" ? selectedSymbol : "",
+      activeTab === "category-table" ? tableSector : "",
+      activeTab === "learning"
+        ? `${route.learningView || ""}:${route.lessonSlug || ""}:${route.quizModuleId || ""}`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(":");
+
+    beginPageLoad(
+      pageKey,
+      pageMetaMap[activeTab] || {
+        label: "Memuat halaman",
+        subtitle: "Menyiapkan tampilan dan data terbaru.",
+      }
+    );
+  }, [
+    activeTab,
+    selectedSymbol,
+    tableSector,
+    route.learningView,
+    route.lessonSlug,
+    route.quizModuleId,
+    route.authMode,
+  ]);
 
   // Perbarui judul tab browser sesuai halaman aktif
   useEffect(() => {
@@ -639,9 +770,11 @@ export default function App() {
         ) : activeTab === "login" ? (
           <Suspense
             fallback={
-              <div className="min-h-screen bg-[#F4F6FA] dark:bg-[#080808] flex items-center justify-center text-xs text-slate-500">
-                Memuat Halaman Login...
-              </div>
+              <RouteSuspenseFallback
+                fullScreen
+                title="Memuat halaman masuk"
+                subtitle="Menyiapkan formulir autentikasi portal."
+              />
             }
           >
             <AdminLoginPage
@@ -681,9 +814,11 @@ export default function App() {
         ) : activeTab === "admin" ? (
           <Suspense
             fallback={
-              <div className="min-h-screen bg-[#F4F6FA] dark:bg-[#080808] flex items-center justify-center text-xs text-slate-500">
-                Memuat Portal Administrator...
-              </div>
+              <RouteSuspenseFallback
+                fullScreen
+                title="Memuat portal administrator"
+                subtitle="Menyiapkan ruang kerja kurikulum dan bank soal."
+              />
             }
           >
             <AdminDashboardPage
@@ -701,9 +836,11 @@ export default function App() {
           >
             <Suspense
               fallback={
-                <div className="min-h-screen bg-slate-50 dark:bg-[#080808] flex items-center justify-center text-xs text-slate-500">
-                  Memuat Halaman Evaluasi Kuis...
-                </div>
+                <RouteSuspenseFallback
+                  fullScreen
+                  title="Memuat evaluasi kuis"
+                  subtitle="Menyiapkan lembar soal dan navigator modul."
+                />
               }
             >
               <UserLearningPage
@@ -715,6 +852,13 @@ export default function App() {
                 darkMode={darkMode}
                 onToggleDarkMode={toggleDarkMode}
                 onOpenFullAiChat={() => setActiveTab("ai")}
+                onNavigateAppTarget={({ targetTab, targetSymbol } = {}) => {
+                  if (targetTab === "stock-detail" && targetSymbol) {
+                    handleSelectStock(targetSymbol);
+                    return;
+                  }
+                  if (targetTab) setActiveTab(targetTab);
+                }}
                 onLearningRouteChange={({ view, lessonSlug, quizModuleId }, options) =>
                   commitRoute(
                     (prev) => ({
@@ -774,7 +918,10 @@ export default function App() {
               >
                 <Suspense
                   fallback={
-                    <div className="p-6 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0c0e14] animate-pulse h-80" />
+                    <RouteSuspenseFallback
+                      title="Memuat halaman"
+                      subtitle="Menyiapkan modul dan data pasar terkait."
+                    />
                   }
                 >
                 {/* ========================================================
@@ -920,6 +1067,13 @@ export default function App() {
                       darkMode={darkMode}
                       onToggleDarkMode={toggleDarkMode}
                       onOpenFullAiChat={() => setActiveTab("ai")}
+                      onNavigateAppTarget={({ targetTab, targetSymbol } = {}) => {
+                        if (targetTab === "stock-detail" && targetSymbol) {
+                          handleSelectStock(targetSymbol);
+                          return;
+                        }
+                        if (targetTab) setActiveTab(targetTab);
+                      }}
                       onLearningRouteChange={({ view, lessonSlug, quizModuleId }, options) =>
                         commitRoute(
                           (prev) => ({
@@ -963,6 +1117,9 @@ export default function App() {
           onSelectStock={handleSelectFromAnywhere}
           darkMode={darkMode}
         />
+
+        {/* Global Minimalist Loading Pop-up (Atas Tengah di Bawah Header) */}
+        <GlobalLoadingPopup hasHeader={activeTab !== "login"} />
         </div>
       </WatchlistProvider>
     </AuthProvider>

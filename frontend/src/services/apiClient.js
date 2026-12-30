@@ -1,6 +1,11 @@
 /**
  * Centralized API Client untuk komunikasi Frontend <-> Backend Express API
  */
+import {
+  endLoadingTask,
+  inferLoadingMetaFromRequest,
+  startLoadingTask,
+} from "@/lib/loadingBus";
 
 const rawApiBase =
   import.meta.env?.VITE_API_BASE_URL ||
@@ -48,7 +53,7 @@ export const clearStoredSession = () => {
  */
 export async function apiRequest(
   path,
-  { method = "GET", body, headers = {}, token, signal } = {}
+  { method = "GET", body, headers = {}, token, signal, loading } = {}
 ) {
   const activeToken = token !== undefined ? token : getStoredToken();
 
@@ -65,34 +70,53 @@ export async function apiRequest(
     requestHeaders.Authorization = `Bearer ${activeToken}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method,
-    headers: requestHeaders,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    signal,
-  });
+  let loadingTaskId = null;
+  const shouldTrack =
+    loading !== false && !(loading && typeof loading === "object" && loading.silent);
 
-  let payload = null;
+  if (shouldTrack) {
+    const inferred = inferLoadingMetaFromRequest(path, method);
+    const meta =
+      loading && typeof loading === "object"
+        ? { ...inferred, ...loading }
+        : inferred;
+    loadingTaskId = startLoadingTask(meta);
+  }
+
   try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers: requestHeaders,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal,
+    });
 
-  if (!response.ok || (payload && payload.success === false)) {
-    const err = new Error(payload?.message || `Permintaan gagal (${response.status})`);
-    err.status = response.status;
-    err.code = payload?.error?.code || null;
-    err.details = Array.isArray(payload?.error)
-      ? payload.error
-      : Array.isArray(payload?.error?.details)
-        ? payload.error.details
-        : [];
-    err.payload = payload;
-    throw err;
-  }
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
 
-  return payload;
+    if (!response.ok || (payload && payload.success === false)) {
+      const err = new Error(payload?.message || `Permintaan gagal (${response.status})`);
+      err.status = response.status;
+      err.code = payload?.error?.code || null;
+      err.details = Array.isArray(payload?.error)
+        ? payload.error
+        : Array.isArray(payload?.error?.details)
+          ? payload.error.details
+          : [];
+      err.payload = payload;
+      throw err;
+    }
+
+    return payload;
+  } finally {
+    if (loadingTaskId) {
+      endLoadingTask(loadingTaskId);
+    }
+  }
 }
 
 // ==========================================
@@ -103,7 +127,7 @@ export const authApi = {
   register: (data) => apiRequest("/auth/register", { method: "POST", body: data }),
   login: (data) => apiRequest("/auth/login", { method: "POST", body: data }),
   adminLogin: (data) => apiRequest("/auth/admin/login", { method: "POST", body: data }),
-  getMe: (token) => apiRequest("/auth/me", { method: "GET", token }),
+  getMe: (token) => apiRequest("/auth/me", { method: "GET", token, loading: false }),
   updateProfile: (data) => apiRequest("/auth/me", { method: "PATCH", body: data }),
 };
 
@@ -189,16 +213,13 @@ export const learningApi = {
     learningApi.getLessonDetail(slug, options),
   updateLessonProgress: (
     lessonId,
-    data = { status: "COMPLETED", progressPercent: 100 }
+    data = { status: "COMPLETED", progressPercent: 100 },
+    options = {}
   ) =>
     apiRequest(`/learning/lessons/${encodeURIComponent(lessonId)}/progress`, {
       method: "POST",
       body: data,
-    }),
-  updateModuleProgress: (moduleId, data = { completed: true }) =>
-    apiRequest(`/learning/modules/${encodeURIComponent(moduleId)}/progress`, {
-      method: "POST",
-      body: data,
+      loading: options.loading,
     }),
 
   getNotes: (lessonId, options = {}) =>
@@ -350,7 +371,18 @@ export const stocksApi = {
     return apiRequest(`/stocks/search${suffix}`, { signal: options.signal });
   },
   getTickerTape: (options = {}) =>
-    apiRequest("/stocks/ticker-tape", { signal: options.signal }),
+    apiRequest("/stocks/ticker-tape", { signal: options.signal, loading: false }),
+  compareStocks: (symbols = [], range = "1y", options = {}) => {
+    const list = Array.isArray(symbols)
+      ? symbols.join(",")
+      : String(symbols || "");
+    const qs = new URLSearchParams();
+    if (list) qs.set("symbols", list);
+    if (range) qs.set("range", range);
+    return apiRequest(`/stocks/compare?${qs.toString()}`, {
+      signal: options.signal,
+    });
+  },
   getQuote: (symbol, options = {}) =>
     apiRequest(`/stocks/${encodeURIComponent(symbol)}/quote`, {
       signal: options.signal,

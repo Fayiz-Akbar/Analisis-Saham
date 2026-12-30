@@ -252,3 +252,122 @@
 :root:not(.dark) .border-zinc-950 {
   border-color: #334155;
 }
+
+/* ========================================================
+   INVESTPEDIA CUSTOM LOADING ANIMATIONS (GPU-COMPOSITED)
+   Motif candlestick IDX minimalis + rel progres hairline
+   ======================================================== */
+@layer base {
+  button:not(:disabled),
+  a[href],
+  summary,
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@keyframes idx-candle-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.62);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes idx-rail-sweep {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(340%);
+  }
+}
+
+@keyframes idx-popup-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes idx-popup-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+.idx-candle-bar {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: idx-candle-pulse 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.idx-candle-1 {
+  animation-delay: 0ms;
+}
+
+.idx-candle-2 {
+  animation-delay: 160ms;
+}
+
+.idx-candle-3 {
+  animation-delay: 320ms;
+}
+
+.idx-rail-bar {
+  animation: idx-rail-sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.idx-popup-enter {
+  animation: idx-popup-in 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.idx-popup-exit {
+  animation: idx-popup-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
+  will-change: transform, opacity;
+}
+
+.idx-candle-paused {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .idx-candle-bar,
+  .idx-rail-bar,
+  .idx-popup-enter,
+  .idx-popup-exit {
+    animation: none !important;
+  }
+
+  .idx-candle-bar {
+    opacity: 0.9;
+    transform: scaleY(1);
+  }
+
+  .idx-rail-bar {
+    transform: translateX(100%);
+    opacity: 0.65;
+  }
+}
