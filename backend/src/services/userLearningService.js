@@ -1,5 +1,10 @@
 import prisma from "../lib/prisma.js";
-import { NotFoundError, ValidationError } from "../utils/appError.js";
+import {
+  ForbiddenError,
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from "../utils/appError.js";
 import { sanitizeText } from "../utils/textSanitizer.js";
 import {
   sanitizeHttpUrl,
@@ -32,6 +37,9 @@ const sanitizeContentBlocksForReader = (rawBlocks) => {
   const blocks = Array.isArray(rawBlocks.blocks) ? rawBlocks.blocks : [];
   return {
     schemaVersion: rawBlocks.schemaVersion || 1,
+    ...(rawBlocks.meta && typeof rawBlocks.meta === "object"
+      ? { meta: rawBlocks.meta }
+      : {}),
     blocks: blocks.map((block) => {
       if (!block || typeof block !== "object") return block;
       if (block.type === "image") {
@@ -43,6 +51,72 @@ const sanitizeContentBlocksForReader = (rawBlocks) => {
       return block;
     }),
   };
+};
+
+/**
+ * Menentukan daftar ID lesson yang terbuka sebagai Pratinjau Gratis tanpa login:
+ * tepat 1 lesson pertama dari modul pertama pada setiap tingkat (BEGINNER, INTERMEDIATE, ADVANCED).
+ */
+export const computeFreePreviewLessonIds = (sortedCourses = []) => {
+  const previewIds = new Set();
+  const seenLevels = new Set();
+
+  for (const course of sortedCourses || []) {
+    const level = course?.learningLevel || course?.level || "BEGINNER";
+    if (seenLevels.has(level)) continue;
+
+    const firstModuleWithLesson = (course?.modules || []).find(
+      (mod) => Array.isArray(mod?.lessons) && mod.lessons.length > 0
+    );
+    const firstLesson = firstModuleWithLesson?.lessons?.[0];
+    if (firstLesson?.id) {
+      previewIds.add(firstLesson.id);
+      seenLevels.add(level);
+    }
+  }
+
+  return previewIds;
+};
+
+const isLessonEligibleForGuestPreview = async (db, lesson) => {
+  if (!lesson?.id) return false;
+
+  if (typeof db?.learningCourse?.findMany === "function") {
+    const courses = await db.learningCourse.findMany({
+      where: { status: "PUBLISHED" },
+      orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        learningLevel: true,
+        orderIndex: true,
+        createdAt: true,
+        modules: {
+          where: { isPublished: true },
+          orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
+          select: {
+            id: true,
+            orderIndex: true,
+            createdAt: true,
+            lessons: {
+              where: { status: "PUBLISHED" },
+              orderBy: [{ orderIndex: "asc" }, { createdAt: "asc" }],
+              select: { id: true, orderIndex: true },
+            },
+          },
+        },
+      },
+    });
+    const sorted = sortCoursesByCurriculumOrder(courses);
+    return computeFreePreviewLessonIds(sorted).has(lesson.id);
+  }
+
+  // Fallback untuk mock unit test minimal tanpa learningCourse.findMany
+  const firstSiblingId = lesson.module?.lessons?.[0]?.id;
+  return (
+    lesson.id === firstSiblingId &&
+    Number(lesson.orderIndex || 1) === 1 &&
+    Number(lesson.module?.orderIndex || 1) === 1
+  );
 };
 
 const formatLessonDetail = (lesson, mod = null, course = null) => ({
@@ -221,6 +295,7 @@ export const getPublicLearningCatalog = async (
     await loadUserProgressMaps(db, userId);
 
   const sortedCourses = sortCoursesByCurriculumOrder(courses);
+  const freePreviewLessonIds = computeFreePreviewLessonIds(sortedCourses);
   const { progressionMap } = evaluateCurriculumProgression(sortedCourses, {
     lessonProgressMap,
     moduleProgressMap,
@@ -286,6 +361,7 @@ export const getPublicLearningCatalog = async (
             keywords: Array.isArray(les.keywords) ? les.keywords : [],
             version: les.version || 1,
             orderIndex: les.orderIndex || 1,
+            isFreePreview: freePreviewLessonIds.has(les.id),
             progressStatus: status,
             completedAt: lp?.completedAt || null,
             lastAccessedAt: lp?.lastAccessedAt || null,
@@ -336,9 +412,12 @@ export const getPublicLearningCatalog = async (
           bestQuizScore: quizAttemptMap[mod.id] ?? null,
           passingThreshold: PASSING_SCORE_THRESHOLD,
           lessonsCompleted: prog?.lessonsCompleted ?? isModuleCompleted,
+          isQuizUnlocked: prog?.isQuizUnlocked ?? (isModuleCompleted && quizCount > 0),
+          firstIncompleteLessonSlug: prog?.firstIncompleteLessonSlug ?? null,
           quizPassed: prog?.quizPassed ?? quizCount === 0,
           isModulePassed: prog?.isModulePassed ?? false,
           isUnlocked: prog ? prog.isUnlocked : true,
+          hasFreePreview: lessons.some((l) => l.isFreePreview),
           lockReason: prog?.lockReason ?? null,
           prerequisiteModule: prog?.prerequisiteModule ?? null,
           isCompleted: isModuleCompleted,
@@ -526,11 +605,22 @@ export const getPublicLessonDetail = async (
     );
   }
 
-  const moduleProgression = await assertModuleUnlockedForUser(
-    db,
-    userId,
-    lesson.moduleId
-  );
+  const isFreePreview = await isLessonEligibleForGuestPreview(db, lesson);
+
+  if (!userId && !isFreePreview) {
+    throw new UnauthorizedError(
+      "Masuk akun untuk mengakses materi ini secara penuh dan menyimpan progres belajar Anda.",
+      "AUTH_REQUIRED_LESSON",
+      {
+        lessonSlug: lesson.slug,
+        moduleTitle: lesson.module.title,
+      }
+    );
+  }
+
+  const moduleProgression = userId
+    ? await assertModuleUnlockedForUser(db, userId, lesson.moduleId)
+    : null;
 
   let progress = null;
   if (userId) {
@@ -602,6 +692,8 @@ export const getPublicLessonDetail = async (
     lesson: {
       ...formatLessonDetail(lesson, lesson.module, lesson.module.course),
       quizCount: lesson.module._count?.quizQuestions ?? 0,
+      isFreePreview,
+      isGuestPreview: !userId && isFreePreview,
       progressStatus: progress?.status || (userId ? "IN_PROGRESS" : "NOT_STARTED"),
       completedAt: progress?.completedAt || null,
       lastAccessedAt: progress?.lastAccessedAt || null,
@@ -735,14 +827,46 @@ export const updateUserLessonProgress = async (
   const normalizedStatus = ["NOT_STARTED", "IN_PROGRESS", "COMPLETED"].includes(status)
     ? status
     : "COMPLETED";
+
+  const existingProgress =
+    typeof db.learningLessonProgress?.findUnique === "function"
+      ? await db.learningLessonProgress.findUnique({
+          where: {
+            userId_lessonId: {
+              userId,
+              lessonId: lesson.id,
+            },
+          },
+          select: { status: true, completedAt: true },
+        })
+      : null;
+
+  // Pastikan pengguna telah membuka materi terlebih dahulu sebelum menyelesaikannya
+  if (
+    normalizedStatus === "COMPLETED" &&
+    typeof db.learningLessonProgress?.findUnique === "function" &&
+    !existingProgress
+  ) {
+    throw new ForbiddenError(
+      "Buka dan baca materi terlebih dahulu sebelum menyelesaikannya.",
+      { lessonId: lesson.id },
+      "LESSON_NOT_OPENED"
+    );
+  }
+
+  // Status COMPLETED bersifat permanen (tidak dapat diturunkan secara manual)
+  const finalStatus =
+    existingProgress?.status === "COMPLETED" ? "COMPLETED" : normalizedStatus;
   const normalizedPercent =
-    normalizedStatus === "COMPLETED"
+    finalStatus === "COMPLETED"
       ? 100
-      : normalizedStatus === "NOT_STARTED"
+      : finalStatus === "NOT_STARTED"
         ? 0
         : Math.min(99, Math.max(1, Number(progressPercent || 50)));
 
   const now = new Date();
+  const completedAtValue =
+    finalStatus === "COMPLETED" ? existingProgress?.completedAt || now : null;
   const publishedLessonIds = lesson.module.lessons.map((l) => l.id);
   const totalLessonsInModule = publishedLessonIds.length || 1;
 
@@ -755,9 +879,9 @@ export const updateUserLessonProgress = async (
         },
       },
       update: {
-        status: normalizedStatus,
+        status: finalStatus,
         progressPercent: normalizedPercent,
-        completedAt: normalizedStatus === "COMPLETED" ? now : null,
+        completedAt: completedAtValue,
         lastAccessedAt: now,
       },
       create: {
@@ -765,10 +889,10 @@ export const updateUserLessonProgress = async (
         courseId: lesson.module.courseId,
         moduleId: lesson.moduleId,
         lessonId: lesson.id,
-        status: normalizedStatus,
+        status: finalStatus,
         progressPercent: normalizedPercent,
         startedAt: now,
-        completedAt: normalizedStatus === "COMPLETED" ? now : null,
+        completedAt: completedAtValue,
         lastAccessedAt: now,
       },
     });
@@ -813,89 +937,18 @@ export const updateUserLessonProgress = async (
 };
 
 /**
- * Catat progres belajar pengguna per modul secara atomik di $transaction (POST /api/learning/modules/:id/progress)
+ * Penandaan selesai massal pada modul dinonaktifkan agar pengguna wajib membuka,
+ * membaca sampai akhir halaman, dan mengisi uji pemahaman singkat pada tiap materi.
  */
 export const updateUserModuleProgress = async (
-  userId,
-  moduleId,
-  { completed = true } = {},
-  { db = prisma } = {}
+  _userId,
+  moduleId
 ) => {
-  const mod = await db.learningModule.findFirst({
-    where: { id: moduleId, isPublished: true },
-    include: {
-      lessons: {
-        where: { status: "PUBLISHED" },
-        select: { id: true },
-      },
-    },
-  });
-
-  if (!mod) {
-    throw new NotFoundError("Modul pembelajaran tidak ditemukan.");
-  }
-
-  await assertModuleUnlockedForUser(db, userId, mod.id);
-
-  const isCompleted = Boolean(completed);
-  const targetStatus = isCompleted ? "COMPLETED" : "IN_PROGRESS";
-  const targetPercent = isCompleted ? 100 : 50;
-  const now = new Date();
-
-  return db.$transaction(async (tx) => {
-    const moduleProgress = await tx.learningProgress.upsert({
-      where: {
-        userId_moduleId: {
-          userId,
-          moduleId: mod.id,
-        },
-      },
-      update: {
-        isCompleted,
-        completedAt: isCompleted ? now : null,
-      },
-      create: {
-        userId,
-        moduleId: mod.id,
-        isCompleted,
-        completedAt: isCompleted ? now : null,
-      },
-    });
-
-    for (const les of mod.lessons || []) {
-      await tx.learningLessonProgress.upsert({
-        where: {
-          userId_lessonId: {
-            userId,
-            lessonId: les.id,
-          },
-        },
-        update: {
-          status: targetStatus,
-          progressPercent: targetPercent,
-          completedAt: isCompleted ? now : null,
-          lastAccessedAt: now,
-        },
-        create: {
-          userId,
-          courseId: mod.courseId,
-          moduleId: mod.id,
-          lessonId: les.id,
-          status: targetStatus,
-          progressPercent: targetPercent,
-          startedAt: now,
-          completedAt: isCompleted ? now : null,
-          lastAccessedAt: now,
-        },
-      });
-    }
-
-    return {
-      moduleProgress,
-      isModuleCompleted: isCompleted,
-      updatedLessonsCount: (mod.lessons || []).length,
-    };
-  });
+  throw new ForbiddenError(
+    "Fitur tandai selesai manual pada modul tidak diizinkan. Buka dan selesaikan setiap materi hingga akhir halaman.",
+    { moduleId },
+    "MANUAL_MODULE_COMPLETION_DISABLED"
+  );
 };
 
 // ============================================================================

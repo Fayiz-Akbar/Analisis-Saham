@@ -18,15 +18,17 @@ const getRouteHandlers = (method, path) => {
 };
 
 describe("learningRoutes authentication gating", () => {
-  it("allows guest browsing on catalog list routes with optionalAuthenticateToken only", () => {
-    const publicCatalogRoutes = [
+  it("allows guest browsing on catalog and lesson preview routes with optionalAuthenticateToken only", () => {
+    const publicOrPreviewRoutes = [
       ["get", "/"],
       ["get", "/courses"],
       ["get", "/courses/:courseId/lessons"],
       ["get", "/modules"],
+      ["get", "/lessons/:idOrSlug"],
+      ["get", "/lessons/:idOrSlug/content"],
     ];
 
-    for (const [method, path] of publicCatalogRoutes) {
+    for (const [method, path] of publicOrPreviewRoutes) {
       const handlers = getRouteHandlers(method, path);
       assert.equal(
         handlers.includes(optionalAuthenticateToken),
@@ -36,16 +38,14 @@ describe("learningRoutes authentication gating", () => {
       assert.equal(
         handlers.includes(authenticateToken),
         false,
-        `${method.toUpperCase()} ${path} must NOT block guest browsing`
+        `${method.toUpperCase()} ${path} must NOT block guest catalog or free preview`
       );
     }
   });
 
-  it("enforces authenticateToken on all lesson content, progress, notes, and quiz routes", () => {
+  it("enforces authenticateToken on all protected module detail, progress, notes, and quiz routes", () => {
     const protectedRoutes = [
       ["get", "/modules/:idOrSlug"],
-      ["get", "/lessons/:idOrSlug"],
-      ["get", "/lessons/:idOrSlug/content"],
       ["post", "/lessons/:id/progress"],
       ["post", "/modules/:id/progress"],
       ["get", "/modules/:id/quiz"],

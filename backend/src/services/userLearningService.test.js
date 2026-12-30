@@ -9,7 +9,7 @@ import {
   updateUserLearningNote,
   deleteUserLearningNote,
 } from "./userLearningService.js";
-import { NotFoundError } from "../utils/appError.js";
+import { ForbiddenError, NotFoundError, UnauthorizedError } from "../utils/appError.js";
 
 const buildMockCourses = () => [
   {
@@ -241,9 +241,81 @@ describe("userLearningService", () => {
     assert.equal(data.lesson.contentBlocks.blocks[0].url, "");
     assert.equal(data.lesson.contentBlocks.blocks[1].url, "https://youtube.com/watch?v=abc1234");
     assert.equal(data.lesson.contentBlocks.blocks[2].url, "");
+    assert.equal(data.lesson.isFreePreview, true);
+    assert.equal(data.lesson.isGuestPreview, true);
   });
 
-  it("updateUserLessonProgress runs atomically inside $transaction and completes parent module", async () => {
+  it("getPublicLessonDetail allows guest preview ONLY for first lesson of each level and rejects non-preview lessons with 401", async () => {
+    const courses = buildMockCourses();
+    const mockDb = {
+      learningCourse: {
+        findMany: async () => courses,
+      },
+      learningLesson: {
+        findFirst: async ({ where }) => {
+          if (where.slug === "kalkulasi-lot-dan-modal") {
+            return {
+              id: "les-2",
+              moduleId: "mod-1",
+              title: "Kalkulasi Lot dan Modal",
+              slug: "kalkulasi-lot-dan-modal",
+              status: "PUBLISHED",
+              orderIndex: 2,
+              contentBlocks: { schemaVersion: 1, blocks: [] },
+              module: {
+                id: "mod-1",
+                title: "Modul 1",
+                slug: "mengenal-saham-bei-dan-satuan-lot",
+                level: "BEGINNER",
+                isPublished: true,
+                courseId: "course-beg",
+                course: { id: "course-beg", title: "Pemula", slug: "investasi-saham-pemula" },
+                lessons: courses[0].modules[0].lessons,
+                _count: { quizQuestions: 2 },
+              },
+            };
+          }
+          return {
+            id: "les-3",
+            moduleId: "mod-2",
+            title: "Mekanisme Rollover Kas DCA",
+            slug: "mekanisme-rollover-kas-dca",
+            status: "PUBLISHED",
+            orderIndex: 1,
+            contentBlocks: { schemaVersion: 1, blocks: [] },
+            module: {
+              id: "mod-2",
+              title: "Simulasi DCA vs Lump Sum",
+              slug: "simulasi-dca-vs-lump-sum",
+              level: "ADVANCED",
+              isPublished: true,
+              courseId: "course-adv",
+              course: { id: "course-adv", title: "Mahir", slug: "investasi-saham-mahir" },
+              lessons: courses[1].modules[0].lessons,
+              _count: { quizQuestions: 3 },
+            },
+          };
+        },
+      },
+      learningModule: { findFirst: async () => null },
+      learningLessonProgress: { findUnique: async () => null },
+    };
+
+    // First lesson of ADVANCED level -> free preview allowed for guest
+    const previewRes = await getPublicLessonDetail("mekanisme-rollover-kas-dca", null, {
+      db: mockDb,
+    });
+    assert.equal(previewRes.lesson.isFreePreview, true);
+    assert.equal(previewRes.lesson.isGuestPreview, true);
+
+    // Second lesson of BEGINNER level -> blocked for guest with 401 AUTH_REQUIRED_LESSON
+    await assert.rejects(
+      () => getPublicLessonDetail("kalkulasi-lot-dan-modal", null, { db: mockDb }),
+      (err) => err instanceof UnauthorizedError && err.code === "AUTH_REQUIRED_LESSON"
+    );
+  });
+
+  it("updateUserLessonProgress runs atomically inside $transaction after lesson is opened and rejects unopened lessons", async () => {
     let usedTransaction = false;
     let moduleProgressUpserted = null;
 
@@ -260,7 +332,7 @@ describe("userLearningService", () => {
       },
     };
 
-    const mockDb = {
+    const unopenedDb = {
       learningLesson: {
         findFirst: async () => ({
           id: "les-2",
@@ -274,6 +346,28 @@ describe("userLearningService", () => {
           },
         }),
       },
+      learningLessonProgress: {
+        findUnique: async () => null,
+      },
+      $transaction: async (cb) => cb(mockTx),
+    };
+
+    await assert.rejects(
+      () =>
+        updateUserLessonProgress(
+          "user-1",
+          "les-2",
+          { status: "COMPLETED", progressPercent: 100 },
+          { db: unopenedDb }
+        ),
+      (err) => err instanceof ForbiddenError && err.code === "LESSON_NOT_OPENED"
+    );
+
+    const openedDb = {
+      ...unopenedDb,
+      learningLessonProgress: {
+        findUnique: async () => ({ status: "IN_PROGRESS", completedAt: null }),
+      },
       $transaction: async (cb) => {
         usedTransaction = true;
         return cb(mockTx);
@@ -284,7 +378,7 @@ describe("userLearningService", () => {
       "user-1",
       "les-2",
       { status: "COMPLETED", progressPercent: 100 },
-      { db: mockDb }
+      { db: openedDb }
     );
 
     assert.equal(usedTransaction, true);
@@ -292,40 +386,14 @@ describe("userLearningService", () => {
     assert.equal(moduleProgressUpserted.update.isCompleted, true);
   });
 
-  it("updateUserModuleProgress updates module and all published child lessons inside $transaction", async () => {
-    let usedTransaction = false;
-    let upsertedLessonsCount = 0;
-
-    const mockTx = {
-      learningProgress: {
-        upsert: async () => ({ id: "mp-1", isCompleted: true }),
-      },
-      learningLessonProgress: {
-        upsert: async () => {
-          upsertedLessonsCount += 1;
-          return {};
-        },
-      },
-    };
-
-    const mockDb = {
-      learningModule: {
-        findFirst: async () => ({
-          id: "mod-1",
-          courseId: "course-beg",
-          lessons: [{ id: "les-1" }, { id: "les-2" }],
-        }),
-      },
-      $transaction: async (cb) => {
-        usedTransaction = true;
-        return cb(mockTx);
-      },
-    };
-
-    const res = await updateUserModuleProgress("user-1", "mod-1", { completed: true }, { db: mockDb });
-    assert.equal(usedTransaction, true);
-    assert.equal(res.isModuleCompleted, true);
-    assert.equal(upsertedLessonsCount, 2);
+  it("updateUserModuleProgress rejects manual bulk module completion with 403", async () => {
+    await assert.rejects(
+      () => updateUserModuleProgress("user-1", "mod-1", { completed: true }),
+      (err) =>
+        err instanceof ForbiddenError &&
+        err.statusCode === 403 &&
+        err.code === "MANUAL_MODULE_COMPLETION_DISABLED"
+    );
   });
 
   it("updateUserLearningNote and deleteUserLearningNote reject cross-user IDOR attempts", async () => {

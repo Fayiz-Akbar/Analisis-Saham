@@ -21,7 +21,39 @@ export const SUPPORTED_BLOCK_TYPES = [
   "steps",
   "divider",
   "related",
+  "myth_vs_fact",
+  "practice_mission",
 ];
+
+const ALLOWED_PRACTICE_TARGET_TABS = new Set([
+  "dashboard",
+  "market",
+  "screener",
+  "komparasi",
+  "watchlist",
+  "portofolio",
+  "portfolio-health",
+  "simulasi",
+  "simulasi-dca",
+  "simulasi-historis",
+  "stock-detail",
+  "ai",
+]);
+
+const sanitizeEditorialMeta = (rawMeta) => {
+  if (!rawMeta || typeof rawMeta !== "object") return undefined;
+  const meta = {};
+  if (rawMeta.verifiedAt) meta.verifiedAt = sanitizeText(String(rawMeta.verifiedAt));
+  if (rawMeta.reviewedBy) meta.reviewedBy = sanitizeText(String(rawMeta.reviewedBy));
+  if (rawMeta.regulatoryBasis) {
+    meta.regulatoryBasis = sanitizeText(String(rawMeta.regulatoryBasis));
+  }
+  if (rawMeta.bloomLevel) meta.bloomLevel = sanitizeText(String(rawMeta.bloomLevel));
+  if (rawMeta.curriculumVersion) {
+    meta.curriculumVersion = sanitizeText(String(rawMeta.curriculumVersion));
+  }
+  return Object.keys(meta).length > 0 ? meta : undefined;
+};
 
 export const CALLOUT_VARIANTS = [
   "info",
@@ -315,10 +347,12 @@ export const parseMarkdownToBlocks = (markdownText = "") => {
  */
 export const normalizeContentBlocks = (rawBlocksInput, fallbackMarkdown = "") => {
   let rawBlocks = [];
+  let rawMeta = undefined;
 
   if (rawBlocksInput && typeof rawBlocksInput === "object") {
     if (Array.isArray(rawBlocksInput.blocks)) {
       rawBlocks = rawBlocksInput.blocks;
+      rawMeta = sanitizeEditorialMeta(rawBlocksInput.meta);
     } else if (Array.isArray(rawBlocksInput)) {
       rawBlocks = rawBlocksInput;
     }
@@ -326,6 +360,7 @@ export const normalizeContentBlocks = (rawBlocksInput, fallbackMarkdown = "") =>
     try {
       const parsed = JSON.parse(rawBlocksInput);
       if (Array.isArray(parsed.blocks)) rawBlocks = parsed.blocks;
+      rawMeta = sanitizeEditorialMeta(parsed.meta);
     } catch {
       rawBlocks = [];
     }
@@ -398,6 +433,7 @@ export const normalizeContentBlocks = (rawBlocksInput, fallbackMarkdown = "") =>
         case "callout": {
           const variant = CALLOUT_VARIANTS.includes(block.variant) ? block.variant : "info";
           const textVal = sanitizeText(block.content || block.text || "");
+          const sourceLabel = sanitizeText(block.sourceLabel || "");
           return {
             id,
             type: "callout",
@@ -405,6 +441,7 @@ export const normalizeContentBlocks = (rawBlocksInput, fallbackMarkdown = "") =>
             title: sanitizeText(block.title || CALLOUT_DEFAULT_TITLES[variant]),
             content: textVal,
             text: textVal,
+            ...(sourceLabel ? { sourceLabel } : {}),
           };
         }
 
@@ -452,6 +489,7 @@ export const normalizeContentBlocks = (rawBlocksInput, fallbackMarkdown = "") =>
                 Array.isArray(r) ? r.map((cell) => sanitizeText(String(cell ?? ""))) : []
               )
             : [];
+          const sourceLabel = sanitizeText(block.sourceLabel || "");
           return {
             id,
             type: "table",
@@ -459,6 +497,7 @@ export const normalizeContentBlocks = (rawBlocksInput, fallbackMarkdown = "") =>
             headers,
             rows,
             caption: sanitizeText(block.caption || ""),
+            ...(sourceLabel ? { sourceLabel } : {}),
           };
         }
 
@@ -471,13 +510,15 @@ export const normalizeContentBlocks = (rawBlocksInput, fallbackMarkdown = "") =>
             caption: sanitizeText(block.caption || ""),
           };
 
-        case "formula":
+        case "formula": {
+          const sourceLabel = sanitizeText(block.sourceLabel || "");
           return {
             id,
             type: "formula",
             title: sanitizeText(block.title || "Rumus Perhitungan"),
             expression: sanitizeText(block.expression || block.content || ""),
             explanation: sanitizeText(block.explanation || ""),
+            ...(sourceLabel ? { sourceLabel } : {}),
             variables: Array.isArray(block.variables)
               ? block.variables
                   .map((v) => ({
@@ -487,6 +528,7 @@ export const normalizeContentBlocks = (rawBlocksInput, fallbackMarkdown = "") =>
                   .filter((v) => v.symbol || v.meaning)
               : [],
           };
+        }
 
         case "quote": {
           const textVal = sanitizeText(block.content || block.text || "");
@@ -603,6 +645,45 @@ export const normalizeContentBlocks = (rawBlocksInput, fallbackMarkdown = "") =>
               : [],
           };
 
+        case "myth_vs_fact":
+          return {
+            id,
+            type: "myth_vs_fact",
+            title: sanitizeText(block.title || "Mitos vs Fakta Pasar Modal"),
+            items: Array.isArray(block.items)
+              ? block.items
+                  .map((item) => ({
+                    myth: sanitizeText(item?.myth || ""),
+                    fact: sanitizeText(item?.fact || ""),
+                    sourceLabel: sanitizeText(item?.sourceLabel || ""),
+                  }))
+                  .filter((item) => item.myth || item.fact)
+              : [],
+          };
+
+        case "practice_mission": {
+          const rawTargetTab = String(block.targetTab || "dashboard").trim().toLowerCase();
+          const targetTab = ALLOWED_PRACTICE_TARGET_TABS.has(rawTargetTab)
+            ? rawTargetTab
+            : "dashboard";
+          const targetSymbol = sanitizeText(String(block.targetSymbol || ""))
+            .toUpperCase()
+            .replace(/[^A-Z0-9.-]/g, "")
+            .slice(0, 10);
+          return {
+            id,
+            type: "practice_mission",
+            title: sanitizeText(block.title || "Misi Praktik Investpedia"),
+            objective: sanitizeText(block.objective || ""),
+            checklist: Array.isArray(block.checklist)
+              ? block.checklist.map((step) => sanitizeText(String(step || ""))).filter(Boolean)
+              : [],
+            targetTab,
+            ...(targetSymbol ? { targetSymbol } : {}),
+            ctaLabel: sanitizeText(block.ctaLabel || "Mulai Praktik di Investpedia"),
+          };
+        }
+
         default:
           return {
             id,
@@ -615,6 +696,7 @@ export const normalizeContentBlocks = (rawBlocksInput, fallbackMarkdown = "") =>
 
   return {
     schemaVersion: 1,
+    ...(rawMeta ? { meta: rawMeta } : {}),
     blocks: normalizedBlocks,
   };
 };
@@ -664,7 +746,7 @@ export const blocksToMarkdown = (contentBlocksDoc) => {
         parts.push(`\`\`\`${block.language || ""}\n${block.code}\n\`\`\``);
         break;
       case "quote":
-        parts.push(`> ${block.content}${block.author ? ` — ${block.author}` : ""}`);
+        parts.push(`> ${block.content}${block.author ? ` - ${block.author}` : ""}`);
         break;
       case "table": {
         const headers = block.headers || [];
@@ -698,6 +780,25 @@ export const blocksToMarkdown = (contentBlocksDoc) => {
         if (block.caption || block.alt) {
           parts.push(`[Gambar: ${block.caption || block.alt}](${block.url || ""})`);
         }
+        break;
+      case "myth_vs_fact":
+        if (Array.isArray(block.items) && block.items.length > 0) {
+          parts.push(
+            `### ${block.title || "Mitos vs Fakta"}\n` +
+              block.items
+                .map(
+                  (it) =>
+                    `- **Mitos**: ${it.myth}\n  **Fakta**: ${it.fact}${it.sourceLabel ? ` (${it.sourceLabel})` : ""}`
+                )
+                .join("\n")
+          );
+        }
+        break;
+      case "practice_mission":
+        parts.push(
+          `### ${block.title || "Misi Praktik Investpedia"}\n${block.objective || ""}\n` +
+            (block.checklist || []).map((step, idx) => `${idx + 1}. ${step}`).join("\n")
+        );
         break;
       default:
         break;
@@ -785,7 +886,7 @@ export const extractStructuredPlainText = ({
         lines.push(`[CODE (${block.language || "text"})]:\n${block.code}`);
         break;
       case "quote":
-        lines.push(`[QUOTE]: "${block.content}"${block.author ? ` — ${block.author}` : ""}`);
+        lines.push(`[QUOTE]: "${block.content}"${block.author ? ` - ${block.author}` : ""}`);
         break;
       case "steps":
         lines.push(`[STEPS - ${block.title || "Langkah Pembelajaran"}]:`);
@@ -804,6 +905,20 @@ export const extractStructuredPlainText = ({
         lines.push(
           `[CONCEPT CHECK - ${block.indicatorConcept || "Kuis"}]: ${block.question} | Jawaban Benar: ${block.correctAnswer} | Pembahasan: ${block.explanation}`
         );
+        break;
+      case "myth_vs_fact":
+        lines.push(`[MYTH VS FACT - ${block.title || "Mitos vs Fakta"}]:`);
+        for (const it of block.items || []) {
+          lines.push(
+            `  Mitos: ${it.myth} -> Fakta: ${it.fact}${it.sourceLabel ? ` [Sumber: ${it.sourceLabel}]` : ""}`
+          );
+        }
+        break;
+      case "practice_mission":
+        lines.push(`[PRACTICE MISSION - ${block.title || "Misi Praktik"}]: ${block.objective || ""}`);
+        for (let i = 0; i < (block.checklist || []).length; i++) {
+          lines.push(`  Langkah ${i + 1}: ${block.checklist[i]}`);
+        }
         break;
       default:
         break;
@@ -940,6 +1055,20 @@ export const buildLessonContentChunks = ({
           `Contoh Evaluasi (${block.indicatorConcept}): ${block.question} -> Pembahasan: ${block.explanation}`
         );
         currentSemanticRoles.add("evaluation_example");
+        break;
+      case "myth_vs_fact":
+        currentBuffer.push(
+          (block.items || [])
+            .map((it) => `Mitos: ${it.myth} | Fakta: ${it.fact}`)
+            .join("\n")
+        );
+        currentSemanticRoles.add("myth_vs_fact");
+        break;
+      case "practice_mission":
+        currentBuffer.push(
+          `Misi Praktik (${block.title}): ${block.objective || ""} ${(block.checklist || []).join("; ")}`
+        );
+        currentSemanticRoles.add("practice_mission");
         break;
       default:
         break;

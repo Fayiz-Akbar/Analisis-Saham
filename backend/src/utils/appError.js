@@ -35,6 +35,13 @@ export class ConflictError extends AppError {
   }
 }
 
+export class UnauthorizedError extends AppError {
+  constructor(message = "Autentikasi diperlukan", code = "UNAUTHORIZED", details = null) {
+    super(message, 401, code, details);
+    this.name = "UnauthorizedError";
+  }
+}
+
 export class ForbiddenError extends AppError {
   constructor(message = "Akses ditolak", details = null, code = "FORBIDDEN") {
     super(message, 403, code, details);

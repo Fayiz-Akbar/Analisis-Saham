@@ -248,33 +248,19 @@ export const openApiSpec = {
     "/api/learning/modules/{id}/progress": {
       post: {
         tags: ["User Learning"],
-        summary: "Perbarui status selesai baca seluruh modul secara atomik (independen dari nilai kuis)",
+        deprecated: true,
+        summary: "Dinonaktifkan: penandaan selesai modul massal tidak diizinkan (wajib membaca setiap materi hingga akhir)",
         security: [{ bearerAuth: [] }],
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                properties: {
-                  completed: { type: "boolean", example: true },
-                  status: { type: "string", enum: ["NOT_STARTED", "IN_PROGRESS", "COMPLETED"] },
-                },
-              },
-            },
-          },
-        },
         responses: {
-          200: { description: "Progres modul tersimpan di database" },
-          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
+          403: { description: "Penandaan selesai manual pada modul dinonaktifkan (MANUAL_MODULE_COMPLETION_DISABLED)" },
         },
       },
     },
     "/api/learning/modules/{id}/quiz": {
       get: {
         tags: ["User Learning"],
-        summary: "Ambil butir soal kuis evaluasi modul tanpa membocorkan kunci jawaban",
+        summary: "Ambil butir soal kuis evaluasi modul (wajib menyelesaikan seluruh materi modul terlebih dahulu)",
         security: [{ bearerAuth: [] }],
         parameters: [
           { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } },
@@ -283,7 +269,7 @@ export const openApiSpec = {
         responses: {
           200: { description: "Instrumen soal kuis dan ringkasan statistik pengguna" },
           401: { description: "Akses ditolak karena pengguna belum login" },
-          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) atau materi modul belum seluruhnya selesai dibaca (QUIZ_LOCKED_LESSONS_INCOMPLETE)" },
           404: { description: "Modul tidak ditemukan atau belum dipublikasikan" },
         },
       },
@@ -321,7 +307,7 @@ export const openApiSpec = {
         responses: {
           200: { description: "Hasil skor deterministik, pembahasan resmi, dan umpan balik LLM atau fallback" },
           400: { description: "Validasi payload jawaban kuis gagal" },
-          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) atau materi modul belum seluruhnya selesai dibaca (QUIZ_LOCKED_LESSONS_INCOMPLETE)" },
         },
       },
     },
@@ -374,7 +360,7 @@ export const openApiSpec = {
         },
         responses: {
           200: { description: "Progres tersimpan di database" },
-          403: { description: "Modul terkunci (MODULE_LOCKED) karena materi atau nilai minimum kuis (75%) modul sebelumnya belum terpenuhi" },
+          403: { description: "Modul terkunci (MODULE_LOCKED) atau materi belum pernah dibuka sebelum diselesaikan (LESSON_NOT_OPENED)" },
         },
       },
     },

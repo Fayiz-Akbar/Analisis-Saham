@@ -406,7 +406,7 @@ describe("moduleProgressionService", () => {
     );
   });
 
-  it("submitModuleQuizForUser sets nextModuleUnlocked based on both quiz passing (>=75%) and lesson completion", async () => {
+  it("blocks quiz access and submission until all module lessons are completed, then unlocks next module upon passing", async () => {
     const mod1Quiz = {
       id: "mod-1",
       title: "Mengenal Saham dan Satuan Lot",
@@ -428,25 +428,38 @@ describe("moduleProgressionService", () => {
       ],
     };
 
-    // Case A: quiz 100% passed, but only 1/2 lessons completed -> nextModuleUnlocked MUST be false
+    // Case A: only 1/2 lessons completed -> BOTH getModuleQuizForUser and submitModuleQuizForUser MUST reject
     const incompleteLessonsDb = createCurriculumMockDb({
       lessonProgressRows: [{ lessonId: "les-1", status: "COMPLETED" }],
-      quizAttemptRows: [{ moduleId: "mod-1", scorePercentage: 100 }],
+      quizAttemptRows: [],
       targetModule: mod1Quiz,
     });
 
-    const resNotUnlocked = await submitModuleQuizForUser(
-      "user-1",
-      "mod-1",
-      [{ questionId: "q-1", selectedKey: "A" }],
-      { db: incompleteLessonsDb, env: {} }
+    await assert.rejects(
+      () => getModuleQuizForUser("mod-1", "user-1", { db: incompleteLessonsDb }),
+      (err) => {
+        assert.equal(err instanceof ForbiddenError, true);
+        assert.equal(err.code, "QUIZ_LOCKED_LESSONS_INCOMPLETE");
+        assert.equal(err.details.completedLessonsCount, 1);
+        assert.equal(err.details.totalLessonsCount, 2);
+        assert.equal(err.details.firstIncompleteLessonSlug, "aturan-satuan-lot");
+        return true;
+      }
     );
-    assert.equal(resNotUnlocked.passed, true);
-    assert.equal(resNotUnlocked.currentModuleLessonsCompleted, false);
-    assert.equal(resNotUnlocked.nextModuleUnlocked, false);
-    assert.equal(resNotUnlocked.nextModule.id, "mod-2");
 
-    // Case B: quiz 100% passed AND all 2/2 lessons completed -> nextModuleUnlocked MUST be true
+    await assert.rejects(
+      () =>
+        submitModuleQuizForUser(
+          "user-1",
+          "mod-1",
+          [{ questionId: "q-1", selectedKey: "A" }],
+          { db: incompleteLessonsDb, env: {} }
+        ),
+      (err) => err instanceof ForbiddenError && err.code === "QUIZ_LOCKED_LESSONS_INCOMPLETE"
+    );
+    assert.equal(incompleteLessonsDb.createdAttempts.length, 0);
+
+    // Case B: all 2/2 lessons completed AND quiz 100% passed -> succeeds and nextModuleUnlocked MUST be true
     const completeDb = createCurriculumMockDb({
       lessonProgressRows: [
         { lessonId: "les-1", status: "COMPLETED" },
@@ -455,6 +468,9 @@ describe("moduleProgressionService", () => {
       quizAttemptRows: [{ moduleId: "mod-1", scorePercentage: 100 }],
       targetModule: mod1Quiz,
     });
+
+    const quizFetch = await getModuleQuizForUser("mod-1", "user-1", { db: completeDb });
+    assert.equal(quizFetch.questions.length, 1);
 
     const resUnlocked = await submitModuleQuizForUser(
       "user-1",

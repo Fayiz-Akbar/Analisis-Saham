@@ -36,17 +36,35 @@ export const sanitizeImageUrl = (rawUrl) => {
   return "";
 };
 
+const ALLOWED_AUTHORITY_TIERS = new Set([
+  "TIER_1_REGULATOR",
+  "TIER_2_ACADEMIC",
+  "TIER_3_PRIMARY_DATA",
+]);
+
 export const sanitizeReferences = (references) => {
   if (!Array.isArray(references)) return [];
-  return references.map((ref) => {
+  return references.map((ref, idx) => {
     if (!ref || typeof ref !== "object") {
       return { title: String(ref || "").trim(), url: "", source: "" };
     }
+    const tier = ALLOWED_AUTHORITY_TIERS.has(ref.authorityTier)
+      ? ref.authorityTier
+      : undefined;
+    const yearNum = Number(ref.publishedYear);
     return {
       ...ref,
+      id: String(ref.id || `ref-${idx + 1}`).trim(),
       title: String(ref.title || "").trim(),
       source: String(ref.source || "").trim(),
       url: sanitizeHttpUrl(ref.url),
+      ...(tier ? { authorityTier: tier } : {}),
+      ...(ref.documentCode ? { documentCode: String(ref.documentCode).trim() } : {}),
+      ...(Number.isInteger(yearNum) && yearNum >= 1900 && yearNum <= 2100
+        ? { publishedYear: yearNum }
+        : {}),
+      ...(ref.verifiedAt ? { verifiedAt: String(ref.verifiedAt).trim() } : {}),
+      ...(ref.scopeNote ? { scopeNote: String(ref.scopeNote).trim() } : {}),
     };
   });
 };

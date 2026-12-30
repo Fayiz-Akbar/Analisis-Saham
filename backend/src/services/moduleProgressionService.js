@@ -73,11 +73,14 @@ export const evaluateCurriculumProgression = (
       const modCompletedExplicit = Boolean(moduleProgressMap[mod.id]?.isCompleted);
 
       let completedLessonsCount = 0;
+      let firstIncompleteLessonSlug = null;
       for (const les of lessons) {
         const lpStatus = lessonProgressMap[les.id]?.status;
         const effectiveStatus = lpStatus || (modCompletedExplicit ? "COMPLETED" : "NOT_STARTED");
         if (effectiveStatus === "COMPLETED") {
           completedLessonsCount += 1;
+        } else if (!firstIncompleteLessonSlug && les?.slug) {
+          firstIncompleteLessonSlug = les.slug;
         }
       }
 
@@ -126,6 +129,7 @@ export const evaluateCurriculumProgression = (
 
       const lockReason = isUnlocked ? null : buildModuleLockReason(prerequisiteModule);
       const firstLessonSlug = lessons[0]?.slug || mod.slug;
+      const isQuizUnlocked = isUnlocked && lessonsCompleted && quizRequired;
 
       const state = {
         moduleId: mod.id,
@@ -133,11 +137,13 @@ export const evaluateCurriculumProgression = (
         moduleTitle: mod.title,
         courseId: course.id,
         firstLessonSlug,
+        firstIncompleteLessonSlug: lessonsCompleted ? null : firstIncompleteLessonSlug || firstLessonSlug,
         lessonsCompleted,
         completedLessonsCount,
         totalLessonsCount,
         quizCount,
         quizRequired,
+        isQuizUnlocked,
         bestQuizScore,
         passingThreshold: PASSING_SCORE_THRESHOLD,
         quizPassed,
@@ -283,4 +289,29 @@ export const assertModuleUnlockedForUser = async (db, userId, targetModuleId) =>
   }
 
   return state || null;
+};
+
+/**
+ * Pastikan modul terbuka DAN seluruh materi dalam modul sudah selesai dibaca
+ * sebelum pengguna diizinkan mengambil atau mengirim jawaban kuis evaluasi.
+ */
+export const assertModuleQuizUnlockedForUser = async (db, userId, targetModuleId) => {
+  const state = await assertModuleUnlockedForUser(db, userId, targetModuleId);
+  if (!state) return null;
+
+  if (!state.lessonsCompleted) {
+    throw new ForbiddenError(
+      `Selesaikan seluruh materi (${state.completedLessonsCount}/${state.totalLessonsCount}) pada modul "${state.moduleTitle}" terlebih dahulu sebelum mengerjakan kuis.`,
+      {
+        moduleId: targetModuleId,
+        moduleTitle: state.moduleTitle,
+        completedLessonsCount: state.completedLessonsCount,
+        totalLessonsCount: state.totalLessonsCount,
+        firstIncompleteLessonSlug: state.firstIncompleteLessonSlug || state.firstLessonSlug,
+      },
+      "QUIZ_LOCKED_LESSONS_INCOMPLETE"
+    );
+  }
+
+  return state;
 };

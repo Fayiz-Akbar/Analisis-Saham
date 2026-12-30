@@ -46,12 +46,12 @@ router.get(
 
 router.get(
   "/lessons/:idOrSlug",
-  authenticateToken,
+  optionalAuthenticateToken,
   learningController.getLessonDetail
 );
 router.get(
   "/lessons/:idOrSlug/content",
-  authenticateToken,
+  optionalAuthenticateToken,
   learningController.getLessonDetail
 );
 router.post(

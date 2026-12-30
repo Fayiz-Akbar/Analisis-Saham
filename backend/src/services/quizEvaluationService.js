@@ -3,21 +3,23 @@ import { NotFoundError, ValidationError } from "../utils/appError.js";
 import { sanitizeText } from "../utils/textSanitizer.js";
 import {
   PASSING_SCORE_THRESHOLD,
-  assertModuleUnlockedForUser,
+  assertModuleQuizUnlockedForUser,
   loadCurriculumProgressionForUser,
 } from "./moduleProgressionService.js";
+import {
+  AI_PROFILES,
+  DEFAULT_GEMINI_MODEL,
+  generateGeminiContent,
+} from "./ai/geminiClient.js";
+import { containsUnsafeFinancialAdvice } from "./ai/aiGuardrails.js";
 
-export { PASSING_SCORE_THRESHOLD };
+export { PASSING_SCORE_THRESHOLD, DEFAULT_GEMINI_MODEL };
 export const DEFAULT_GEMINI_TIMEOUT_MS = 5000;
-export const DEFAULT_GEMINI_MODEL = "gemini-2.0-flash";
 
 const VALID_OPTION_KEYS = new Set(["A", "B", "C", "D"]);
 
 const NON_FINANCIAL_DISCLAIMER =
   "Evaluasi pemahaman ini bersifat edukatif untuk membantu literasi pasar modal dan tidak mengubah skor kuis deterministik. Bukan rekomendasi beli atau jual saham.";
-
-const SPECULATIVE_ADVICE_PATTERN =
-  /\b(rekomendasi\s+beli|rekomendasi\s+jual|sinyal\s+beli|sinyal\s+jual|wajib\s+beli|segera\s+beli|segera\s+jual|target\s+harga|pasti\s+naik|pasti\s+turun|jamin\s+untung|buy\s+signal|sell\s+signal)\b/i;
 
 const cleanText = (val, fallback = "") => {
   const cleaned = sanitizeText(String(val ?? ""))
@@ -266,21 +268,7 @@ export const generateLlmQuizFeedback = async (
     timeoutMs = DEFAULT_GEMINI_TIMEOUT_MS,
   } = {}
 ) => {
-  const apiKey = String(env?.GEMINI_API_KEY || "").trim();
-  if (!apiKey) {
-    return buildDeterministicFallbackFeedback(
-      mod,
-      grading,
-      publishedModules,
-      "FALLBACK_NO_API_KEY"
-    );
-  }
-
-  const model = String(env?.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
   const safeTimeout = Math.min(Math.max(Number(timeoutMs) || DEFAULT_GEMINI_TIMEOUT_MS, 500), 15000);
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent`;
 
   const catalogLines = (publishedModules || []).map(
     (m) => `- slug: ${m.slug} | judul: ${m.title} | level: ${m.level}`
@@ -324,176 +312,153 @@ export const generateLlmQuizFeedback = async (
     "</quiz_evaluation_context>",
   ].join("\n");
 
-  try {
-    const response = await fetchImpl(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: systemInstructionText }],
-        },
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: userPayloadText }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 750,
-          responseMimeType: "application/json",
-        },
-      }),
-      signal: AbortSignal.timeout(safeTimeout),
-    });
+  const geminiResult = await generateGeminiContent({
+    profile: AI_PROFILES.LEARNING,
+    systemInstruction: systemInstructionText,
+    userPrompt: userPayloadText,
+    generationConfig: {
+      temperature: 0.2,
+      maxOutputTokens: 750,
+      responseMimeType: "application/json",
+    },
+    timeoutMs: safeTimeout,
+    useFallbackModels: true,
+    env,
+    fetchImpl,
+  });
 
-    if (!response.ok) {
-      return buildDeterministicFallbackFeedback(
-        mod,
-        grading,
-        publishedModules,
-        "FALLBACK_HTTP_ERROR"
-      );
-    }
-
-    const json = await response.json();
-    const rawCandidate = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawCandidate) {
-      return buildDeterministicFallbackFeedback(
-        mod,
-        grading,
-        publishedModules,
-        "FALLBACK_PARSE_ERROR"
-      );
-    }
-
-    let parsed = null;
-    try {
-      parsed = JSON.parse(stripJsonCodeFences(rawCandidate));
-    } catch {
-      return buildDeterministicFallbackFeedback(
-        mod,
-        grading,
-        publishedModules,
-        "FALLBACK_PARSE_ERROR"
-      );
-    }
-
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return buildDeterministicFallbackFeedback(
-        mod,
-        grading,
-        publishedModules,
-        "FALLBACK_PARSE_ERROR"
-      );
-    }
-
-    const fallback = buildDeterministicFallbackFeedback(
-      mod,
-      grading,
-      publishedModules,
-      "OK"
-    );
-
-    const summaryNarrative = cleanText(
-      parsed.summary_narrative,
-      fallback.summary_narrative
-    ).slice(0, 800);
-
-    const masteredConcepts =
-      Array.isArray(parsed.mastered_concepts) && grading.masteredConcepts.length > 0
-        ? Array.from(
-            new Set(
-              parsed.mastered_concepts
-                .map((c) => cleanText(c))
-                .filter(Boolean)
-                .slice(0, 12)
-            )
-          )
-        : grading.masteredConcepts;
-
-    const needsReview =
-      grading.needsReviewItems.length === 0
-        ? []
-        : normalizeLlmNeedsReview(parsed.needs_review, fallback.needs_review);
-
-    const catalogBySlug = new Map(
-      (publishedModules || []).map((m) => [m.slug, m])
-    );
-    const verifiedRecommended = [];
-    const seenSlugs = new Set();
-
-    const rawSlugs = Array.isArray(parsed.recommended_module_slugs)
-      ? parsed.recommended_module_slugs
-      : typeof parsed.recommended_module === "string"
-        ? [parsed.recommended_module]
-        : [];
-
-    for (const rawSlug of rawSlugs) {
-      const slug = cleanText(rawSlug);
-      if (!slug || seenSlugs.has(slug)) continue;
-      if (!grading.passed && slug !== mod.slug) continue;
-      const catalogMod = catalogBySlug.get(slug);
-      if (!catalogMod) continue;
-      seenSlugs.add(slug);
-      verifiedRecommended.push({
-        slug: catalogMod.slug,
-        title: catalogMod.title,
-        level: catalogMod.level,
-        reason:
-          grading.needsReviewItems.length > 0
-            ? `Direkomendasikan untuk memperkuat konsep pada modul "${catalogMod.title}".`
-            : `Direkomendasikan sebagai kelanjutan dari modul "${mod.title}".`,
-      });
-      if (verifiedRecommended.length >= 2) break;
-    }
-
-    const recommendedModules =
-      verifiedRecommended.length > 0
-        ? verifiedRecommended
-        : fallback.recommended_modules;
-
-    const inspectionText = [
-      summaryNarrative,
-      ...masteredConcepts,
-      ...needsReview.map((n) => `${n.indicator_concept} ${n.gap_explanation} ${n.study_tip}`),
-    ].join(" ");
-
-    if (SPECULATIVE_ADVICE_PATTERN.test(inspectionText)) {
-      return buildDeterministicFallbackFeedback(
-        mod,
-        grading,
-        publishedModules,
-        "FALLBACK_GUARDRAIL_BLOCKED"
-      );
-    }
-
-    return {
-      source: "GEMINI_LLM",
-      llmStatus: "OK",
-      model,
-      summary_narrative: summaryNarrative,
-      mastered_concepts: masteredConcepts,
-      needs_review: needsReview,
-      recommended_module: recommendedModules[0]?.slug || mod.slug,
-      recommended_modules: recommendedModules,
-      disclaimer: NON_FINANCIAL_DISCLAIMER,
+  if (!geminiResult.ok) {
+    const fallbackStatusMap = {
+      NO_API_KEY: "FALLBACK_NO_API_KEY",
+      INVALID_BASE_URL: "FALLBACK_NETWORK_ERROR",
+      HTTP_ERROR: "FALLBACK_HTTP_ERROR",
+      TIMEOUT: "FALLBACK_TIMEOUT",
+      EMPTY_RESPONSE: "FALLBACK_PARSE_ERROR",
+      NETWORK_ERROR: "FALLBACK_NETWORK_ERROR",
     };
-  } catch (error) {
-    const status =
-      error?.name === "AbortError" || error?.name === "TimeoutError"
-        ? "FALLBACK_TIMEOUT"
-        : "FALLBACK_NETWORK_ERROR";
     return buildDeterministicFallbackFeedback(
       mod,
       grading,
       publishedModules,
-      status
+      fallbackStatusMap[geminiResult.status] || "FALLBACK_NETWORK_ERROR"
     );
   }
+
+  const rawCandidate = geminiResult.text;
+  const model = geminiResult.modelUsed || DEFAULT_GEMINI_MODEL;
+
+  let parsed = null;
+  try {
+    parsed = JSON.parse(stripJsonCodeFences(rawCandidate));
+  } catch {
+    return buildDeterministicFallbackFeedback(
+      mod,
+      grading,
+      publishedModules,
+      "FALLBACK_PARSE_ERROR"
+    );
+  }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return buildDeterministicFallbackFeedback(
+      mod,
+      grading,
+      publishedModules,
+      "FALLBACK_PARSE_ERROR"
+    );
+  }
+
+  const fallback = buildDeterministicFallbackFeedback(
+    mod,
+    grading,
+    publishedModules,
+    "OK"
+  );
+
+  const summaryNarrative = cleanText(
+    parsed.summary_narrative,
+    fallback.summary_narrative
+  ).slice(0, 800);
+
+  const masteredConcepts =
+    Array.isArray(parsed.mastered_concepts) && grading.masteredConcepts.length > 0
+      ? Array.from(
+          new Set(
+            parsed.mastered_concepts
+              .map((c) => cleanText(c))
+              .filter(Boolean)
+              .slice(0, 12)
+          )
+        )
+      : grading.masteredConcepts;
+
+  const needsReview =
+    grading.needsReviewItems.length === 0
+      ? []
+      : normalizeLlmNeedsReview(parsed.needs_review, fallback.needs_review);
+
+  const catalogBySlug = new Map(
+    (publishedModules || []).map((m) => [m.slug, m])
+  );
+  const verifiedRecommended = [];
+  const seenSlugs = new Set();
+
+  const rawSlugs = Array.isArray(parsed.recommended_module_slugs)
+    ? parsed.recommended_module_slugs
+    : typeof parsed.recommended_module === "string"
+      ? [parsed.recommended_module]
+      : [];
+
+  for (const rawSlug of rawSlugs) {
+    const slug = cleanText(rawSlug);
+    if (!slug || seenSlugs.has(slug)) continue;
+    if (!grading.passed && slug !== mod.slug) continue;
+    const catalogMod = catalogBySlug.get(slug);
+    if (!catalogMod) continue;
+    seenSlugs.add(slug);
+    verifiedRecommended.push({
+      slug: catalogMod.slug,
+      title: catalogMod.title,
+      level: catalogMod.level,
+      reason:
+        grading.needsReviewItems.length > 0
+          ? `Direkomendasikan untuk memperkuat konsep pada modul "${catalogMod.title}".`
+          : `Direkomendasikan sebagai kelanjutan dari modul "${mod.title}".`,
+    });
+    if (verifiedRecommended.length >= 2) break;
+  }
+
+  const recommendedModules =
+    verifiedRecommended.length > 0
+      ? verifiedRecommended
+      : fallback.recommended_modules;
+
+  const inspectionText = [
+    summaryNarrative,
+    ...masteredConcepts,
+    ...needsReview.map((n) => `${n.indicator_concept} ${n.gap_explanation} ${n.study_tip}`),
+  ].join(" ");
+
+  if (containsUnsafeFinancialAdvice(inspectionText, { strictQuizMode: true })) {
+    return buildDeterministicFallbackFeedback(
+      mod,
+      grading,
+      publishedModules,
+      "FALLBACK_GUARDRAIL_BLOCKED"
+    );
+  }
+
+  return {
+    source: "GEMINI_LLM",
+    llmStatus: "OK",
+    model,
+    summary_narrative: summaryNarrative,
+    mastered_concepts: masteredConcepts,
+    needs_review: needsReview,
+    recommended_module: recommendedModules[0]?.slug || mod.slug,
+    recommended_modules: recommendedModules,
+    disclaimer: NON_FINANCIAL_DISCLAIMER,
+  };
 };
 
 /**
@@ -531,7 +496,7 @@ export const getModuleQuizForUser = async (
     throw new NotFoundError("Modul kuis tidak ditemukan.");
   }
 
-  await assertModuleUnlockedForUser(db, userId, mod.id);
+  await assertModuleQuizUnlockedForUser(db, userId, mod.id);
 
   const orderedQuestions =
     shuffle === false
@@ -633,7 +598,7 @@ export const submitModuleQuizForUser = async (
     throw new ValidationError("Modul ini belum memiliki soal kuis evaluasi.");
   }
 
-  await assertModuleUnlockedForUser(db, userId, mod.id);
+  await assertModuleQuizUnlockedForUser(db, userId, mod.id);
 
   const grading = gradeQuizDeterministically(mod.quizQuestions, answers);
   const aiFeedback = await generateLlmQuizFeedback(

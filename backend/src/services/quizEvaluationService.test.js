@@ -411,4 +411,56 @@ describe("quizEvaluationService", () => {
     assert.equal(res.bestScore, 100);
     assert.equal(res.attempts[0].feedbackSource, "GEMINI_LLM");
   });
+
+  it("uses Sub-System 2 GEMINI_API_KEY_LEARNING independently from ASSISTANT key", async () => {
+    const db = createMockDb();
+    let capturedKey = "";
+
+    const res = await submitModuleQuizForUser(
+      USER_ID,
+      MODULE_ID,
+      [
+        { questionId: Q1_ID, selectedKey: "C" },
+        { questionId: Q2_ID, selectedKey: "A" },
+        { questionId: Q3_ID, selectedKey: "C" },
+      ],
+      {
+        db,
+        env: {
+          GEMINI_API_KEY_ASSISTANT: "fayiz-key-must-not-be-used",
+          GEMINI_API_KEY_LEARNING: "firman-learning-quiz-key",
+          GEMINI_MODEL_LEARNING: "gemini-2.5-flash-lite",
+        },
+        fetchImpl: async (_url, init) => {
+          capturedKey = init.headers["x-goog-api-key"];
+          return {
+            ok: true,
+            json: async () => ({
+              candidates: [
+                {
+                  content: {
+                    parts: [
+                      {
+                        text: JSON.stringify({
+                          summary_narrative: "Seluruh indikator dasar telah dikuasai.",
+                          mastered_concepts: ["Satuan Lot BEI", "Profitabilitas ROE", "Solvabilitas DER"],
+                          needs_review: [],
+                          recommended_module_slugs: ["analisis-profitabilitas-roe-dan-npm"],
+                        }),
+                      },
+                    ],
+                  },
+                },
+              ],
+            }),
+          };
+        },
+      }
+    );
+
+    assert.equal(capturedKey, "firman-learning-quiz-key");
+    assert.equal(res.aiFeedback.source, "GEMINI_LLM");
+    assert.equal(res.aiFeedback.model, "gemini-2.5-flash-lite");
+    assert.equal(res.scorePercentage, 100);
+  });
 });
