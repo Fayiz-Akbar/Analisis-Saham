@@ -208,4 +208,44 @@ describe("aiTutorService", () => {
     assert.equal(result.guardrailTriggered, true);
     assert.match(result.answer, /Batasan Edukasi AI Investment Assistant/i);
   });
+
+  it("prioritizes Sub-System 2 GEMINI_API_KEY_LEARNING over global or ASSISTANT keys (Bulkhead)", async () => {
+    const db = createMockDb();
+    let usedHeaderKey = "";
+    let usedUrl = "";
+
+    const result = await askAiInvestmentTutor(
+      {
+        question: "Jelaskan arti DER pada perusahaan",
+        current_module_slug: "valuasi-per-pbv-dan-solvabilitas-der",
+      },
+      {
+        db,
+        env: {
+          GEMINI_API_KEY: "global-key",
+          GEMINI_API_KEY_ASSISTANT: "fayiz-assistant-key",
+          GEMINI_API_KEY_LEARNING: "firman-learning-key",
+          GEMINI_MODEL_LEARNING: "gemini-2.5-flash-lite",
+        },
+        fetchImpl: async (url, init) => {
+          usedUrl = url;
+          usedHeaderKey = init.headers["x-goog-api-key"];
+          return {
+            ok: true,
+            json: async () => ({
+              candidates: [{ content: { parts: [{ text: "### 1. Ringkasan & Definisi\nDER adalah rasio utang." }] } }],
+            }),
+          };
+        },
+      }
+    );
+
+    assert.equal(result.source, "GEMINI_LLM");
+    assert.equal(result.model, "gemini-2.5-flash-lite");
+    assert.equal(usedHeaderKey, "firman-learning-key");
+    assert.ok(usedUrl.includes("gemini-2.5-flash-lite"));
+    assert.equal(db.createdLogs[0]?.groundedContext?._meta?.subsystemProfile, "LEARNING");
+    assert.equal(db.createdLogs[0]?.groundedContext?._meta?.keySource, "SUBSYSTEM_LEARNING");
+    assert.equal(db.createdLogs[0]?.groundedContext?._meta?.aiMode, "INVESTMENT_TUTOR");
+  });
 });

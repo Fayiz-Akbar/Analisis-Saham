@@ -15,6 +15,7 @@ import {
   selectIdx80DailySentimentNews,
 } from "./newsService.js";
 import { AppError } from "../utils/appError.js";
+import { AI_PROFILES, generateGeminiContent } from "./ai/geminiClient.js";
 
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -29,7 +30,6 @@ const COMMODITIES_TTL_MS = 15 * 60 * 1000; // 15 menit (BR-MKT-003)
 const IDX80_HISTORY_TTL_MS = 30 * 60 * 1000; // 30 menit histori 6 bulan IDX80 untuk Fear & Greed historis
 const IDX80_SECTOR_ROTATION_TTL_MS = 30 * 60 * 1000; // 30 menit rotasi sektor multi-rentang (1H-12B)
 const CONTEXT_BUCKET_TTL_MS = 15 * 60 * 1000; // 15 menit Context Data Bucket
-const DEFAULT_GEMINI_MODEL = "gemini-1.5-flash";
 
 export const GLOBAL_INDEX_DEFINITIONS = [
   {
@@ -2061,16 +2061,6 @@ export async function analyzeMacroMarketSentiment({
     snapshotOverride || (await getMarketSentimentDashboard({ period: "1m", index: "IHSG" }));
   const fallback = buildDeterministicMacroSynthesis(snapshot, cleanFocus);
 
-  const apiKey = String(env?.GEMINI_API_KEY || "").trim();
-  if (!apiKey) {
-    return fallback;
-  }
-
-  const model = String(env?.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent`;
-
   const systemInstructionText = [
     "Anda adalah Analis Makroekonomi Edukatif pada platform literasi pasar modal Indonesia Investpedia.",
     "PRINSIP CONTEXT-GROUNDED (WAJIB DIPATUHI):",
@@ -2162,38 +2152,29 @@ export async function analyzeMacroMarketSentiment({
     .join("\n");
 
   try {
-    const response = await fetchImpl(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
+    const geminiResult = await generateGeminiContent({
+      profile: AI_PROFILES.ASSISTANT,
+      systemInstruction: systemInstructionText,
+      userPrompt: userContentText,
+      generationConfig: {
+        temperature: 0.1,
+        maxOutputTokens: 650,
+        responseMimeType: "application/json",
       },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: systemInstructionText }],
-        },
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: userContentText }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 650,
-          responseMimeType: "application/json",
-        },
-      }),
-      signal: AbortSignal.timeout(Math.min(Math.max(Number(timeoutMs) || 9000, 1000), 15000)),
+      timeoutMs: Math.min(Math.max(Number(timeoutMs) || 9000, 1000), 15000),
+      useFallbackModels: true,
+      env,
+      fetchImpl,
     });
 
-    if (!response.ok) {
+    if (!geminiResult.ok || !geminiResult.text) {
       return fallback;
     }
 
-    const rawJson = await response.json();
-    const rawText = rawJson?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    const cleanedJsonText = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+    const cleanedJsonText = geminiResult.text
+      .replace(/^```json\s*/i, "")
+      .replace(/```\s*$/i, "")
+      .trim();
     const parsed = JSON.parse(cleanedJsonText);
 
     const rawSent = String(parsed?.sentiment || "").toLowerCase();

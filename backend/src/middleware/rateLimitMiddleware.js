@@ -61,4 +61,13 @@ export const createRateLimiter = ({
 export const aiTutorRateLimiter = createRateLimiter({
   windowMs: Number(process.env.AI_TUTOR_RATE_LIMIT_WINDOW_MS) || 60_000,
   maxRequests: Number(process.env.AI_TUTOR_RATE_LIMIT_MAX) || 20,
+  message:
+    "Terlalu banyak permintaan ke Investpedia Tutor. Tunggu sebentar sebelum mencoba lagi.",
+});
+
+export const aiAssistantRateLimiter = createRateLimiter({
+  windowMs: Number(process.env.AI_ASSISTANT_RATE_LIMIT_WINDOW_MS) || 60_000,
+  maxRequests: Number(process.env.AI_ASSISTANT_RATE_LIMIT_MAX) || 15,
+  message:
+    "Terlalu banyak permintaan ke AI Financial Assistant. Tunggu sebentar sebelum mencoba lagi.",
 });

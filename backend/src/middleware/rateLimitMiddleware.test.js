@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createRateLimiter } from "./rateLimitMiddleware.js";
+import {
+  aiAssistantRateLimiter,
+  aiTutorRateLimiter,
+  createRateLimiter,
+} from "./rateLimitMiddleware.js";
 
 const createMockRes = () => {
   const headers = {};
@@ -46,5 +50,32 @@ describe("rateLimitMiddleware", () => {
     assert.equal(blockedRes.body?.success, false);
     assert.equal(blockedRes.body?.error?.code, "RATE_LIMIT_EXCEEDED");
     assert.ok(Number(blockedRes.headers["Retry-After"]) >= 1);
+  });
+
+  it("isolates aiAssistantRateLimiter (Sub-System 1) from aiTutorRateLimiter (Sub-System 2)", () => {
+    const req = { user: { id: "bulkhead-isolation-user" }, ip: "10.0.0.5" };
+    const assistantRes = createMockRes();
+    const tutorRes = createMockRes();
+
+    let assistantPassed = false;
+    let tutorPassed = false;
+
+    aiAssistantRateLimiter(req, assistantRes, () => {
+      assistantPassed = true;
+    });
+    aiTutorRateLimiter(req, tutorRes, () => {
+      tutorPassed = true;
+    });
+
+    assert.equal(assistantPassed, true);
+    assert.equal(tutorPassed, true);
+    assert.notEqual(
+      assistantRes.headers["X-RateLimit-Limit"],
+      undefined
+    );
+    assert.notEqual(
+      tutorRes.headers["X-RateLimit-Limit"],
+      undefined
+    );
   });
 });

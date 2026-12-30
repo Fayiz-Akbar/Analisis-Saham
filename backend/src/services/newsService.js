@@ -1,5 +1,6 @@
 import prisma from "../lib/prisma.js";
 import crypto from "crypto";
+import { AI_PROFILES, generateGeminiContent } from "./ai/geminiClient.js";
 
 const CACHE_TTL_MS = 20 * 60 * 1000; // 20 Menit TTL Caching
 export const NEWS_CREDIBILITY_WINDOW_DAYS = 30; // Arsip dan analisis historis berita (30 hari)
@@ -698,8 +699,6 @@ export async function classifySentimentBatch(
     return results;
   }
 
-  const geminiKey = String(env?.GEMINI_API_KEY || "").trim();
-  const model = String(env?.GEMINI_MODEL || "gemini-1.5-flash").trim();
   const chunkSize = Math.max(1, Math.min(Number(batchSize) || 10, 15));
 
   const newlyClassified = [];
@@ -709,66 +708,48 @@ export async function classifySentimentBatch(
     const fallbacks = chunk.map((c) => classifySentimentLexicon(c.title, c.description));
     let chunkParsedMap = null;
 
-    if (geminiKey) {
+    const batchInput = chunk.map((c, localIndex) => ({
+      index: localIndex,
+      judul: c.title,
+      deskripsi: c.description || c.title,
+    }));
+
+    const geminiResult = await generateGeminiContent({
+      profile: AI_PROFILES.ASSISTANT,
+      systemInstruction: GEMINI_NEWS_SENTIMENT_SYSTEM_INSTRUCTION,
+      userPrompt: `<news_batch>\n${JSON.stringify(batchInput)}\n</news_batch>`,
+      generationConfig: {
+        temperature: 0,
+        maxOutputTokens: Math.min(2048, 220 * chunk.length + 120),
+        responseMimeType: "application/json",
+      },
+      timeoutMs,
+      useFallbackModels: true,
+      env,
+      fetchImpl,
+    });
+
+    if (geminiResult.ok && geminiResult.text) {
       try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-          model
-        )}:generateContent`;
-        const batchInput = chunk.map((c, localIndex) => ({
-          index: localIndex,
-          judul: c.title,
-          deskripsi: c.description || c.title,
-        }));
-
-        const res = await fetchImpl(endpoint, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": geminiKey,
-          },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: GEMINI_NEWS_SENTIMENT_SYSTEM_INSTRUCTION }],
-            },
-            contents: [
-              {
-                role: "user",
-                parts: [
-                  {
-                    text: `<news_batch>\n${JSON.stringify(batchInput)}\n</news_batch>`,
-                  },
-                ],
-              },
-            ],
-            generationConfig: {
-              temperature: 0,
-              maxOutputTokens: Math.min(2048, 220 * chunk.length + 120),
-              responseMimeType: "application/json",
-            },
-          }),
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-
-        if (res.ok) {
-          const json = await res.json();
-          const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-          const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-          const parsed = JSON.parse(cleaned);
-          const arr = Array.isArray(parsed?.results)
-            ? parsed.results
-            : Array.isArray(parsed)
-              ? parsed
-              : [];
-          if (arr.length > 0) {
-            chunkParsedMap = new Map();
-            arr.forEach((entry, fallbackPos) => {
-              const idxKey = Number.isInteger(entry?.index) ? entry.index : fallbackPos;
-              chunkParsedMap.set(idxKey, entry);
-            });
-          }
+        const cleaned = geminiResult.text
+          .replace(/^```json\s*/i, "")
+          .replace(/```\s*$/i, "")
+          .trim();
+        const parsed = JSON.parse(cleaned);
+        const arr = Array.isArray(parsed?.results)
+          ? parsed.results
+          : Array.isArray(parsed)
+            ? parsed
+            : [];
+        if (arr.length > 0) {
+          chunkParsedMap = new Map();
+          arr.forEach((entry, fallbackPos) => {
+            const idxKey = Number.isInteger(entry?.index) ? entry.index : fallbackPos;
+            chunkParsedMap.set(idxKey, entry);
+          });
         }
       } catch (err) {
-        console.warn("Gemini Batch Sentiment API error, using lexicon fallback:", err.message);
+        console.warn("Gemini Batch Sentiment JSON parse error, using lexicon fallback:", err.message);
       }
     }
 

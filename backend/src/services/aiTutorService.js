@@ -2,21 +2,29 @@ import prisma from "../lib/prisma.js";
 import { NotFoundError, ValidationError } from "../utils/appError.js";
 import { sanitizeText } from "../utils/textSanitizer.js";
 import { getMarketContextBucket } from "./marketSentimentService.js";
+import {
+  AI_PROFILES,
+  DEFAULT_GEMINI_MODEL,
+  FALLBACK_GEMINI_MODEL,
+  DEFAULT_GEMINI_TIMEOUT_MS,
+  generateGeminiContent,
+} from "./ai/geminiClient.js";
+import {
+  SPECULATIVE_REQUEST_PATTERN,
+  UNSAFE_ADVICE_OUTPUT_PATTERN,
+} from "./ai/aiGuardrails.js";
+import { logAiInteraction } from "./ai/aiAuditLogger.js";
 
-export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
-export const FALLBACK_GEMINI_MODEL = "gemini-3.1-flash-lite";
-export const DEFAULT_GEMINI_TIMEOUT_MS = 10_000;
+export {
+  DEFAULT_GEMINI_MODEL,
+  FALLBACK_GEMINI_MODEL,
+  DEFAULT_GEMINI_TIMEOUT_MS,
+};
 export const AI_TUTOR_DISCLAIMER =
   "Analisis ini dihasilkan oleh AI untuk sarana edukasi literasi pasar modal dan bukan merupakan rekomendasi ajakan beli atau jual saham.";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-const SPECULATIVE_REQUEST_PATTERN =
-  /\b(saham apa yang harus dibeli|rekomendasi saham beli|rekomendasi beli|rekomendasi jual|sinyal beli|sinyal jual|besok naik atau turun|target harga pasti|prediksi harga pasti|jaminan untung|jaminan profit|pompom|borong saham apa|beli atau jual sekarang|all[\s-]?in saham|saham paling cuan besok)\b/i;
-
-const UNSAFE_ADVICE_OUTPUT_PATTERN =
-  /\b(saya merekomendasikan (anda )?(untuk )?(membeli|menjual)|segera beli saham|segera jual saham|pasti naik ke rp|target harga pasti|dijamin untung)\b/i;
 
 const QUESTION_STOPWORDS = new Set([
   "apa",
@@ -663,17 +671,6 @@ const callGeminiTutorApi = async ({
   fetchImpl = fetch,
   timeoutMs = DEFAULT_GEMINI_TIMEOUT_MS,
 }) => {
-  const apiKey = String(env?.GEMINI_API_KEY || "").trim();
-  if (!apiKey) {
-    return { text: null, modelUsed: null };
-  }
-
-  const primaryModel = String(env?.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
-  const modelsToTry =
-    primaryModel === FALLBACK_GEMINI_MODEL
-      ? [primaryModel]
-      : [primaryModel, FALLBACK_GEMINI_MODEL];
-
   const contextSegments = [];
   if (activeLessonContext) {
     contextSegments.push(
@@ -734,52 +731,25 @@ const callGeminiTutorApi = async ({
   const maxTokens =
     responseStyle === "Ringkas" ? 650 : responseStyle === "Mendalam" ? 1200 : 900;
 
-  for (const model of modelsToTry) {
-    try {
-      const response = await fetchImpl(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-          model
-        )}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey,
-          },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: TUTOR_SYSTEM_INSTRUCTION }],
-            },
-            contents: [
-              {
-                role: "user",
-                parts: [{ text: payloadParts.join("\n") }],
-              },
-            ],
-            generationConfig: {
-              temperature: 0.25,
-              maxOutputTokens: maxTokens,
-            },
-          }),
-          signal: AbortSignal.timeout(timeoutMs),
-        }
-      );
+  const result = await generateGeminiContent({
+    profile: AI_PROFILES.LEARNING,
+    systemInstruction: TUTOR_SYSTEM_INSTRUCTION,
+    userPrompt: payloadParts.join("\n"),
+    generationConfig: {
+      temperature: 0.25,
+      maxOutputTokens: maxTokens,
+    },
+    timeoutMs,
+    useFallbackModels: true,
+    env,
+    fetchImpl,
+  });
 
-      if (!response.ok) {
-        continue;
-      }
-
-      const data = await response.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
-      if (text) {
-        return { text, modelUsed: model };
-      }
-    } catch {
-      // Lanjut ke model cadangan atau fallback deterministik
-    }
-  }
-
-  return { text: null, modelUsed: null };
+  return {
+    text: result.ok ? result.text : null,
+    modelUsed: result.ok ? result.modelUsed : null,
+    keySource: result.keySource,
+  };
 };
 
 export const askAiInvestmentTutor = async (
@@ -878,6 +848,7 @@ export const askAiInvestmentTutor = async (
   let answerMarkdown = "";
   let source = "CURRICULUM_FALLBACK";
   let modelUsed = null;
+  let keySource = "NONE";
   let guardrailTriggered = false;
 
   if (SPECULATIVE_REQUEST_PATTERN.test(cleanQuestion)) {
@@ -899,6 +870,7 @@ export const askAiInvestmentTutor = async (
       fetchImpl,
       timeoutMs,
     });
+    keySource = geminiResult.keySource || "NONE";
 
     if (geminiResult.text) {
       if (UNSAFE_ADVICE_OUTPUT_PATTERN.test(geminiResult.text)) {
@@ -925,26 +897,23 @@ export const askAiInvestmentTutor = async (
 
   const latencyMs = Date.now() - startTime;
 
-  if (db?.aiAnalysisLog && typeof db.aiAnalysisLog.create === "function") {
-    try {
-      await db.aiAnalysisLog.create({
-        data: {
-          userId: userId || null,
-          symbol: resolvedStocks[0]?.symbol || null,
-          investorProfile:
-            investorProfile === "EXPERIENCED" ? "EXPERIENCED" : "BEGINNER",
-          userQuestion: cleanQuestion,
-          groundedContext,
-          aiResponse: answerMarkdown,
-          factualConsistencyScore: source === "GEMINI_LLM" ? 96.0 : 98.5,
-          hallucinationFlag: false,
-          latencyMs,
-        },
-      });
-    } catch {
-      // Abaikan jika log gagal agar respon tetap diterima pengguna
-    }
-  }
+  await logAiInteraction({
+    db,
+    aiMode: "INVESTMENT_TUTOR",
+    subsystemProfile: AI_PROFILES.LEARNING,
+    keySource,
+    modelUsed,
+    responseSource: source,
+    userId,
+    symbol: resolvedStocks[0]?.symbol || null,
+    investorProfile,
+    userQuestion: cleanQuestion,
+    groundedContext,
+    aiResponse: answerMarkdown,
+    factualConsistencyScore: source === "GEMINI_LLM" ? 96.0 : 98.5,
+    hallucinationFlag: false,
+    latencyMs,
+  });
 
   return {
     answer: answerMarkdown,

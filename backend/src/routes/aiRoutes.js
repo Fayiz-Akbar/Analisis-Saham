@@ -3,7 +3,10 @@ import rateLimit from "express-rate-limit";
 import * as aiController from "../controllers/aiController.js";
 import { postAiMarketAnalysis } from "../controllers/marketSentimentController.js";
 import { optionalAuthenticateToken } from "../middleware/authMiddleware.js";
-import { aiTutorRateLimiter } from "../middleware/rateLimitMiddleware.js";
+import {
+  aiAssistantRateLimiter,
+  aiTutorRateLimiter,
+} from "../middleware/rateLimitMiddleware.js";
 
 const router = Router();
 
@@ -56,7 +59,7 @@ router.post(
 router.post(
   "/assistant",
   optionalAuthenticateToken,
-  aiTutorRateLimiter,
+  aiAssistantRateLimiter,
   aiController.askFinancialAssistant
 );
 

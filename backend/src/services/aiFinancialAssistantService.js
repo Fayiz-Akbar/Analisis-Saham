@@ -10,20 +10,19 @@ import {
   getMarketSentimentDashboard,
 } from "./marketSentimentService.js";
 import {
-  DEFAULT_GEMINI_MODEL,
-  FALLBACK_GEMINI_MODEL,
+  AI_PROFILES,
   DEFAULT_GEMINI_TIMEOUT_MS,
-  resolveAndFetchStockContexts,
-} from "./aiTutorService.js";
+  generateGeminiContent,
+} from "./ai/geminiClient.js";
+import {
+  SPECULATIVE_REQUEST_PATTERN,
+  UNSAFE_ADVICE_OUTPUT_PATTERN,
+} from "./ai/aiGuardrails.js";
+import { logAiInteraction } from "./ai/aiAuditLogger.js";
+import { resolveAndFetchStockContexts } from "./aiTutorService.js";
 
 export const AI_ASSISTANT_DISCLAIMER =
   "Analisis ini disusun oleh AI Financial Assistant berdasarkan Context Data Bucket aktual (berita, fundamental, dinamika harga, dan pasar) untuk edukasi, bukan rekomendasi beli atau jual saham.";
-
-const SPECULATIVE_REQUEST_PATTERN =
-  /\b(saham apa yang harus dibeli|rekomendasi saham beli|rekomendasi beli|rekomendasi jual|sinyal beli|sinyal jual|besok naik atau turun|target harga pasti|prediksi harga pasti|jaminan untung|jaminan profit|pompom|borong saham apa|beli atau jual sekarang|all[\s-]?in saham|saham paling cuan besok)\b/i;
-
-const UNSAFE_ADVICE_OUTPUT_PATTERN =
-  /\b(saya merekomendasikan (anda )?(untuk )?(membeli|menjual)|segera beli saham|segera jual saham|pasti naik ke rp|target harga pasti|dijamin untung)\b/i;
 
 const FINANCE_DOMAIN_PATTERN =
   /\b(saham|emiten|bursa|bei|idx|idx80|idx30|lq45|ihsg|per|pbv|roe|roa|der|npm|eps|bvps|dividen|yield|valuasi|fundamental|laporan keuangan|kuartal|triwulan|ttm|laba|pendapatan|revenue|omzet|ekuitas|liabilitas|utang|aset|kas|harga|volatilitas|return|tren|grafik|candlestick|volume|teknikal|indikator|rsi|moving average|ma20|ma50|ma200|golden cross|death cross|oversold|overbought|support|resistance|sentimen|berita|kabar|isu|krusial|makro|ekonomi|inflasi|suku bunga|bi rate|the fed|kurs|rupiah|komoditas|minyak|batubara|batu bara|emas|tembaga|nikel|sawit|sektor|perbankan|bank|energi|pertambangan|tambang|konsumer|teknologi|telekomunikasi|properti|kesehatan|farmasi|infrastruktur|transportasi|keuangan|industri|bahan baku|barang baku|manufaktur|otomotif|konstruksi|syariah|bluechip|blue chip|portofolio|dca|lot|investasi|investor|bandingkan|bandingin|komparasi|kinerja|prospek|analisis|analisa|bedah|risiko|pasar|halo|hai|selamat|bantu|bisa apa)\b/i;
@@ -1832,6 +1831,7 @@ export async function askAiFinancialAssistant(
   let answer = "";
   let source = "DATA_BUCKET_FALLBACK";
   let modelUsed = null;
+  let keySource = "NONE";
   let guardrailTriggered = false;
   let llmLatencyMs = 0;
   let validation = {
@@ -1882,134 +1882,104 @@ export async function askAiFinancialAssistant(
       requestedSymbols: contextAvailability.missingSymbols,
     });
   } else {
-    const apiKey = String(env?.GEMINI_API_KEY || "").trim();
-    if (apiKey) {
-      const primaryModel = String(env?.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
-      const modelsToTry =
-        primaryModel === FALLBACK_GEMINI_MODEL
-          ? [primaryModel]
-          : [primaryModel, FALLBACK_GEMINI_MODEL];
+    const bucketText = groundedContextText;
+    const normalizedStyle =
+      String(responseStyle || "").toLowerCase().includes("mendalam")
+        ? "Mendalam"
+        : "Ringkas";
+    const normalizedProfile =
+      investorProfile === "EXPERIENCED" ? "EXPERIENCED" : "BEGINNER";
+    const maxTokens = normalizedStyle === "Mendalam" ? 1400 : 650;
 
-      const bucketText = groundedContextText;
-      const normalizedStyle =
-        String(responseStyle || "").toLowerCase().includes("mendalam")
-          ? "Mendalam"
-          : "Ringkas";
-      const normalizedProfile =
-        investorProfile === "EXPERIENCED" ? "EXPERIENCED" : "BEGINNER";
-      const maxTokens = normalizedStyle === "Mendalam" ? 1400 : 650;
+    const profileDirective =
+      normalizedProfile === "EXPERIENCED"
+        ? "Profil EXPERIENCED (Berpengalaman/Expert): langsung fokus pada evaluasi rasio, struktur teknikal, sentimen, dan risiko tanpa menjelaskan definisi dasar rasio."
+        : "Profil BEGINNER (Pemula): jelaskan arti rasio dan indikator teknikal dengan bahasa sederhana yang mudah dipahami pemula, lengkap dengan alasan singkat mengapa angka tersebut penting.";
 
-      const profileDirective =
-        normalizedProfile === "EXPERIENCED"
-          ? "Profil EXPERIENCED (Berpengalaman/Expert): langsung fokus pada evaluasi rasio, struktur teknikal, sentimen, dan risiko tanpa menjelaskan definisi dasar rasio."
-          : "Profil BEGINNER (Pemula): jelaskan arti rasio dan indikator teknikal dengan bahasa sederhana yang mudah dipahami pemula, lengkap dengan alasan singkat mengapa angka tersebut penting.";
+    const depthDirective =
+      normalizedStyle === "Mendalam"
+        ? "Gaya Mendalam: berikan analisis komprehensif lintas metrik relevan dan catatan risiko terperinci."
+        : "Gaya Ringkas: berikan jawaban padat 3-5 poin inti langsung pada angka utama.";
 
-      const depthDirective =
-        normalizedStyle === "Mendalam"
-          ? "Gaya Mendalam: berikan analisis komprehensif lintas metrik relevan dan catatan risiko terperinci."
-          : "Gaya Ringkas: berikan jawaban padat 3-5 poin inti langsung pada angka utama.";
+    const promptPayload = [
+      `[Profil Investor: ${normalizedProfile} | Fokus: ${focusMode || "Analisis Lengkap"} | Gaya: ${normalizedStyle}]`,
+      `[Arahan Penyampaian: ${profileDirective} ${depthDirective}]`,
+      "<context_data_bucket>",
+      bucketText || "Belum ada emiten spesifik terpilih; fokus pada gambaran umum pasar IDX.",
+      "</context_data_bucket>",
+      "",
+      "<user_query>",
+      cleanQuestion,
+      "</user_query>",
+    ].join("\n");
 
-      const promptPayload = [
-        `[Profil Investor: ${normalizedProfile} | Fokus: ${focusMode || "Analisis Lengkap"} | Gaya: ${normalizedStyle}]`,
-        `[Arahan Penyampaian: ${profileDirective} ${depthDirective}]`,
-        "<context_data_bucket>",
-        bucketText || "Belum ada emiten spesifik terpilih; fokus pada gambaran umum pasar IDX.",
-        "</context_data_bucket>",
-        "",
-        "<user_query>",
-        cleanQuestion,
-        "</user_query>",
-      ].join("\n");
+    const geminiResult = await generateGeminiContent({
+      profile: AI_PROFILES.ASSISTANT,
+      systemInstruction: ASSISTANT_SYSTEM_INSTRUCTION,
+      userPrompt: promptPayload,
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: maxTokens,
+      },
+      timeoutMs,
+      useFallbackModels: true,
+      env,
+      fetchImpl,
+    });
+    keySource = geminiResult.keySource || "NONE";
+    llmLatencyMs = geminiResult.status === "NO_API_KEY" ? 0 : geminiResult.latencyMs;
 
-      const llmStart = Date.now();
-      for (const model of modelsToTry) {
-        try {
-          const response = await fetchImpl(
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-              model
-            )}:generateContent`,
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-goog-api-key": apiKey,
-              },
-              body: JSON.stringify({
-                systemInstruction: {
-                  parts: [{ text: ASSISTANT_SYSTEM_INSTRUCTION }],
-                },
-                contents: [{ role: "user", parts: [{ text: promptPayload }] }],
-                generationConfig: {
-                  temperature: 0.2,
-                  maxOutputTokens: maxTokens,
-                },
-              }),
-              signal: AbortSignal.timeout(timeoutMs),
-            }
-          );
-
-          if (!response.ok) continue;
-          const json = await response.json();
-          const candidate = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
-          if (candidate) {
-            llmLatencyMs = Date.now() - llmStart;
-            const check = validateAssistantResponse(candidate, contextDataBucket);
-            if (check.guardrailViolation) {
-              guardrailTriggered = true;
-              source = "GUARDRAIL_REFUSAL";
-              modelUsed = model;
-              validation = check;
-              answer = buildDeterministicBucketReply({
-                question: cleanQuestion,
-                bucket: contextDataBucket,
-                scopedBucket,
-                focusMode,
-                responseStyle: normalizedStyle,
-                investorProfile: normalizedProfile,
-              });
-            } else if (check.reason === "UNVERIFIED_RATIO_CLAIM") {
-              // KF-15 & Gambar 5/13: Halusinasi angka rasio eksplisit -> blokir dengan "Data fakta tidak tersedia"
-              guardrailTriggered = true;
-              source = "UNSUPPORTED_RESPONSE_BLOCKED";
-              modelUsed = model;
-              validation = check;
-              answer = buildInsufficientContextReply({
-                reason: check.reason,
-                requestedSymbols: fundamentalsSummary.map((f) => f.symbol),
-              });
-            } else if (!check.supportedByContext || check.hallucinationFlag) {
-              // Data konteks tersedia, namun jawaban LLM terlalu umum tanpa sitasi bukti -> fallback ke sintesis deterministik berbasis bucket aktual
-              source = "DATA_BUCKET_FALLBACK";
-              modelUsed = model;
-              validation = {
-                ...check,
-                valid: true,
-                supportedByContext: true,
-                hallucinationFlag: false,
-                score: 96.0,
-              };
-              answer = buildDeterministicBucketReply({
-                question: cleanQuestion,
-                bucket: contextDataBucket,
-                scopedBucket,
-                focusMode,
-                responseStyle: normalizedStyle,
-                investorProfile: normalizedProfile,
-              });
-            } else {
-              answer = candidate;
-              source = "GEMINI_LLM";
-              modelUsed = model;
-              validation = check;
-            }
-            break;
-          }
-        } catch {
-          // Lanjut ke model cadangan atau fallback deterministik
-        }
-      }
-      if (llmLatencyMs === 0) {
-        llmLatencyMs = Date.now() - llmStart;
+    if (geminiResult.ok && geminiResult.text) {
+      const candidate = geminiResult.text;
+      const model = geminiResult.modelUsed;
+      const check = validateAssistantResponse(candidate, contextDataBucket);
+      if (check.guardrailViolation) {
+        guardrailTriggered = true;
+        source = "GUARDRAIL_REFUSAL";
+        modelUsed = model;
+        validation = check;
+        answer = buildDeterministicBucketReply({
+          question: cleanQuestion,
+          bucket: contextDataBucket,
+          scopedBucket,
+          focusMode,
+          responseStyle: normalizedStyle,
+          investorProfile: normalizedProfile,
+        });
+      } else if (check.reason === "UNVERIFIED_RATIO_CLAIM") {
+        // KF-15 & Gambar 5/13: Halusinasi angka rasio eksplisit -> blokir dengan "Data fakta tidak tersedia"
+        guardrailTriggered = true;
+        source = "UNSUPPORTED_RESPONSE_BLOCKED";
+        modelUsed = model;
+        validation = check;
+        answer = buildInsufficientContextReply({
+          reason: check.reason,
+          requestedSymbols: fundamentalsSummary.map((f) => f.symbol),
+        });
+      } else if (!check.supportedByContext || check.hallucinationFlag) {
+        // Data konteks tersedia, namun jawaban LLM terlalu umum tanpa sitasi bukti -> fallback ke sintesis deterministik berbasis bucket aktual
+        source = "DATA_BUCKET_FALLBACK";
+        modelUsed = model;
+        validation = {
+          ...check,
+          valid: true,
+          supportedByContext: true,
+          hallucinationFlag: false,
+          score: 96.0,
+        };
+        answer = buildDeterministicBucketReply({
+          question: cleanQuestion,
+          bucket: contextDataBucket,
+          scopedBucket,
+          focusMode,
+          responseStyle: normalizedStyle,
+          investorProfile: normalizedProfile,
+        });
+      } else {
+        answer = candidate;
+        source = "GEMINI_LLM";
+        modelUsed = model;
+        validation = check;
       }
     }
 
@@ -2019,11 +1989,8 @@ export async function askAiFinancialAssistant(
         bucket: contextDataBucket,
         scopedBucket,
         focusMode,
-        responseStyle: String(responseStyle || "").toLowerCase().includes("mendalam")
-          ? "Mendalam"
-          : "Ringkas",
-        investorProfile:
-          investorProfile === "EXPERIENCED" ? "EXPERIENCED" : "BEGINNER",
+        responseStyle: normalizedStyle,
+        investorProfile: normalizedProfile,
       });
       source = "DATA_BUCKET_FALLBACK";
     }
@@ -2038,29 +2005,26 @@ export async function askAiFinancialAssistant(
     totalSec: Number((totalMs / 1000).toFixed(3)),
   };
 
-  if (db?.aiAnalysisLog && typeof db.aiAnalysisLog.create === "function") {
-    try {
-      await db.aiAnalysisLog.create({
-        data: {
-          userId: userId || null,
-          symbol: fundamentalsSummary[0]?.symbol || null,
-          investorProfile:
-            investorProfile === "EXPERIENCED" ? "EXPERIENCED" : "BEGINNER",
-          userQuestion: cleanQuestion,
-          groundedContext: {
-            ...contextDataBucket,
-            _timing: timing,
-          },
-          aiResponse: answer,
-          factualConsistencyScore: validation.score,
-          hallucinationFlag: validation.hallucinationFlag,
-          latencyMs: totalMs,
-        },
-      });
-    } catch {
-      // Non-blocking audit log
-    }
-  }
+  await logAiInteraction({
+    db,
+    aiMode: "FINANCIAL_ASSISTANT",
+    subsystemProfile: AI_PROFILES.ASSISTANT,
+    keySource,
+    modelUsed,
+    responseSource: source,
+    userId,
+    symbol: fundamentalsSummary[0]?.symbol || null,
+    investorProfile,
+    userQuestion: cleanQuestion,
+    groundedContext: {
+      ...contextDataBucket,
+      _timing: timing,
+    },
+    aiResponse: answer,
+    factualConsistencyScore: validation.score,
+    hallucinationFlag: validation.hallucinationFlag,
+    latencyMs: totalMs,
+  });
 
   const activePillars = [];
   if (newsSummary.length > 0) activePillars.push("Progressive News");
