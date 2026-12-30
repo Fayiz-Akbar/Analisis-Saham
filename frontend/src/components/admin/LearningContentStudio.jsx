@@ -7,8 +7,10 @@ import {
   Bold,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Copy,
+  ExternalLink,
   Eye,
   FileQuestion,
   Image as ImageIcon,
@@ -16,12 +18,15 @@ import {
   Link2,
   List,
   ListOrdered,
+  ListTree,
   Minus,
   MoreHorizontal,
   Plus,
   Redo2,
   RefreshCw,
   Search,
+  ShieldCheck,
+  Sparkles,
   Strikethrough,
   Table as TableIcon,
   Trash2,
@@ -29,501 +34,74 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import { LoadingMark, SectionLoader } from "@/components/ui/InvestpediaLoader";
 import { Button } from "@/components/ui/button";
 import { adminApi } from "../../services/apiClient";
+import {
+  blocksToEditableHtml,
+  createDefaultBlock,
+  decodeBlockPayload,
+  escapeHtml,
+  parseEditableHtmlToBlocks,
+  renderStructuredBlockWidgetHtml,
+} from "../../utils/adminLessonBlockConverter";
+import {
+  createDocumentSnapshot,
+  pushHistorySnapshot,
+  stepHistoryRedo,
+  stepHistoryUndo,
+} from "../../utils/adminLessonHistory";
+import { getSafeExternalUrl } from "../../utils/safeUrl";
 import StructuredLessonRenderer from "../learning/StructuredLessonRenderer";
+import {
+  AdminEditorialHeaderMeta,
+  AdminReferencesSection,
+} from "./AdminLessonEditorialPanel";
+import AdminStructuredBlockModal from "./AdminStructuredBlockModal";
 import { LevelBadge, slugifyTitle } from "./adminConstants";
 
-// ============================================================================
-// CONVERTER: STRUCTURED BLOCKS <-> SINGLE CONTINUOUS WYSIWYG HTML DOCUMENT
-// Memungkinkan seluruh materi diedit langsung dalam 1 dokumen menyatu (seperti
-// Google Docs / Notion) tanpa dipisah-pisah menjadi kotak paragraf/heading.
-// ============================================================================
+const EDTECH_BLOCK_INSERT_ITEMS = [
+  { type: "callout", label: "Kotak Catatan / Pemantik / Intisari" },
+  { type: "formula", label: "Formula Finansial + Variabel" },
+  { type: "quote", label: "Kutipan Otoritatif + Penulis" },
+  { type: "myth_vs_fact", label: "Mitos vs Fakta Pasar Modal" },
+  { type: "interactive_quiz", label: "Uji Pemahaman Singkat (Mini Quiz)" },
+  { type: "steps", label: "Langkah-Langkah Terstruktur (Steps)" },
+  { type: "accordion", label: "Accordion / Penjelasan Tambahan" },
+  { type: "practice_mission", label: "Misi Praktik Investpedia" },
+];
 
-function escapeHtml(raw = "") {
-  return String(raw || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+const PREVIEW_TIER_BADGES = {
+  TIER_1_REGULATOR: {
+    label: "Regulator & Otoritas RI",
+    className:
+      "bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399]",
+  },
+  TIER_2_ACADEMIC: {
+    label: "Literatur Akademik & Profesi",
+    className:
+      "bg-slate-100 border-slate-200 text-slate-700 dark:bg-[#162033] dark:border-[#243247] dark:text-slate-300",
+  },
+  TIER_3_PRIMARY_DATA: {
+    label: "Data Primer Emiten",
+    className:
+      "bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/60 dark:border-amber-800/60 dark:text-amber-300",
+  },
+};
 
-function formatInlineMarkdownToHtml(raw = "") {
-  let html = escapeHtml(raw);
-  // Restore allowed <u>...</u>
-  html = html.replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/gi, "<u>$1</u>");
-  // Links [label](url)
-  html = html.replace(
-    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-    '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-[#E5242A] underline font-medium">$1</a>'
-  );
-  // Bold **text**
-  html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  // Strikethrough ~~text~~
-  html = html.replace(/~~([^~]+)~~/g, "<del>$1</del>");
-  // Inline code `text`
-  html = html.replace(
-    /`([^`]+)`/g,
-    '<code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[0.9em]">$1</code>'
-  );
-  // Italic *text*
-  html = html.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
-  return html;
-}
-
-export function blocksToEditableHtml(contentBlocksInput) {
-  const blocks = Array.isArray(contentBlocksInput?.blocks)
-    ? contentBlocksInput.blocks
-    : Array.isArray(contentBlocksInput)
-      ? contentBlocksInput
-      : [];
-
-  if (blocks.length === 0) {
-    return "<p>Mulai tulis isi materi pembelajaran di sini...</p>";
+function formatPreviewDate(rawDate) {
+  if (!rawDate) return null;
+  const parsed = new Date(rawDate);
+  if (Number.isNaN(parsed.getTime())) return String(rawDate);
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }).format(parsed);
+  } catch {
+    return String(rawDate).slice(0, 10);
   }
-
-  const htmlParts = [];
-
-  for (const block of blocks) {
-    if (!block || typeof block !== "object") continue;
-    const textVal = block.content ?? block.text ?? "";
-
-    switch (block.type) {
-      case "heading": {
-        const level = [1, 2, 3].includes(Number(block.level))
-          ? Number(block.level)
-          : 2;
-        const tag = level === 1 ? "h1" : level === 3 ? "h3" : "h2";
-        htmlParts.push(`<${tag}>${formatInlineMarkdownToHtml(textVal)}</${tag}>`);
-        break;
-      }
-
-      case "paragraph": {
-        htmlParts.push(`<p>${formatInlineMarkdownToHtml(textVal)}</p>`);
-        break;
-      }
-
-      case "list": {
-        const isOrdered = Boolean(block.ordered || block.style === "ordered");
-        const tag = isOrdered ? "ol" : "ul";
-        const itemsHtml = (block.items || [])
-          .map((it) => `<li>${formatInlineMarkdownToHtml(String(it || ""))}</li>`)
-          .join("");
-        htmlParts.push(`<${tag}>${itemsHtml || "<li>Poin pembahasan</li>"}</${tag}>`);
-        break;
-      }
-
-      case "callout": {
-        const title = block.title || "Catatan Penting";
-        htmlParts.push(
-          `<blockquote data-block-type="callout" data-variant="${escapeHtml(
-            block.variant || "concept"
-          )}" data-title="${escapeHtml(title)}"><strong>${escapeHtml(
-            title
-          )}:</strong> ${formatInlineMarkdownToHtml(textVal)}</blockquote>`
-        );
-        break;
-      }
-
-      case "quote": {
-        const author = block.author ? ` — ${escapeHtml(block.author)}` : "";
-        htmlParts.push(
-          `<blockquote data-block-type="quote">${formatInlineMarkdownToHtml(
-            textVal
-          )}${author}</blockquote>`
-        );
-        break;
-      }
-
-      case "formula": {
-        const expr = block.expression || textVal || "";
-        const expl = block.explanation || "";
-        htmlParts.push(
-          `<pre data-block-type="formula" data-title="${escapeHtml(
-            block.title || "Formula Finansial"
-          )}">${escapeHtml(expr)}${expl ? `\n${escapeHtml(expl)}` : ""}</pre>`
-        );
-        break;
-      }
-
-      case "code": {
-        htmlParts.push(
-          `<pre data-block-type="code" data-language="${escapeHtml(
-            block.language || "financial"
-          )}">${escapeHtml(block.code || textVal)}</pre>`
-        );
-        break;
-      }
-
-      case "table": {
-        const headers = Array.isArray(block.headers) ? block.headers : [];
-        const rows = Array.isArray(block.rows) ? block.rows : [];
-        const thead =
-          headers.length > 0
-            ? `<thead><tr>${headers
-                .map((h) => `<th>${formatInlineMarkdownToHtml(String(h ?? ""))}</th>`)
-                .join("")}</tr></thead>`
-            : "";
-        const tbody = `<tbody>${rows
-          .map(
-            (row) =>
-              `<tr>${(Array.isArray(row) ? row : [])
-                .map((cell) => `<td>${formatInlineMarkdownToHtml(String(cell ?? ""))}</td>`)
-                .join("")}</tr>`
-          )
-          .join("")}</tbody>`;
-        htmlParts.push(
-          `<table data-caption="${escapeHtml(block.caption || "")}">${thead}${tbody}</table>`
-        );
-        break;
-      }
-
-      case "image": {
-        if (block.url) {
-          htmlParts.push(
-            `<figure data-block-type="image"><img src="${escapeHtml(
-              block.url
-            )}" alt="${escapeHtml(block.alt || block.caption || "Ilustrasi")}" />${
-              block.caption
-                ? `<figcaption>${escapeHtml(block.caption)}</figcaption>`
-                : ""
-            }</figure>`
-          );
-        }
-        break;
-      }
-
-      case "steps": {
-        const stepsList = (block.steps || [])
-          .map(
-            (st) =>
-              `<li><strong>${escapeHtml(st.title || "")}:</strong> ${formatInlineMarkdownToHtml(
-                st.description || ""
-              )}</li>`
-          )
-          .join("");
-        if (block.title) {
-          htmlParts.push(`<h3>${escapeHtml(block.title)}</h3>`);
-        }
-        htmlParts.push(`<ol>${stepsList}</ol>`);
-        break;
-      }
-
-      case "accordion": {
-        if (block.title) {
-          htmlParts.push(`<h3>${escapeHtml(block.title)}</h3>`);
-        }
-        for (const item of block.items || []) {
-          htmlParts.push(
-            `<p><strong>${escapeHtml(item.title || "")}</strong><br/>${formatInlineMarkdownToHtml(
-              item.content || ""
-            )}</p>`
-          );
-        }
-        break;
-      }
-
-      case "interactive_quiz": {
-        const opts = Array.isArray(block.options)
-          ? block.options
-              .map((o, i) => {
-                const txt = typeof o === "string" ? o : o?.text || "";
-                const key = ["A", "B", "C", "D"][i] || String(i + 1);
-                return `${key}. ${escapeHtml(txt)}`;
-              })
-              .join(" | ")
-          : "";
-        htmlParts.push(
-          `<blockquote data-block-type="callout" data-variant="info" data-title="Uji Pemahaman"><strong>Uji Pemahaman:</strong> ${escapeHtml(
-            block.question || ""
-          )} (${opts}) — <em>Kunci: ${escapeHtml(
-            block.correctAnswer || "A"
-          )}. ${escapeHtml(block.explanation || "")}</em></blockquote>`
-        );
-        break;
-      }
-
-      case "divider": {
-        htmlParts.push("<hr />");
-        break;
-      }
-
-      default: {
-        if (textVal) {
-          htmlParts.push(`<p>${formatInlineMarkdownToHtml(textVal)}</p>`);
-        }
-        break;
-      }
-    }
-  }
-
-  return htmlParts.join("\n");
-}
-
-function serializeInlineNodeToMarkdown(node) {
-  if (!node) return "";
-  if (node.nodeType === Node.TEXT_NODE) {
-    return node.textContent || "";
-  }
-  if (node.nodeType !== Node.ELEMENT_NODE) return "";
-
-  const tag = node.tagName.toLowerCase();
-  const inner = Array.from(node.childNodes)
-    .map(serializeInlineNodeToMarkdown)
-    .join("");
-
-  if (tag === "strong" || tag === "b") {
-    return inner.trim() ? `**${inner.trim()}**` : "";
-  }
-  if (tag === "em" || tag === "i") {
-    return inner.trim() ? `*${inner.trim()}*` : "";
-  }
-  if (tag === "u") {
-    return inner.trim() ? `<u>${inner.trim()}</u>` : "";
-  }
-  if (tag === "del" || tag === "s" || tag === "strike") {
-    return inner.trim() ? `~~${inner.trim()}~~` : "";
-  }
-  if (tag === "code") {
-    return inner.trim() ? `\`${inner.trim()}\`` : "";
-  }
-  if (tag === "a") {
-    const href = node.getAttribute("href") || "https://www.idx.co.id";
-    return `[${inner.trim() || href}](${href})`;
-  }
-  if (tag === "br") {
-    return "\n";
-  }
-  return inner;
-}
-
-export function parseEditableHtmlToBlocks(htmlString = "") {
-  if (typeof DOMParser === "undefined") {
-    return [];
-  }
-
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(`<div>${htmlString}</div>`, "text/html");
-  const root = doc.body.firstChild;
-  if (!root) return [];
-
-  const blocks = [];
-  let counter = 1;
-  const nextId = () => `block-${String(counter++).padStart(3, "0")}`;
-
-  const processElement = (node) => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      const txt = (node.textContent || "").trim();
-      if (txt) {
-        blocks.push({
-          id: nextId(),
-          type: "paragraph",
-          content: txt,
-          text: txt,
-          alignment: "left",
-        });
-      }
-      return;
-    }
-
-    if (node.nodeType !== Node.ELEMENT_NODE) return;
-    const tag = node.tagName.toLowerCase();
-
-    if (tag === "h1" || tag === "h2" || tag === "h3" || tag === "h4") {
-      const level = tag === "h1" ? 1 : tag === "h3" || tag === "h4" ? 3 : 2;
-      const text = serializeInlineNodeToMarkdown(node).trim();
-      if (text) {
-        blocks.push({
-          id: nextId(),
-          type: "heading",
-          level,
-          content: text,
-          text,
-          alignment: "left",
-        });
-      }
-      return;
-    }
-
-    if (tag === "ul" || tag === "ol") {
-      const items = Array.from(node.querySelectorAll(":scope > li"))
-        .map((li) => serializeInlineNodeToMarkdown(li).trim())
-        .filter(Boolean);
-      if (items.length > 0) {
-        blocks.push({
-          id: nextId(),
-          type: "list",
-          ordered: tag === "ol",
-          style: tag === "ol" ? "ordered" : "unordered",
-          items,
-        });
-      }
-      return;
-    }
-
-    if (tag === "blockquote") {
-      const rawText = serializeInlineNodeToMarkdown(node).trim();
-      if (!rawText) return;
-      const bType = node.getAttribute("data-block-type");
-      const colonMatch = rawText.match(/^\*\*([^*]+)\*\*:\s*([\s\S]+)$/);
-      if (bType === "callout" || colonMatch) {
-        const title =
-          node.getAttribute("data-title") ||
-          (colonMatch ? colonMatch[1].replace(/:$/, "").trim() : "Catatan Penting");
-        const content = colonMatch
-          ? colonMatch[2].trim()
-          : rawText.replace(new RegExp(`^\\*\\*${title}:?\\*\\*\\s*`, "i"), "").trim();
-        blocks.push({
-          id: nextId(),
-          type: "callout",
-          variant: node.getAttribute("data-variant") || "concept",
-          title,
-          content: content || rawText,
-          text: content || rawText,
-        });
-      } else {
-        blocks.push({
-          id: nextId(),
-          type: "quote",
-          content: rawText,
-          text: rawText,
-          author: "",
-        });
-      }
-      return;
-    }
-
-    if (tag === "pre") {
-      const rawCode = (node.textContent || "").trim();
-      if (!rawCode) return;
-      const bType = node.getAttribute("data-block-type");
-      if (bType === "code") {
-        blocks.push({
-          id: nextId(),
-          type: "code",
-          language: node.getAttribute("data-language") || "financial",
-          code: rawCode,
-          caption: "",
-        });
-      } else {
-        const lines = rawCode
-          .split("\n")
-          .map((l) => l.trim())
-          .filter(Boolean);
-        blocks.push({
-          id: nextId(),
-          type: "formula",
-          title: node.getAttribute("data-title") || "Formula Finansial",
-          expression: lines[0] || rawCode,
-          explanation: lines.slice(1).join(" • ") || "",
-        });
-      }
-      return;
-    }
-
-    if (tag === "table") {
-      const headerCells = Array.from(node.querySelectorAll("thead th, thead td"));
-      const bodyRows = Array.from(node.querySelectorAll("tbody tr"));
-      let headers = headerCells.map((c) => serializeInlineNodeToMarkdown(c).trim());
-      let rows = bodyRows.map((tr) =>
-        Array.from(tr.querySelectorAll("td, th")).map((c) =>
-          serializeInlineNodeToMarkdown(c).trim()
-        )
-      );
-      if (headers.length === 0 && rows.length > 0) {
-        headers = rows[0];
-        rows = rows.slice(1);
-      }
-      blocks.push({
-        id: nextId(),
-        type: "table",
-        hasHeader: true,
-        caption: node.getAttribute("data-caption") || "",
-        headers: headers.length > 0 ? headers : ["Kolom 1", "Kolom 2"],
-        rows,
-      });
-      return;
-    }
-
-    if (tag === "figure" || tag === "img") {
-      const imgEl = tag === "img" ? node : node.querySelector("img");
-      const capEl = tag === "figure" ? node.querySelector("figcaption") : null;
-      if (imgEl && imgEl.getAttribute("src")) {
-        const caption = capEl ? (capEl.textContent || "").trim() : "";
-        blocks.push({
-          id: nextId(),
-          type: "image",
-          url: imgEl.getAttribute("src"),
-          alt: imgEl.getAttribute("alt") || caption || "Ilustrasi materi",
-          caption,
-          size: "lg",
-          alignment: "center",
-        });
-      }
-      return;
-    }
-
-    if (tag === "hr") {
-      blocks.push({
-        id: nextId(),
-        type: "divider",
-        style: "line",
-      });
-      return;
-    }
-
-    // Jika paragraf/div berisi gambar di dalamnya
-    const nestedImg = node.querySelector && node.querySelector("img");
-    if (nestedImg && nestedImg.getAttribute("src")) {
-      blocks.push({
-        id: nextId(),
-        type: "image",
-        url: nestedImg.getAttribute("src"),
-        alt: nestedImg.getAttribute("alt") || "Ilustrasi materi",
-        caption: "",
-        size: "lg",
-        alignment: "center",
-      });
-    }
-
-    // Paragraf atau div biasa
-    if (tag === "div" && node.children.length > 0) {
-      const hasBlockChildren = Array.from(node.children).some((ch) =>
-        ["p", "h1", "h2", "h3", "ul", "ol", "table", "blockquote", "pre", "figure", "hr"].includes(
-          ch.tagName.toLowerCase()
-        )
-      );
-      if (hasBlockChildren) {
-        Array.from(node.childNodes).forEach(processElement);
-        return;
-      }
-    }
-
-    const paraText = serializeInlineNodeToMarkdown(node).trim();
-    if (paraText) {
-      blocks.push({
-        id: nextId(),
-        type: "paragraph",
-        content: paraText,
-        text: paraText,
-        alignment: "left",
-      });
-    }
-  };
-
-  Array.from(root.childNodes).forEach(processElement);
-
-  if (blocks.length === 0) {
-    blocks.push({
-      id: "block-001",
-      type: "paragraph",
-      content: "",
-      text: "",
-      alignment: "left",
-    });
-  }
-
-  return blocks;
 }
 
 function ReferenceStatusPill({ status }) {
@@ -586,6 +164,20 @@ export default function LearningContentStudio({
   const [keywordsText, setKeywordsText] = useState("");
   const [references, setReferences] = useState([]);
   const [contentBlocks, setContentBlocks] = useState([]);
+  const [editorialMeta, setEditorialMeta] = useState({
+    verifiedAt: "",
+    reviewedBy: "Tim Kurikulum Pasar Modal Investpedia",
+    regulatoryBasis: "",
+    bloomLevel: "C1-C2",
+  });
+  const [lessonVersion, setLessonVersion] = useState(1);
+
+  // EdTech Block Insert Menu & Structured Block Editor Modal
+  const [blockInsertMenuOpen, setBlockInsertMenuOpen] = useState(false);
+  const [editingWidgetBlock, setEditingWidgetBlock] = useState(null);
+  const editingWidgetDomNodeRef = useRef(null);
+  const loadedLessonIdRef = useRef(null);
+  const prevViewModeRef = useRef(viewMode);
 
   // Single Unified ContentEditable Surface Ref
   const editorSurfaceRef = useRef(null);
@@ -599,39 +191,143 @@ export default function LearningContentStudio({
   const [saveState, setSaveState] = useState("saved"); // "saved" | "unsaved" | "saving" | "failed"
   const [blockFormatTag, setBlockFormatTag] = useState("p");
 
-  // Undo / Redo Document History Stack
+  // Unified Full-Document Undo / Redo History Stack (mencakup seluruh field & blok materi)
   const historyStackRef = useRef([]);
   const historyIndexRef = useRef(-1);
+  const historyDebounceTimerRef = useRef(null);
+  const pendingSnapshotOverridesRef = useRef(null);
+  const docStateRef = useRef({
+    title: "",
+    summary: "",
+    level: "BEGINNER",
+    estimatedMinutes: 5,
+    status: "PUBLISHED",
+    submoduleTitle: "Materi Utama",
+    editorialMeta: {
+      verifiedAt: "",
+      reviewedBy: "Tim Kurikulum Pasar Modal Investpedia",
+      regulatoryBasis: "",
+      bloomLevel: "C1-C2",
+    },
+    learningObjectives: [],
+    references: [],
+  });
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
 
-  const syncHistoryFlags = () => {
+  const syncHistoryFlags = useCallback(() => {
     setCanUndo(historyIndexRef.current > 0);
     setCanRedo(
       historyIndexRef.current >= 0 &&
         historyIndexRef.current < historyStackRef.current.length - 1
     );
-  };
-
-  const recordEditorHistory = useCallback((forcedHtml = null) => {
-    const html =
-      forcedHtml !== null
-        ? forcedHtml
-        : editorSurfaceRef.current?.innerHTML || "";
-    if (!html) return;
-    const stack = historyStackRef.current;
-    const currentIdx = historyIndexRef.current;
-    if (currentIdx >= 0 && stack[currentIdx] === html) return;
-
-    const nextStack = stack.slice(0, currentIdx + 1);
-    nextStack.push(html);
-    if (nextStack.length > 60) {
-      nextStack.shift();
-    }
-    historyStackRef.current = nextStack;
-    historyIndexRef.current = nextStack.length - 1;
-    syncHistoryFlags();
   }, []);
+
+  const captureCurrentSnapshot = useCallback((overrides = null) => {
+    const base = docStateRef.current;
+    const merged = overrides ? { ...base, ...overrides } : base;
+    const bodyHtml =
+      overrides && overrides.bodyHtml !== undefined
+        ? overrides.bodyHtml
+        : editorSurfaceRef.current?.innerHTML ?? "";
+    return createDocumentSnapshot({ ...merged, bodyHtml });
+  }, []);
+
+  const commitHistorySnapshot = useCallback(
+    (overrides = null) => {
+      if (isHydratingRef.current) return;
+      if (historyDebounceTimerRef.current) {
+        clearTimeout(historyDebounceTimerRef.current);
+        historyDebounceTimerRef.current = null;
+      }
+      pendingSnapshotOverridesRef.current = null;
+
+      const snapshot = captureCurrentSnapshot(overrides);
+      const res = pushHistorySnapshot(
+        historyStackRef.current,
+        historyIndexRef.current,
+        snapshot,
+        80
+      );
+      if (res.changed) {
+        historyStackRef.current = res.stack;
+        historyIndexRef.current = res.index;
+        syncHistoryFlags();
+      }
+    },
+    [captureCurrentSnapshot, syncHistoryFlags]
+  );
+
+  const flushPendingHistory = useCallback(() => {
+    if (historyDebounceTimerRef.current) {
+      clearTimeout(historyDebounceTimerRef.current);
+      historyDebounceTimerRef.current = null;
+      const pending = pendingSnapshotOverridesRef.current;
+      pendingSnapshotOverridesRef.current = null;
+      const snapshot = captureCurrentSnapshot(pending);
+      const res = pushHistorySnapshot(
+        historyStackRef.current,
+        historyIndexRef.current,
+        snapshot,
+        80
+      );
+      if (res.changed) {
+        historyStackRef.current = res.stack;
+        historyIndexRef.current = res.index;
+        syncHistoryFlags();
+      }
+    }
+  }, [captureCurrentSnapshot, syncHistoryFlags]);
+
+  const scheduleHistorySnapshot = useCallback(
+    (overrides = null) => {
+      if (isHydratingRef.current) return;
+      pendingSnapshotOverridesRef.current = overrides
+        ? { ...(pendingSnapshotOverridesRef.current || {}), ...overrides }
+        : pendingSnapshotOverridesRef.current;
+      if (historyDebounceTimerRef.current) {
+        clearTimeout(historyDebounceTimerRef.current);
+      }
+      historyDebounceTimerRef.current = setTimeout(() => {
+        historyDebounceTimerRef.current = null;
+        const pending = pendingSnapshotOverridesRef.current;
+        pendingSnapshotOverridesRef.current = null;
+        commitHistorySnapshot(pending);
+      }, 350);
+    },
+    [commitHistorySnapshot]
+  );
+
+  // Alias kompatibel untuk aksi diskret (tombol toolbar, modal blok, hapus blok, dsb.)
+  const recordEditorHistory = useCallback(
+    (overridesOrHtml = null) => {
+      if (isHydratingRef.current) return;
+      // Jika ada pengetikan tertunda sebelumnya, commit dulu agar tidak tergabung dengan aksi tombol baru
+      flushPendingHistory();
+      if (typeof overridesOrHtml === "string") {
+        commitHistorySnapshot({ bodyHtml: overridesOrHtml });
+      } else {
+        commitHistorySnapshot(overridesOrHtml);
+      }
+    },
+    [flushPendingHistory, commitHistorySnapshot]
+  );
+
+  // Helper pembaruan field non-body agar selalu sinkron ke docStateRef + Undo/Redo stack + markDirty
+  const applyDocFieldChange = useCallback(
+    (fieldKey, nextValue, { debounced = false } = {}) => {
+      docStateRef.current = {
+        ...docStateRef.current,
+        [fieldKey]: nextValue,
+      };
+      if (debounced) {
+        scheduleHistorySnapshot({ [fieldKey]: nextValue });
+      } else {
+        recordEditorHistory({ [fieldKey]: nextValue });
+      }
+    },
+    [scheduleHistorySnapshot, recordEditorHistory]
+  );
 
   // Modals
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -789,28 +485,66 @@ export default function LearningContentStudio({
         const lesson = res?.data?.lesson;
         if (!lesson) return;
 
-        setTitle(lesson.title || "");
-        setSlug(lesson.slug || "");
-        setSummary(lesson.summary || "");
-        setSubmoduleTitle(lesson.submoduleTitle || "Materi Utama");
-        setLevel(lesson.difficultyLevel || lesson.level || "BEGINNER");
-        setEstimatedMinutes(
-          lesson.estimatedDuration || lesson.estimatedMinutes || 5
-        );
-        setStatus(lesson.status || (lesson.isPublished ? "PUBLISHED" : "DRAFT"));
-        setModuleId(lesson.moduleId || "");
-        setLearningObjectives(
+        const hydratedTitle = lesson.title || "";
+        const hydratedSummary = lesson.summary || "";
+        const hydratedSubmoduleTitle = lesson.submoduleTitle || "Materi Utama";
+        const hydratedLevel = lesson.difficultyLevel || lesson.level || "BEGINNER";
+        const hydratedMinutes =
+          lesson.estimatedDuration || lesson.estimatedMinutes || 5;
+        const hydratedStatus =
+          lesson.status || (lesson.isPublished ? "PUBLISHED" : "DRAFT");
+        const hydratedObjectives =
           Array.isArray(lesson.learningObjectives) &&
-            lesson.learningObjectives.length > 0
+          lesson.learningObjectives.length > 0
             ? lesson.learningObjectives
-            : ["Memahami konsep utama materi secara terstruktur"]
-        );
+            : ["Memahami konsep utama materi secara terstruktur"];
+        const hydratedReferences = Array.isArray(lesson.references)
+          ? lesson.references
+          : [];
+        const rawMeta =
+          lesson.contentBlocks &&
+          typeof lesson.contentBlocks === "object" &&
+          lesson.contentBlocks.meta &&
+          typeof lesson.contentBlocks.meta === "object"
+            ? lesson.contentBlocks.meta
+            : {};
+        const hydratedMeta = {
+          verifiedAt: rawMeta.verifiedAt || "",
+          reviewedBy: rawMeta.reviewedBy || "Tim Kurikulum Pasar Modal Investpedia",
+          regulatoryBasis: rawMeta.regulatoryBasis || "",
+          bloomLevel: rawMeta.bloomLevel || "C1-C2",
+          ...(rawMeta.curriculumVersion
+            ? { curriculumVersion: rawMeta.curriculumVersion }
+            : {}),
+        };
+
+        setTitle(hydratedTitle);
+        setSlug(lesson.slug || "");
+        setSummary(hydratedSummary);
+        setSubmoduleTitle(hydratedSubmoduleTitle);
+        setLevel(hydratedLevel);
+        setEstimatedMinutes(hydratedMinutes);
+        setStatus(hydratedStatus);
+        setModuleId(lesson.moduleId || "");
+        setLearningObjectives(hydratedObjectives);
         setKeywordsText(
           Array.isArray(lesson.keywords) ? lesson.keywords.join(", ") : ""
         );
-        setReferences(
-          Array.isArray(lesson.references) ? lesson.references : []
-        );
+        setReferences(hydratedReferences);
+        setLessonVersion(lesson.version || 1);
+        setEditorialMeta(hydratedMeta);
+
+        docStateRef.current = {
+          title: hydratedTitle,
+          summary: hydratedSummary,
+          level: hydratedLevel,
+          estimatedMinutes: hydratedMinutes,
+          status: hydratedStatus,
+          submoduleTitle: hydratedSubmoduleTitle,
+          editorialMeta: hydratedMeta,
+          learningObjectives: hydratedObjectives,
+          references: hydratedReferences,
+        };
 
         const rawBlocks = Array.isArray(lesson.contentBlocks?.blocks)
           ? lesson.contentBlocks.blocks
@@ -818,14 +552,24 @@ export default function LearningContentStudio({
             ? lesson.contentBlocks
             : [];
         setContentBlocks(rawBlocks);
+        loadedLessonIdRef.current = lessonId;
 
-        // Set HTML into single unified contentEditable surface
+        // Set HTML into single unified contentEditable surface & inisialisasi baseline snapshot Undo/Redo
         const initialHtml = blocksToEditableHtml(rawBlocks);
+        const baselineSnapshot = createDocumentSnapshot({
+          ...docStateRef.current,
+          bodyHtml: initialHtml,
+        });
         setTimeout(() => {
           if (editorSurfaceRef.current) {
             editorSurfaceRef.current.innerHTML = initialHtml;
           }
-          historyStackRef.current = [initialHtml];
+          if (historyDebounceTimerRef.current) {
+            clearTimeout(historyDebounceTimerRef.current);
+            historyDebounceTimerRef.current = null;
+          }
+          pendingSnapshotOverridesRef.current = null;
+          historyStackRef.current = [baselineSnapshot];
           historyIndexRef.current = 0;
           syncHistoryFlags();
           isHydratingRef.current = false;
@@ -839,14 +583,35 @@ export default function LearningContentStudio({
         setIsLoadingLesson(false);
       }
     },
-    [notify]
+    [notify, syncHistoryFlags]
   );
 
   useEffect(() => {
-    if (selectedLessonId && viewMode === "editor") {
-      loadLessonDetail(selectedLessonId);
+    const prevMode = prevViewModeRef.current;
+    prevViewModeRef.current = viewMode;
+
+    if (viewMode === "library") {
+      loadedLessonIdRef.current = null;
+      return;
     }
-  }, [selectedLessonId, viewMode, loadLessonDetail]);
+
+    if (!selectedLessonId) return;
+
+    if (loadedLessonIdRef.current !== selectedLessonId) {
+      loadLessonDetail(selectedLessonId);
+      return;
+    }
+
+    // Hanya re-hidrasi DOM saat kembali dari Pratinjau -> Editor (bukan saat autosave berjalan)
+    if (prevMode === "preview" && viewMode === "editor" && editorSurfaceRef.current) {
+      const localHtml = blocksToEditableHtml(contentBlocks);
+      isHydratingRef.current = true;
+      editorSurfaceRef.current.innerHTML = localHtml;
+      setTimeout(() => {
+        isHydratingRef.current = false;
+      }, 30);
+    }
+  }, [selectedLessonId, viewMode, loadLessonDetail, contentBlocks]);
 
   // Synchronize contentEditable HTML to contentBlocks when switching to preview or saving
   const readBlocksFromSurface = useCallback(() => {
@@ -869,6 +634,17 @@ export default function LearningContentStudio({
         .filter(Boolean);
       const finalBlocks = blocksToSave || readBlocksFromSurface();
 
+      const cleanMeta = {};
+      if (editorialMeta?.verifiedAt) cleanMeta.verifiedAt = String(editorialMeta.verifiedAt).trim();
+      if (editorialMeta?.reviewedBy) cleanMeta.reviewedBy = String(editorialMeta.reviewedBy).trim();
+      if (editorialMeta?.regulatoryBasis) {
+        cleanMeta.regulatoryBasis = String(editorialMeta.regulatoryBasis).trim();
+      }
+      if (editorialMeta?.bloomLevel) cleanMeta.bloomLevel = String(editorialMeta.bloomLevel).trim();
+      if (editorialMeta?.curriculumVersion) {
+        cleanMeta.curriculumVersion = String(editorialMeta.curriculumVersion).trim();
+      }
+
       return {
         moduleId,
         submoduleTitle: submoduleTitle.trim() || "Materi Utama",
@@ -889,6 +665,7 @@ export default function LearningContentStudio({
         references: references.filter((r) => r && r.title?.trim()),
         contentBlocks: {
           schemaVersion: 1,
+          ...(Object.keys(cleanMeta).length > 0 ? { meta: cleanMeta } : {}),
           blocks: finalBlocks,
         },
         changeSummary: "Pembaruan materi pembelajaran",
@@ -906,6 +683,7 @@ export default function LearningContentStudio({
       learningObjectives,
       keywordsText,
       references,
+      editorialMeta,
       readBlocksFromSurface,
     ]
   );
@@ -922,8 +700,9 @@ export default function LearningContentStudio({
           isAutosave: isAuto,
         });
         const updated = res?.data?.lesson;
-        if (updated && overrideStatus) {
-          setStatus(updated.status);
+        if (updated) {
+          if (overrideStatus) setStatus(updated.status);
+          if (updated.version) setLessonVersion(updated.version);
         }
         setSaveState("saved");
         if (!isAuto) {
@@ -960,6 +739,7 @@ export default function LearningContentStudio({
   useEffect(() => {
     return () => {
       if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+      if (historyDebounceTimerRef.current) clearTimeout(historyDebounceTimerRef.current);
     };
   }, []);
 
@@ -1043,38 +823,95 @@ export default function LearningContentStudio({
     }
   };
 
-  const handleUndo = () => {
-    if (!editorSurfaceRef.current) return;
-    if (historyIndexRef.current > 0) {
-      historyIndexRef.current -= 1;
-      const targetHtml = historyStackRef.current[historyIndexRef.current];
-      editorSurfaceRef.current.innerHTML = targetHtml;
-      syncHistoryFlags();
-      markDirty();
-    } else {
-      restoreSavedSelection();
-      document.execCommand("undo", false, null);
-      markDirty();
-    }
-  };
+  const applyRestoredSnapshot = useCallback(
+    (snapshot) => {
+      if (!snapshot) return;
+      isHydratingRef.current = true;
+      docStateRef.current = {
+        title: snapshot.title,
+        summary: snapshot.summary,
+        level: snapshot.level,
+        estimatedMinutes: snapshot.estimatedMinutes,
+        status: snapshot.status,
+        submoduleTitle: snapshot.submoduleTitle,
+        editorialMeta: snapshot.editorialMeta,
+        learningObjectives: snapshot.learningObjectives,
+        references: snapshot.references,
+      };
+      setTitle(snapshot.title);
+      setSummary(snapshot.summary);
+      setLevel(snapshot.level);
+      setEstimatedMinutes(snapshot.estimatedMinutes);
+      setStatus(snapshot.status);
+      setSubmoduleTitle(snapshot.submoduleTitle);
+      setEditorialMeta(snapshot.editorialMeta);
+      setLearningObjectives(snapshot.learningObjectives);
+      setReferences(snapshot.references);
 
-  const handleRedo = () => {
-    if (!editorSurfaceRef.current) return;
-    if (
-      historyIndexRef.current >= 0 &&
-      historyIndexRef.current < historyStackRef.current.length - 1
-    ) {
-      historyIndexRef.current += 1;
-      const targetHtml = historyStackRef.current[historyIndexRef.current];
-      editorSurfaceRef.current.innerHTML = targetHtml;
+      if (editorSurfaceRef.current) {
+        editorSurfaceRef.current.innerHTML = snapshot.bodyHtml;
+      }
+      setContentBlocks(parseEditableHtmlToBlocks(snapshot.bodyHtml));
+      isHydratingRef.current = false;
       syncHistoryFlags();
       markDirty();
-    } else {
-      restoreSavedSelection();
-      document.execCommand("redo", false, null);
-      markDirty();
-    }
-  };
+    },
+    [syncHistoryFlags, markDirty]
+  );
+
+  const handleUndo = useCallback(() => {
+    flushPendingHistory();
+    const stepped = stepHistoryUndo(
+      historyStackRef.current,
+      historyIndexRef.current
+    );
+    if (!stepped) return;
+    historyIndexRef.current = stepped.index;
+    applyRestoredSnapshot(stepped.snapshot);
+  }, [flushPendingHistory, applyRestoredSnapshot]);
+
+  const handleRedo = useCallback(() => {
+    flushPendingHistory();
+    const stepped = stepHistoryRedo(
+      historyStackRef.current,
+      historyIndexRef.current
+    );
+    if (!stepped) return;
+    historyIndexRef.current = stepped.index;
+    applyRestoredSnapshot(stepped.snapshot);
+  }, [flushPendingHistory, applyRestoredSnapshot]);
+
+  // Global keyboard shortcuts Ctrl+Z / Cmd+Z (Undo) & Ctrl+Y / Ctrl+Shift+Z (Redo) di seluruh fitur editor
+  useEffect(() => {
+    if (viewMode !== "editor") return undefined;
+    const isModalOpen = Boolean(
+      editingWidgetBlock || linkModalOpen || createModalOpen || deleteTarget
+    );
+    if (isModalOpen) return undefined;
+
+    const handleGlobalUndoRedoKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if ((key === "z" && e.shiftKey) || key === "y") {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+
+    window.addEventListener("keydown", handleGlobalUndoRedoKey);
+    return () => window.removeEventListener("keydown", handleGlobalUndoRedoKey);
+  }, [
+    viewMode,
+    editingWidgetBlock,
+    linkModalOpen,
+    createModalOpen,
+    deleteTarget,
+    handleUndo,
+    handleRedo,
+  ]);
 
   const execEditorCommand = (command, value = null) => {
     restoreSavedSelection();
@@ -1152,52 +989,14 @@ export default function LearningContentStudio({
 
     const activeBlock = getActiveTopLevelBlock();
     const activeTag = activeBlock ? activeBlock.tagName.toLowerCase() : "";
-    const activeRawText = activeBlock ? (activeBlock.textContent || "").trim() : "";
 
     if (tagValue === "formula") {
-      const pre = document.createElement("pre");
-      pre.setAttribute("data-block-type", "formula");
-      pre.setAttribute("data-title", "Rumus Perhitungan");
-
-      if (activeBlock && activeTag !== "pre") {
-        // Konversi baris/blok saat ini menjadi Kotak Rumus (gunakan template jika baris masih kosong)
-        pre.textContent =
-          activeRawText ||
-          "[Nama Rasio] = ([Variabel Pembilang] / [Variabel Penyebut]) × 100%\nKeterangan: [Jelaskan variabel atau satuan rumus di sini]";
-        activeBlock.replaceWith(pre);
-      } else {
-        pre.textContent =
-          "[Nama Rasio] = ([Variabel Pembilang] / [Variabel Penyebut]) × 100%\nKeterangan: [Jelaskan variabel atau satuan rumus di sini]";
-        insertBlockNodeAfterCurrentBlock(pre);
-      }
-      setBlockFormatTag("formula");
-      selectAndFocusElement(pre);
-      recordEditorHistory();
-      markDirty();
+      handleInsertStructuredBlock("formula");
       return;
     }
 
     if (tagValue === "callout") {
-      const bq = document.createElement("blockquote");
-      bq.setAttribute("data-block-type", "callout");
-      bq.setAttribute("data-variant", "concept");
-      bq.setAttribute("data-title", "Catatan Penting");
-
-      if (activeBlock && activeTag !== "blockquote") {
-        const cleanBody = activeRawText.replace(/^Catatan Penting:\s*/i, "");
-        bq.innerHTML = `<strong>Catatan Penting:</strong> ${escapeHtml(
-          cleanBody || "[Tulis isi catatan penting di sini]"
-        )}`;
-        activeBlock.replaceWith(bq);
-      } else {
-        bq.innerHTML =
-          "<strong>Catatan Penting:</strong> [Tulis isi catatan penting di sini]";
-        insertBlockNodeAfterCurrentBlock(bq);
-      }
-      setBlockFormatTag("callout");
-      selectAndFocusElement(bq);
-      recordEditorHistory();
-      markDirty();
+      handleInsertStructuredBlock("callout");
       return;
     }
 
@@ -1243,6 +1042,60 @@ export default function LearningContentStudio({
     setBlockFormatTag(tagValue);
     document.execCommand("formatBlock", false, `<${tagValue}>`);
     saveCurrentSelection();
+    recordEditorHistory();
+    markDirty();
+  };
+
+  const handleInsertStructuredBlock = (blockType) => {
+    setBlockInsertMenuOpen(false);
+    const newBlock = createDefaultBlock(blockType);
+    // Buka modal dulu tanpa menyisipkan template kosong ke DOM; saat "Terapkan ke Dokumen"
+    // diklik, blok disisipkan dalam 1 langkah atomik sehingga Undo/Redo bekerja sekali klik.
+    editingWidgetDomNodeRef.current = null;
+    setEditingWidgetBlock(newBlock);
+  };
+
+  const handleSurfaceClick = (e) => {
+    const actionBtn = e.target.closest?.("[data-widget-action]");
+    if (!actionBtn) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const widgetEl = actionBtn.closest?.('[data-structured-block="true"]');
+    if (!widgetEl) return;
+
+    const action = actionBtn.getAttribute("data-widget-action");
+    if (action === "delete") {
+      widgetEl.remove();
+      recordEditorHistory();
+      markDirty();
+      return;
+    }
+
+    if (action === "edit") {
+      const decoded = decodeBlockPayload(widgetEl.getAttribute("data-block-payload"));
+      if (decoded) {
+        editingWidgetDomNodeRef.current = widgetEl;
+        setEditingWidgetBlock(decoded);
+      }
+    }
+  };
+
+  const handleSaveStructuredBlockModal = (updatedBlock) => {
+    const targetNode = editingWidgetDomNodeRef.current;
+    const holder = document.createElement("div");
+    holder.innerHTML = renderStructuredBlockWidgetHtml(updatedBlock);
+    const nextNode = holder.firstElementChild;
+
+    if (targetNode && targetNode.parentNode && nextNode) {
+      targetNode.replaceWith(nextNode);
+    } else if (nextNode) {
+      insertBlockNodeAfterCurrentBlock(nextNode);
+    }
+
+    editingWidgetDomNodeRef.current = null;
+    setEditingWidgetBlock(null);
     recordEditorHistory();
     markDirty();
   };
@@ -1467,13 +1320,12 @@ export default function LearningContentStudio({
           </div>
 
           {isLoadingLibrary ? (
-            <div className="p-6 space-y-3">
-              {[1, 2, 3].map((n) => (
-                <div
-                  key={n}
-                  className="h-14 rounded-xl bg-slate-100 dark:bg-[#181818] animate-pulse"
-                />
-              ))}
+            <div className="p-6">
+              <SectionLoader
+                variant="compact"
+                title="Memuat pustaka materi kurikulum"
+                subtitle="Mengambil daftar kursus, modul, dan status publikasi."
+              />
             </div>
           ) : filteredLessons.length === 0 ? (
             <div className="py-14 px-6 text-center space-y-3">
@@ -1827,13 +1679,23 @@ export default function LearningContentStudio({
   }
 
   // ==========================================================================
-  // SCREEN B: FULL-PAGE PRATINJAU MATERI
+  // SCREEN B: FULL-PAGE PRATINJAU MATERI (1:1 IDENTIK DENGAN HALAMAN PUBLIK)
   // ==========================================================================
   if (viewMode === "preview") {
+    const previewToc = (contentBlocks || [])
+      .filter(
+        (b) => b && b.type === "heading" && Number(b.level || 2) <= 2 && (b.content || b.text)
+      )
+      .map((b, idx) => ({
+        id: b.id || `block-${idx}`,
+        label: b.content || b.text,
+      }));
+    const verifiedDateText = formatPreviewDate(editorialMeta?.verifiedAt);
+
     return (
       <div className="min-h-screen bg-[#F4F6FA] dark:bg-[#080808] py-6 px-4 sm:px-8">
         <div className="max-w-4xl mx-auto space-y-5">
-          <div className="px-5 py-3.5 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] flex items-center justify-between gap-3 shadow-xs">
+          <div className="px-5 py-3.5 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] flex flex-wrap items-center justify-between gap-3 shadow-xs">
             <button
               type="button"
               onClick={() => setViewMode("editor")}
@@ -1852,28 +1714,193 @@ export default function LearningContentStudio({
             </Button>
           </div>
 
-          <article className="rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] p-6 sm:p-10 space-y-6 shadow-xs">
-            <div className="space-y-3 border-b border-slate-200 dark:border-[#222222] pb-6">
+          <article className="rounded-2xl bg-white dark:bg-[#0b111b] border border-slate-200 dark:border-[#243247] p-6 sm:p-10 space-y-6 shadow-xs">
+            <header className="space-y-3.5 border-b border-slate-200 dark:border-[#243247] pb-6">
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                 <LevelBadge level={level} />
                 <span>•</span>
                 <span>{submoduleTitle}</span>
                 <span>•</span>
-                <span>{estimatedMinutes} menit baca</span>
+                <span className="font-mono">{estimatedMinutes} mnt baca</span>
                 <span>•</span>
                 <ReferenceStatusPill status={status} />
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white leading-snug">
                 {title}
               </h1>
+
+              {/* Editorial Trust Strip Ringkas (1:1 Halaman Publik) */}
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border border-emerald-200 dark:border-[#0e4429] bg-emerald-50 dark:bg-[#062c19] text-emerald-800 dark:text-[#34d399] font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {verifiedDateText
+                      ? `Diverifikasi ${verifiedDateText}`
+                      : "Materi Terkurasi"}
+                  </span>
+                </span>
+                {editorialMeta?.regulatoryBasis &&
+                  (references.filter((r) => r?.title?.trim()).length > 0 ? (
+                    <a
+                      href="#preview-referensi-sumber-otoritatif"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        const el = document.getElementById(
+                          "preview-referensi-sumber-otoritatif"
+                        );
+                        if (el) {
+                          el.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }
+                      }}
+                      className="inline-flex items-center px-2.5 py-0.5 rounded-md border border-slate-200 dark:border-[#243247] bg-slate-50 dark:bg-[#0f172a] hover:border-slate-400 dark:hover:border-slate-500 text-slate-700 dark:text-slate-300 font-medium transition-colors cursor-pointer"
+                    >
+                      Acuan: {editorialMeta.regulatoryBasis}
+                    </a>
+                  ) : (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md border border-slate-200 dark:border-[#243247] bg-slate-50 dark:bg-[#0f172a] text-slate-700 dark:text-slate-300 font-medium">
+                      Acuan: {editorialMeta.regulatoryBasis}
+                    </span>
+                  ))}
+              </div>
+
               {summary && (
-                <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                   {summary}
                 </p>
               )}
-            </div>
 
-            <StructuredLessonRenderer contentBlocks={contentBlocks} />
+              {learningObjectives.filter((o) => o?.trim()).length > 0 && (
+                <div className="border-l-2 border-slate-300 dark:border-[#334155] pl-4 py-1 space-y-1.5">
+                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Tujuan Pembelajaran
+                  </div>
+                  <ul className="space-y-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300 list-disc pl-4">
+                    {learningObjectives
+                      .filter((o) => o?.trim())
+                      .map((obj, idx) => (
+                        <li key={idx}>{obj}</li>
+                      ))}
+                  </ul>
+                </div>
+              )}
+
+              {previewToc.length >= 2 && (
+                <div className="pt-1 space-y-2">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-slate-500">
+                    <ListTree className="w-3.5 h-3.5" />
+                    <span>Daftar Bagian Materi</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {previewToc.map((item) => (
+                      <span
+                        key={item.id}
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#243247] bg-slate-50 dark:bg-[#0f172a] text-xs text-slate-700 dark:text-slate-300"
+                      >
+                        {item.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </header>
+
+            <StructuredLessonRenderer
+              contentBlocks={{
+                schemaVersion: 1,
+                meta: editorialMeta,
+                blocks: contentBlocks,
+              }}
+            />
+
+            {references.filter((r) => r?.title?.trim()).length > 0 && (
+              <section
+                id="preview-referensi-sumber-otoritatif"
+                className="pt-5 border-t border-slate-200 dark:border-[#242424] space-y-3 scroll-mt-24"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-[#34d399]" />
+                    <h2 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                      Referensi & Sumber Otoritatif
+                    </h2>
+                  </div>
+                  {editorialMeta?.reviewedBy && (
+                    <span className="text-[11px] text-slate-500">
+                      Kurator: {editorialMeta.reviewedBy}
+                    </span>
+                  )}
+                </div>
+                <ul className="grid grid-cols-1 gap-2.5">
+                  {references
+                    .filter((r) => r?.title?.trim())
+                    .map((ref, idx) => {
+                      const safeHref = getSafeExternalUrl(ref.url);
+                      const tier = PREVIEW_TIER_BADGES[ref.authorityTier] || null;
+                      return (
+                        <li
+                          key={ref.id || idx}
+                          className="p-3.5 rounded-xl border border-slate-200 dark:border-[#243247] bg-slate-50/70 dark:bg-[#0f172a] space-y-1.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {tier && (
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded border text-[10px] font-semibold ${tier.className}`}
+                                >
+                                  {tier.label}
+                                </span>
+                              )}
+                              {ref.documentCode && (
+                                <span className="text-[10px] font-mono text-slate-500">
+                                  {ref.documentCode}
+                                  {ref.publishedYear ? ` (${ref.publishedYear})` : ""}
+                                </span>
+                              )}
+                            </div>
+                            {ref.verifiedAt && (
+                              <span className="text-[10px] font-mono text-slate-400">
+                                Cek: {formatPreviewDate(ref.verifiedAt)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs sm:text-sm">
+                            {safeHref ? (
+                              <a
+                                href={safeHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100 underline underline-offset-4"
+                              >
+                                <span>{ref.title}</span>
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            ) : (
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                {ref.title}
+                              </span>
+                            )}
+                            {ref.source && (
+                              <span className="ml-1.5 text-xs text-slate-500">
+                                ({ref.source})
+                              </span>
+                            )}
+                          </div>
+                          {ref.scopeNote && (
+                            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                              {ref.scopeNote}
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
+                </ul>
+              </section>
+            )}
+
+            <p className="pt-4 border-t border-slate-100 dark:border-[#1e293b] text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              Disclaimer Edukasi: Seluruh materi pembelajaran, ilustrasi numerik, dan studi kasus pada Investpedia disusun untuk meningkatkan literasi pasar modal berdasarkan regulasi dan literatur keuangan resmi, bukan merupakan saran jual/beli saham maupun jasa Penasihat Investasi berizin OJK.
+            </p>
           </article>
         </div>
       </div>
@@ -1909,7 +1936,7 @@ export default function LearningContentStudio({
             <span className="px-2.5 py-1 rounded-full text-xs bg-slate-50 dark:bg-[#161616] border border-slate-200 dark:border-[#262626] inline-flex items-center gap-1.5 text-slate-500">
               {saveState === "saving" ? (
                 <>
-                  <RefreshCw className="w-3.5 h-3.5 text-amber-500 animate-spin" />
+                  <LoadingMark size="xs" />
                   <span>Menyimpan...</span>
                 </>
               ) : saveState === "unsaved" ? (
@@ -1933,7 +1960,9 @@ export default function LearningContentStudio({
             <select
               value={level}
               onChange={(e) => {
-                setLevel(e.target.value);
+                const nextVal = e.target.value;
+                setLevel(nextVal);
+                applyDocFieldChange("level", nextVal);
                 markDirty();
               }}
               aria-label="Tingkat Materi"
@@ -1951,7 +1980,9 @@ export default function LearningContentStudio({
                 max={180}
                 value={estimatedMinutes}
                 onChange={(e) => {
-                  setEstimatedMinutes(e.target.value);
+                  const nextVal = e.target.value;
+                  setEstimatedMinutes(nextVal);
+                  applyDocFieldChange("estimatedMinutes", nextVal, { debounced: true });
                   markDirty();
                 }}
                 className="w-10 font-mono font-semibold text-center bg-transparent focus:outline-none"
@@ -1962,7 +1993,9 @@ export default function LearningContentStudio({
             <select
               value={status}
               onChange={(e) => {
-                setStatus(e.target.value);
+                const nextVal = e.target.value;
+                setStatus(nextVal);
+                applyDocFieldChange("status", nextVal);
                 markDirty();
               }}
               aria-label="Status Publikasi"
@@ -1976,6 +2009,7 @@ export default function LearningContentStudio({
               type="button"
               variant="outline"
               onClick={() => {
+                flushPendingHistory();
                 readBlocksFromSurface();
                 setViewMode("preview");
               }}
@@ -2212,21 +2246,58 @@ export default function LearningContentStudio({
               >
                 <Minus className="w-4 h-4" />
               </button>
+
+              <span className="w-px h-5 bg-slate-200 dark:bg-[#2a2a2a] mx-1" />
+
+              {/* Dropdown Sisipkan Blok EdTech Publik (Callout, Formula, Quote, Mitos vs Fakta, Mini Quiz, Steps, Accordion, Misi Praktik) */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    saveCurrentSelection();
+                  }}
+                  onClick={() => setBlockInsertMenuOpen((prev) => !prev)}
+                  aria-expanded={blockInsertMenuOpen}
+                  className="h-8 px-3 rounded-lg text-xs font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-950 hover:opacity-90 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#f87171] dark:text-[#E5242A]" />
+                  <span>+ Blok EdTech</span>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+
+                {blockInsertMenuOpen && (
+                  <div className="absolute right-0 sm:left-0 mt-1.5 w-64 rounded-xl bg-white dark:bg-[#141414] border border-slate-200 dark:border-[#2a2a2a] shadow-xl p-1.5 z-40 space-y-0.5">
+                    {EDTECH_BLOCK_INSERT_ITEMS.map((item) => (
+                      <button
+                        key={item.type}
+                        type="button"
+                        onClick={() => handleInsertStructuredBlock(item.type)}
+                        className="w-full px-3 py-2 rounded-lg text-left text-xs font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#222222] transition-colors cursor-pointer"
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* ==============================================================
-                ONE CONTINUOUS DOCUMENT PAPER (Judul + Ringkasan + Isi Menyatu!)
+                ONE CONTINUOUS DOCUMENT PAPER (Judul + Trust + Tujuan + Isi + Referensi!)
                 ============================================================== */}
             <div className="px-6 sm:px-14 py-8 sm:py-12">
               <div className="max-w-3xl mx-auto space-y-6">
-                {/* Bagian Atas Kertas: Judul Materi & Ringkasan Pengantar */}
-                <div className="space-y-3 pb-6 border-b border-slate-200 dark:border-[#222222]">
+                {/* Bagian Atas Kertas: Judul Materi, Ringkasan, Trust Strip & Tujuan Pembelajaran */}
+                <div className="space-y-4 pb-6 border-b border-slate-200 dark:border-[#222222]">
                   <textarea
                     ref={titleInputRef}
                     rows={1}
                     value={title}
                     onChange={(e) => {
-                      setTitle(e.target.value);
+                      const nextVal = e.target.value;
+                      setTitle(nextVal);
+                      applyDocFieldChange("title", nextVal, { debounced: true });
                       e.target.style.height = "auto";
                       e.target.style.height = `${e.target.scrollHeight}px`;
                       markDirty();
@@ -2246,7 +2317,9 @@ export default function LearningContentStudio({
                     rows={2}
                     value={summary}
                     onChange={(e) => {
-                      setSummary(e.target.value);
+                      const nextVal = e.target.value;
+                      setSummary(nextVal);
+                      applyDocFieldChange("summary", nextVal, { debounced: true });
                       e.target.style.height = "auto";
                       e.target.style.height = `${e.target.scrollHeight}px`;
                       markDirty();
@@ -2254,40 +2327,52 @@ export default function LearningContentStudio({
                     placeholder="Tuliskan ringkasan pengantar materi (opsional)..."
                     className="w-full text-sm sm:text-base text-slate-500 dark:text-slate-400 bg-transparent focus:outline-none resize-none overflow-hidden leading-relaxed break-words"
                   />
+
+                  <AdminEditorialHeaderMeta
+                    editorialMeta={editorialMeta}
+                    onChangeEditorialMeta={(nextMeta) => {
+                      setEditorialMeta(nextMeta);
+                      applyDocFieldChange("editorialMeta", nextMeta, { debounced: true });
+                      markDirty();
+                    }}
+                    version={lessonVersion}
+                    submoduleTitle={submoduleTitle}
+                    onChangeSubmoduleTitle={(val) => {
+                      setSubmoduleTitle(val);
+                      applyDocFieldChange("submoduleTitle", val, { debounced: true });
+                      markDirty();
+                    }}
+                    learningObjectives={learningObjectives}
+                    onChangeLearningObjectives={(nextObjs) => {
+                      const isListCountChanged = nextObjs.length !== learningObjectives.length;
+                      setLearningObjectives(nextObjs);
+                      applyDocFieldChange("learningObjectives", nextObjs, {
+                        debounced: !isListCountChanged,
+                      });
+                      markDirty();
+                    }}
+                  />
                 </div>
 
                 {/* ============================================================
                     SINGLE CONTINUOUS CONTENTEDITABLE DOCUMENT SURFACE
-                    Semua teks, subjudul, poin, tabel, rumus, dan gambar dapat
-                    diedit langsung dalam 1 aliran dokumen tanpa dipisah-pisah!
+                    Teks mengalir diedit langsung inline; blok EdTech terstruktur
+                    dirender 1:1 publik dengan tombol Edit Blok & Hapus.
                     ============================================================ */}
                 <div
                   ref={editorSurfaceRef}
                   contentEditable
                   suppressContentEditableWarning
+                  onClick={handleSurfaceClick}
                   onInput={() => {
                     saveCurrentSelection();
-                    recordEditorHistory();
+                    scheduleHistorySnapshot();
                     markDirty();
-                  }}
-                  onKeyDown={(e) => {
-                    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
-                      if (e.shiftKey) {
-                        e.preventDefault();
-                        handleRedo();
-                      } else {
-                        e.preventDefault();
-                        handleUndo();
-                      }
-                    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
-                      e.preventDefault();
-                      handleRedo();
-                    }
                   }}
                   onKeyUp={saveCurrentSelection}
                   onMouseUp={saveCurrentSelection}
                   aria-label="Isi dokumen materi pembelajaran"
-                  className="min-h-[560px] focus:outline-none text-base leading-[1.8] text-slate-800 dark:text-slate-200
+                  className="min-h-[420px] focus:outline-none text-base leading-[1.8] text-slate-800 dark:text-slate-200
                     [&_h1]:text-2xl [&_h1]:sm:text-3xl [&_h1]:font-bold [&_h1]:text-slate-900 [&_h1]:dark:text-white [&_h1]:mt-7 [&_h1]:mb-3
                     [&_h2]:text-xl [&_h2]:sm:text-2xl [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:dark:text-white [&_h2]:mt-6 [&_h2]:mb-2.5 [&_h2]:pb-1.5 [&_h2]:border-b [&_h2]:border-slate-200 [&_h2]:dark:border-[#242424]
                     [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-slate-900 [&_h3]:dark:text-white [&_h3]:mt-5 [&_h3]:mb-2
@@ -2304,11 +2389,37 @@ export default function LearningContentStudio({
                     [&_figcaption]:text-xs [&_figcaption]:text-slate-500 [&_figcaption]:mt-2
                     [&_hr]:my-6 [&_hr]:border-slate-200 [&_hr]:dark:border-[#262626]"
                 />
+
+                {/* Bagian Bawah Kertas: Referensi & Sumber Otoritatif (1:1 Posisi Publik) */}
+                <AdminReferencesSection
+                  references={references}
+                  onChangeReferences={(nextRefs) => {
+                    const isListCountChanged = nextRefs.length !== references.length;
+                    setReferences(nextRefs);
+                    applyDocFieldChange("references", nextRefs, {
+                      debounced: !isListCountChanged,
+                    });
+                    markDirty();
+                  }}
+                  reviewedBy={editorialMeta?.reviewedBy}
+                />
               </div>
             </div>
           </div>
         )}
       </main>
+
+      {/* Modal Editor Blok EdTech Terstruktur */}
+      {editingWidgetBlock && (
+        <AdminStructuredBlockModal
+          block={editingWidgetBlock}
+          onSave={handleSaveStructuredBlockModal}
+          onClose={() => {
+            editingWidgetDomNodeRef.current = null;
+            setEditingWidgetBlock(null);
+          }}
+        />
+      )}
 
       {/* Modal Sematkan Link */}
       {linkModalOpen && (

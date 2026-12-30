@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { learningApi } from "../services/apiClient";
 import {
   computeCurriculumStats,
   findLessonContextBySlug,
   getEffectiveLessonStatus,
-  getEffectiveModuleStatus,
   getRecommendedNextLesson,
 } from "../utils/learningHelpers";
 
@@ -24,6 +23,7 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
 
   const [isUpdatingProgress, setIsUpdatingProgress] = useState(false);
   const [progressFeedback, setProgressFeedback] = useState(null);
+  const completingLessonIdsRef = useRef(new Set());
 
   const [notesState, setNotesState] = useState([]);
   const [allNotesState, setAllNotesState] = useState([]);
@@ -76,9 +76,9 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
     };
   }, [catalogNonce, isAuthenticated]);
 
-  // 2. Muat isi materi lengkap HANYA jika user sudah login
+  // 2. Muat isi materi lengkap (untuk user login maupun Pratinjau Gratis lesson pertama tiap level)
   useEffect(() => {
-    if (!activeLessonSlug || !isAuthenticated) return undefined;
+    if (!activeLessonSlug) return undefined;
 
     const controller = new AbortController();
     let cancelled = false;
@@ -96,8 +96,8 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
           const loaded = res?.data?.lesson || null;
           setLessonDetailState(loaded);
 
-          // Sinkronkan status sesi belajar (IN_PROGRESS / COMPLETED) ke state katalog
-          if (loaded?.id && loaded?.progressStatus) {
+          // Sinkronkan status sesi belajar (IN_PROGRESS / COMPLETED) ke state katalog (khusus user login)
+          if (isAuthenticated && loaded?.id && loaded?.progressStatus) {
             setCourses((prev) =>
               prev.map((course) => ({
                 ...course,
@@ -119,8 +119,11 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
         setLessonErrorState(
           err.message || "Materi pembelajaran tidak ditemukan atau gagal dimuat."
         );
+        const resolvedCode =
+          err.code ||
+          (err.status === 401 ? "AUTH_REQUIRED_LESSON" : null);
         setLessonErrorMeta({
-          code: err.code || null,
+          code: resolvedCode,
           details: err.payload?.error?.details || null,
         });
       } finally {
@@ -137,7 +140,7 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
     };
   }, [activeLessonSlug, lessonNonce, isAuthenticated]);
 
-  const canReadLesson = Boolean(activeLessonSlug && isAuthenticated);
+  const canReadLesson = Boolean(activeLessonSlug);
   const lessonDetail = canReadLesson ? lessonDetailState : null;
   const isLoadingLesson = canReadLesson ? isLoadingLessonState : false;
   const lessonError = canReadLesson ? lessonErrorState : null;
@@ -254,121 +257,86 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
     [courses, activeLessonSlug, isAuthenticated]
   );
 
-  // 6. Toggle status selesai baca materi ke database (khusus user login)
-  const toggleLessonCompleted = useCallback(
+  // 6. Catat penyelesaian materi secara otomatis setelah user menggulir sampai bawah & mengisi uji pemahaman singkat
+  const completeLessonAutomatically = useCallback(
     async (targetLesson = lessonDetail) => {
       const targetId = targetLesson?.id;
-      if (!isAuthenticated || !targetId || isUpdatingProgress) return false;
+      if (!isAuthenticated || !targetId) return false;
 
       const currentStatus = getEffectiveLessonStatus(
         targetLesson,
         true,
         EMPTY_PROGRESS_MAP
       );
-      const nextStatus = currentStatus === "COMPLETED" ? "IN_PROGRESS" : "COMPLETED";
-      const nextPercent = nextStatus === "COMPLETED" ? 100 : 50;
+      if (currentStatus === "COMPLETED" || completingLessonIdsRef.current.has(targetId)) {
+        return false;
+      }
+
+      completingLessonIdsRef.current.add(targetId);
 
       try {
         setIsUpdatingProgress(true);
         setProgressFeedback(null);
 
-        await learningApi.updateLessonProgress(targetId, {
-          status: nextStatus,
-          progressPercent: nextPercent,
-        });
+        await learningApi.updateLessonProgress(
+          targetId,
+          {
+            status: "COMPLETED",
+            progressPercent: 100,
+          },
+          { loading: false }
+        );
 
         setCourses((prev) =>
           prev.map((course) => ({
             ...course,
-            modules: (course.modules || []).map((mod) => ({
-              ...mod,
-              lessons: (mod.lessons || []).map((les) =>
+            modules: (course.modules || []).map((mod) => {
+              const updatedLessons = (mod.lessons || []).map((les) =>
                 les.id === targetId
-                  ? { ...les, progressStatus: nextStatus }
+                  ? { ...les, progressStatus: "COMPLETED" }
                   : les
-              ),
-            })),
+              );
+              const allDone =
+                updatedLessons.length > 0 &&
+                updatedLessons.every((l) => l.progressStatus === "COMPLETED");
+              return {
+                ...mod,
+                lessons: updatedLessons,
+                ...(mod.id === targetLesson.moduleId && allDone
+                  ? {
+                      lessonsCompleted: true,
+                      isQuizUnlocked: Number(mod.quizCount || 0) > 0,
+                    }
+                  : {}),
+              };
+            }),
           }))
         );
 
         if (activeLessonId === targetId) {
           setLessonDetailState((prev) =>
-            prev ? { ...prev, progressStatus: nextStatus } : prev
+            prev ? { ...prev, progressStatus: "COMPLETED" } : prev
           );
         }
 
         setProgressFeedback({
           type: "success",
-          message:
-            nextStatus === "COMPLETED"
-              ? "Materi ditandai selesai dibaca."
-              : "Status baca dikembalikan ke sedang dipelajari.",
+          message: "Materi selesai dipelajari secara otomatis. Progres belajar Anda telah tersimpan.",
         });
         reloadCatalog();
         return true;
       } catch (err) {
         setProgressFeedback({
           type: "error",
-          message: err.message || "Gagal memperbarui status selesai baca.",
+          message: err.message || "Gagal menyimpan progres penyelesaian materi.",
         });
         return false;
       } finally {
+        completingLessonIdsRef.current.delete(targetId);
         setIsUpdatingProgress(false);
       }
     },
-    [lessonDetail, activeLessonId, isAuthenticated, isUpdatingProgress, reloadCatalog]
-  );
-
-  // 7. Toggle status selesai baca seluruh modul ke database (khusus user login)
-  const toggleModuleCompleted = useCallback(
-    async (mod) => {
-      if (!isAuthenticated || !mod?.id || isUpdatingProgress) return false;
-      const currentModStatus = getEffectiveModuleStatus(
-        mod,
-        true,
-        EMPTY_PROGRESS_MAP
-      );
-      const nextCompleted = currentModStatus !== "COMPLETED";
-      const nextLessonStatus = nextCompleted ? "COMPLETED" : "IN_PROGRESS";
-
-      try {
-        setIsUpdatingProgress(true);
-        setProgressFeedback(null);
-
-        await learningApi.updateModuleProgress(mod.id, {
-          completed: nextCompleted,
-        });
-
-        setCourses((prev) =>
-          prev.map((course) => ({
-            ...course,
-            modules: (course.modules || []).map((m) =>
-              m.id === mod.id
-                ? {
-                    ...m,
-                    isCompleted: nextCompleted,
-                    lessons: (m.lessons || []).map((les) => ({
-                      ...les,
-                      progressStatus: nextLessonStatus,
-                    })),
-                  }
-                : m
-            ),
-          }))
-        );
-        reloadCatalog();
-        return true;
-      } catch (err) {
-        setProgressFeedback({
-          type: "error",
-          message: err.message || "Gagal memperbarui progres modul.",
-        });
-        return false;
-      } finally {
-        setIsUpdatingProgress(false);
-      }
-    },
-    [isAuthenticated, isUpdatingProgress, reloadCatalog]
+    [lessonDetail, activeLessonId, isAuthenticated, reloadCatalog]
   );
 
   // 8. CRUD Catatan Belajar ke database (khusus user login)
@@ -470,8 +438,7 @@ export function useLearningCurriculum({ activeLessonSlug, isAuthenticated }) {
     guestProgressMap: EMPTY_PROGRESS_MAP,
     isUpdatingProgress,
     progressFeedback,
-    toggleLessonCompleted,
-    toggleModuleCompleted,
+    completeLessonAutomatically,
     notes,
     allNotes,
     isLoadingAllNotes,

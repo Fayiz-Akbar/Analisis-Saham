@@ -63,8 +63,6 @@ export default function LearningRoadmapView({
   error,
   onRetry,
   onOpenLesson,
-  onToggleModuleCompleted,
-  isUpdatingProgress,
   recommendedLesson,
   onRequestLogin,
   embedded = false,
@@ -388,38 +386,24 @@ export default function LearningRoadmapView({
                   return (
                     <div key={mod.id} className={!isModuleUnlocked ? "opacity-75" : ""}>
                       <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3.5 hover:bg-slate-50/90 dark:hover:bg-[#141414] transition-colors">
-                        {isAuthenticated ? (
-                          <button
-                            type="button"
-                            disabled={isUpdatingProgress || !isModuleUnlocked}
-                            onClick={() => onToggleModuleCompleted(mod)}
-                            aria-label={
-                              !isModuleUnlocked
-                                ? `${mod.title} terkunci`
-                                : modStatus === "COMPLETED"
-                                  ? `Batalkan tanda selesai ${mod.title}`
-                                  : `Tandai selesai ${mod.title}`
-                            }
-                            title={
-                              !isModuleUnlocked
+                        <span
+                          className="w-7 h-10 flex items-center justify-center shrink-0"
+                          title={
+                            !isAuthenticated
+                              ? "Masuk akun untuk mulai belajar"
+                              : !isModuleUnlocked
                                 ? mod.lockReason ||
                                   "Selesaikan modul sebelumnya dan lulus kuis minimal 75%"
                                 : modStatus === "COMPLETED"
-                                  ? "Selesai dibaca (klik untuk ubah)"
-                                  : "Tandai selesai dibaca"
-                            }
-                            className="w-10 h-10 -ml-1.5 rounded-lg flex items-center justify-center shrink-0 hover:bg-slate-100 dark:hover:bg-[#162033] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
-                          >
-                            <StatusMarker
-                              status={modStatus}
-                              locked={!isModuleUnlocked}
-                            />
-                          </button>
-                        ) : (
-                          <span className="w-7 h-10 flex items-center justify-center shrink-0">
-                            <StatusMarker status="NOT_STARTED" locked={true} />
-                          </span>
-                        )}
+                                  ? "Seluruh materi modul telah selesai dibaca"
+                                  : "Buka materi dan baca hingga selesai"
+                          }
+                        >
+                          <StatusMarker
+                            status={isAuthenticated ? modStatus : "NOT_STARTED"}
+                            locked={!isAuthenticated || !isModuleUnlocked}
+                          />
+                        </span>
 
                         {targetLesson && isModuleUnlocked ? (
                           <a

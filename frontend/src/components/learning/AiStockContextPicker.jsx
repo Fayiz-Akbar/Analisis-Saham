@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Loader2, Plus, Search, X } from "lucide-react";
+import { Check, Plus, Search, X } from "lucide-react";
 import { stocksApi } from "@/services/apiClient";
+import { LoadingMark } from "@/components/ui/InvestpediaLoader";
 
 /**
  * Pencarian & Penambahan Emiten Konteks untuk AI Assistant (maks. 4 saham per percakapan).
@@ -176,10 +177,9 @@ export default function AiStockContextPicker({
           }`}
         />
         {isSearching ? (
-          <Loader2
-            className="w-3.5 h-3.5 text-slate-400 animate-spin absolute right-2.5"
-            aria-hidden="true"
-          />
+          <span className="absolute right-2.5 flex items-center pointer-events-none">
+            <LoadingMark size="xs" />
+          </span>
         ) : query ? (
           <button
             type="button"

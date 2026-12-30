@@ -13,6 +13,7 @@ import QuizResultCard from "../QuizResultCard";
 import QuizHeaderBar from "./QuizHeaderBar";
 import QuizNavigatorSidebar from "./QuizNavigatorSidebar";
 import QuizQuestionCanvas from "./QuizQuestionCanvas";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 
 const formatAttemptDate = (iso) => {
   if (!iso) return "";
@@ -159,30 +160,13 @@ export default function ModuleQuizPage({
       <main className="flex-1 w-full">
         {/* State 1: Memuat soal */}
         {isLoadingQuiz && (
-          <div
-            className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 animate-pulse"
-            aria-busy="true"
-            aria-label="Memuat soal evaluasi modul"
-          >
-            <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-8 space-y-6">
-              <div className="h-5 w-32 rounded bg-slate-200 dark:bg-[#1e293b]" />
-              <div className="space-y-2.5">
-                <div className="h-7 w-full rounded bg-slate-200 dark:bg-[#1e293b]" />
-                <div className="h-7 w-4/5 rounded bg-slate-200 dark:bg-[#1e293b]" />
-              </div>
-              <div className="space-y-3 pt-2">
-                {[0, 1, 2, 3].map((item) => (
-                  <div
-                    key={item}
-                    className="h-16 rounded-xl bg-slate-100 dark:bg-[#162033] border border-slate-200/70 dark:border-[#243247]"
-                  />
-                ))}
-              </div>
-            </div>
-            <div className="lg:col-span-4 space-y-4">
-              <div className="h-48 rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247]" />
-              <div className="h-44 rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247]" />
-            </div>
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+            <SectionLoader
+              variant="card"
+              title="Memuat soal evaluasi modul"
+              subtitle="Menyiapkan lembar soal dan navigator pengerjaan."
+              minHeight="min-h-[300px]"
+            />
           </div>
         )}
 
@@ -191,7 +175,8 @@ export default function ModuleQuizPage({
           <div className="max-w-lg mx-auto px-4 py-16">
             <div className="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] p-7 sm:p-8 text-center space-y-5">
               <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-[#162033] border border-slate-200 dark:border-[#243247] flex items-center justify-center mx-auto">
-                {quizErrorCode === "MODULE_LOCKED" ? (
+                {quizErrorCode === "MODULE_LOCKED" ||
+                quizErrorCode === "QUIZ_LOCKED_LESSONS_INCOMPLETE" ? (
                   <Lock className="w-5 h-5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                 ) : (
                   <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
@@ -200,9 +185,11 @@ export default function ModuleQuizPage({
 
               <div className="space-y-2">
                 <h2 className="text-lg font-bold text-slate-950 dark:text-white">
-                  {quizErrorCode === "MODULE_LOCKED"
-                    ? "Evaluasi Modul Belum Terbuka"
-                    : "Gagal Memuat Evaluasi Kuis"}
+                  {quizErrorCode === "QUIZ_LOCKED_LESSONS_INCOMPLETE"
+                    ? "Selesaikan Materi Modul Terlebih Dahulu"
+                    : quizErrorCode === "MODULE_LOCKED"
+                      ? "Evaluasi Modul Belum Terbuka"
+                      : "Gagal Memuat Evaluasi Kuis"}
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                   {quizError}
@@ -211,11 +198,30 @@ export default function ModuleQuizPage({
 
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                 {(() => {
+                  const incompleteSlug =
+                    quizLockDetails?.firstIncompleteLessonSlug || null;
                   const prereqSlug =
                     quizLockDetails?.prerequisiteModule?.firstLessonSlug ||
                     quizLockDetails?.prerequisiteModule?.slug ||
                     quizLockDetails?.prerequisiteFirstLessonSlug ||
                     null;
+
+                  if (
+                    quizErrorCode === "QUIZ_LOCKED_LESSONS_INCOMPLETE" &&
+                    incompleteSlug &&
+                    onOpenPrerequisiteModule
+                  ) {
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPrerequisiteModule(incompleteSlug)}
+                        className="min-h-[42px] px-4 rounded-xl bg-[#e3252f] hover:bg-[#c91f28] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <BookOpen className="w-4 h-4" aria-hidden="true" />
+                        <span>Baca Materi Sekarang</span>
+                      </button>
+                    );
+                  }
 
                   if (
                     quizErrorCode === "MODULE_LOCKED" &&

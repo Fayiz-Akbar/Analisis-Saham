@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LoadingMark } from "@/components/ui/InvestpediaLoader";
 import { useAuth } from "../../context/AuthContext";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -682,13 +683,16 @@ export default function AdminLoginPage({
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full h-11 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 active:bg-slate-950 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 dark:active:bg-zinc-300 transition-colors cursor-pointer"
+                  className="w-full h-11 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 active:bg-slate-950 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 dark:active:bg-zinc-300 transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
                 >
-                  {isSubmitting
-                    ? "Memproses..."
-                    : mode === "register"
-                      ? "Daftar Akun"
-                      : "Masuk"}
+                  {isSubmitting ? <LoadingMark size="xs" className="text-current" /> : null}
+                  <span>
+                    {isSubmitting
+                      ? "Memproses..."
+                      : mode === "register"
+                        ? "Daftar Akun"
+                        : "Masuk"}
+                  </span>
                 </Button>
               </div>
 

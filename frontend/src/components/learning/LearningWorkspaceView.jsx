@@ -22,6 +22,7 @@ import {
   InvestMascotIllustration,
   ModuleProgressOrbit,
 } from "../edusim/EduSimAssets";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import {
   LEVEL_DETAILS,
   LEVEL_ORDER,
@@ -51,14 +52,11 @@ export default function LearningWorkspaceView({
   error,
   onRetry,
   onOpenLesson,
-  onToggleModuleCompleted,
-  isUpdatingProgress,
   recommendedLesson,
   allNotes,
   isLoadingAllNotes,
   onDeleteNoteGlobal,
   onOpenTutor,
-  onOpenQuiz = null,
   onBackToLanding = null,
 }) {
   const [activeSection, setActiveSection] = useState("beranda");
@@ -101,11 +99,6 @@ export default function LearningWorkspaceView({
           ) ||
           mod.estimatedMinutes ||
           5;
-        const nextLesson =
-          lessons.find(
-            (l) => getEffectiveLessonStatus(l, true, {}) !== "COMPLETED"
-          ) || lessons[0];
-
         const passingThreshold = Number(
           mod.passingThreshold || PASSING_SCORE_THRESHOLD
         );
@@ -117,6 +110,13 @@ export default function LearningWorkspaceView({
               (mod.bestQuizScore !== null &&
                 mod.bestQuizScore !== undefined &&
                 Number(mod.bestQuizScore) >= passingThreshold);
+
+        const firstIncompleteLesson = lessons.find(
+          (l) => getEffectiveLessonStatus(l, true, {}) !== "COMPLETED"
+        );
+        const nextLesson =
+          firstIncompleteLesson ||
+          (!quizPassed && mod.quizCount > 0 ? lessons[lessons.length - 1] : lessons[0]);
 
         items.push({
           ...mod,
@@ -286,16 +286,6 @@ export default function LearningWorkspaceView({
             >
               Detail Modul
             </button>
-            {mod.quizCount > 0 && onOpenQuiz && !mod.isLocked && (
-              <button
-                type="button"
-                onClick={() => onOpenQuiz(mod.id)}
-                className="edusim-btn-secondary min-h-[40px] px-3.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <FileQuestion className="w-3.5 h-3.5 text-[#E3252F]" aria-hidden="true" />
-                <span>Kuis</span>
-              </button>
-            )}
           </div>
         </div>
       </article>
@@ -405,7 +395,12 @@ export default function LearningWorkspaceView({
 
               {/* Kartu Utama LANGKAH BERIKUTNYA (3-Zona Horizontal sesuai referensi) */}
               {isLoading ? (
-                <div className="edusim-paper h-48 animate-pulse" />
+                <SectionLoader
+                  variant="edusim"
+                  title="Memuat rekomendasi langkah berikutnya"
+                  subtitle="Menghitung progres kurikulum Anda."
+                  minHeight="min-h-[180px]"
+                />
               ) : nextStepModule ? (
                 <section
                   aria-label="Langkah belajar berikutnya"
@@ -456,16 +451,6 @@ export default function LearningWorkspaceView({
                       <span>Lanjutkan Belajar</span>
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />
                     </button>
-
-                    {nextStepModule.quizCount > 0 && onOpenQuiz && !nextStepModule.isLocked && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenQuiz(nextStepModule.id)}
-                        className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:text-white cursor-pointer py-1"
-                      >
-                        Langsung kerjakan kuis
-                      </button>
-                    )}
                   </div>
                 </section>
               ) : null}
@@ -603,11 +588,11 @@ export default function LearningWorkspaceView({
                 </div>
 
                 {isLoading ? (
-                  <div className="space-y-3">
-                    {[1, 2].map((n) => (
-                      <div key={n} className="edusim-paper h-28 animate-pulse" />
-                    ))}
-                  </div>
+                  <SectionLoader
+                    variant="edusim"
+                    title="Memuat modul rekomendasi"
+                    minHeight="min-h-[160px]"
+                  />
                 ) : (
                   <div className="space-y-3">
                     {recommendedModules.map((mod) => renderModuleRowCard(mod))}
@@ -693,31 +678,21 @@ export default function LearningWorkspaceView({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          disabled={isUpdatingProgress || mod.isLocked}
-                          onClick={() => onToggleModuleCompleted(mod)}
-                          className={`min-h-[38px] px-3 rounded-[6px] border-[1.5px] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 ${
-                            mod.isLocked
-                              ? "bg-slate-100 dark:bg-[#162033] border-slate-300 dark:border-[#243247] text-slate-400 cursor-not-allowed"
-                              : mod.status === "COMPLETED"
-                                ? "bg-emerald-50 border-emerald-600 text-emerald-800 dark:bg-[#062c19] dark:border-[#34d399] dark:text-[#34d399] cursor-pointer"
-                                : "edusim-btn-secondary cursor-pointer"
-                          }`}
-                        >
-                          {mod.isLocked ? (
-                            <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                          ) : (
+                        {!mod.isLocked && mod.status === "COMPLETED" && mod.quizPassed && (
+                          <span className="min-h-[38px] px-3 rounded-[6px] border border-emerald-200 dark:border-[#0e4429] bg-emerald-50 dark:bg-[#062c19] text-emerald-700 dark:text-[#34d399] text-xs font-bold inline-flex items-center gap-1.5">
                             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          )}
-                          <span>
-                            {mod.isLocked
-                              ? "Terkunci"
-                              : mod.status === "COMPLETED"
-                                ? "Selesai"
-                                : "Tandai Selesai"}
+                            <span>Tuntas</span>
                           </span>
-                        </button>
+                        )}
+                        {!mod.isLocked &&
+                          mod.status === "COMPLETED" &&
+                          mod.quizCount > 0 &&
+                          !mod.quizPassed && (
+                            <span className="min-h-[38px] px-3 rounded-[6px] border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5">
+                              <FileQuestion className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Siap Kuis</span>
+                            </span>
+                          )}
                         <button
                           type="button"
                           disabled={mod.isLocked}
@@ -840,8 +815,6 @@ export default function LearningWorkspaceView({
               error={error}
               onRetry={onRetry}
               onOpenLesson={onOpenLesson}
-              onToggleModuleCompleted={onToggleModuleCompleted}
-              isUpdatingProgress={isUpdatingProgress}
               recommendedLesson={recommendedLesson}
             />
           )}
@@ -861,11 +834,11 @@ export default function LearningWorkspaceView({
               </div>
 
               {isLoadingAllNotes ? (
-                <div className="space-y-3">
-                  {[1, 2].map((n) => (
-                    <div key={n} className="h-24 edusim-paper animate-pulse" />
-                  ))}
-                </div>
+                <SectionLoader
+                  variant="edusim"
+                  title="Memuat catatan belajar"
+                  minHeight="min-h-[160px]"
+                />
               ) : allNotes.length === 0 ? (
                 <div className="edusim-paper p-8 text-center space-y-3">
                   <NotebookPen

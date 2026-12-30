@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { adminApi } from "../../services/apiClient";
+import { SectionLoader } from "@/components/ui/InvestpediaLoader";
 import { LEVEL_META, LevelBadge } from "./adminConstants";
 
 const EMPTY_QUIZ_FORM = {
@@ -1119,14 +1120,12 @@ export default function AdminQuizManagement({
           DAFTAR GRUP MODUL & MATERI (ACCORDION CARDS + TIER-1 PAGINATION)
           ==================================================================== */}
       {isLoadingQuizzes ? (
-        <div className="space-y-4">
-          {[1, 2, 3].map((idx) => (
-            <div
-              key={idx}
-              className="h-28 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] animate-pulse p-5"
-            />
-          ))}
-        </div>
+        <SectionLoader
+          variant="card"
+          title="Memuat bank soal kuis"
+          subtitle="Mengambil daftar grup modul dan pertanyaan evaluasi."
+          minHeight="min-h-[240px]"
+        />
       ) : paginatedModuleGroups.length === 0 ? (
         <div className="py-14 px-6 rounded-2xl bg-white dark:bg-[#101010] border border-slate-200 dark:border-[#242424] text-center space-y-3">
           <p className="text-sm font-semibold text-slate-900 dark:text-slate-200">

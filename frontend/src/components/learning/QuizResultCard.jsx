@@ -98,7 +98,7 @@ export default function QuizResultCard({
 
       {passed && quizResult.currentModuleLessonsCompleted === false && (
         <div className="px-3.5 py-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-          Nilai kuis sudah memenuhi syarat minimal {threshold}%. Tandai seluruh materi modul selesai dibaca untuk membuka modul berikutnya.
+          Nilai kuis sudah memenuhi syarat minimal {threshold}%. Selesaikan seluruh materi modul hingga akhir halaman untuk membuka modul berikutnya.
         </div>
       )}
 

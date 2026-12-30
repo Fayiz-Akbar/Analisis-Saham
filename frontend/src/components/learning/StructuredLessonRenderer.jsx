@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import {
   AlertTriangle,
+  ArrowUpRight,
   BookOpen,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Compass,
   Copy,
   ExternalLink,
   FileText,
@@ -286,7 +288,13 @@ function CodeBlockRenderer({ block }) {
   );
 }
 
-function InteractiveQuizBlockRenderer({ block }) {
+function InteractiveQuizBlockRenderer({
+  block,
+  blockKey,
+  domId,
+  isCompleted = false,
+  onCompleted = null,
+}) {
   const [selectedAnswer, setSelectedAnswer] = useState("");
   const [shortInput, setShortInput] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -326,12 +334,42 @@ function InteractiveQuizBlockRenderer({ block }) {
             { key: "D", text: "Pilihan D" },
           ];
 
+  const handleSubmitCheck = () => {
+    if (!userValue) return;
+    setIsSubmitted(true);
+    if (onCompleted && blockKey) {
+      onCompleted(blockKey, { isCorrect });
+    }
+  };
+
   return (
-    <div className="my-5 p-5 rounded-xl bg-slate-50 dark:bg-[#0f172a] border border-slate-200 dark:border-[#243247] space-y-4">
-      <div className="flex items-center justify-between gap-2">
+    <div
+      id={domId}
+      className={`my-5 p-5 rounded-xl bg-slate-50 dark:bg-[#0f172a] border space-y-4 scroll-mt-24 ${
+        isCompleted
+          ? "border-emerald-300 dark:border-[#0e4429]"
+          : "border-slate-200 dark:border-[#243247]"
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
-          <HelpCircle className="w-4 h-4 text-[#e3252f]" />
+          {isCompleted ? (
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-[#34d399]" />
+          ) : (
+            <HelpCircle className="w-4 h-4 text-[#e3252f]" />
+          )}
           <span>Uji Pemahaman Singkat</span>
+          {onCompleted && (
+            <span
+              className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${
+                isCompleted
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399]"
+                  : "bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/50 dark:border-amber-800/60 dark:text-amber-300"
+              }`}
+            >
+              {isCompleted ? "Terisi" : "Wajib Diisi"}
+            </span>
+          )}
         </div>
         {block.indicatorConcept && (
           <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-white dark:bg-[#162033] border border-slate-200 dark:border-[#243247] text-slate-600 dark:text-slate-400">
@@ -408,7 +446,7 @@ function InteractiveQuizBlockRenderer({ block }) {
           <button
             type="button"
             disabled={!userValue}
-            onClick={() => setIsSubmitted(true)}
+            onClick={handleSubmitCheck}
             className="h-9 px-4 rounded-lg text-xs font-semibold bg-slate-900 text-white dark:bg-white dark:text-slate-950 disabled:opacity-40 cursor-pointer"
           >
             Periksa Jawaban
@@ -503,6 +541,9 @@ export default function StructuredLessonRenderer({
   blocks: blocksProp,
   contentBody = "",
   onSelectRelatedSlug,
+  onNavigateAppTarget = null,
+  completedInteractiveQuizIds = null,
+  onInteractiveQuizCompleted = null,
 }) {
   const rawInput = contentBlocks ?? blocksProp;
   const blocks =
@@ -615,9 +656,16 @@ export default function StructuredLessonRenderer({
                 key={key}
                 className={`my-4 p-4 rounded-xl border ${meta.container} space-y-1.5`}
               >
-                <div className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wider ${meta.titleColor}`}>
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{block.title || meta.label}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wider ${meta.titleColor}`}>
+                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{block.title || meta.label}</span>
+                  </div>
+                  {block.sourceLabel && (
+                    <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                      Sumber: {block.sourceLabel}
+                    </span>
+                  )}
                 </div>
                 <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed pl-6">
                   {renderRichInlineText(textBody)}
@@ -632,10 +680,15 @@ export default function StructuredLessonRenderer({
                 key={key}
                 className="my-5 p-5 rounded-xl bg-slate-50 dark:bg-[#0b111b] border border-slate-200 dark:border-[#243247] text-slate-900 dark:text-slate-100 space-y-3"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     {block.title || "Rumus Perhitungan"}
                   </span>
+                  {block.sourceLabel && (
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white dark:bg-[#141720] border border-slate-200 dark:border-[#243247] text-slate-500 dark:text-slate-400">
+                      {block.sourceLabel}
+                    </span>
+                  )}
                 </div>
                 <div className="p-3.5 rounded-lg bg-white dark:bg-[#141720] border border-slate-200/90 dark:border-[#262b38] text-center overflow-x-auto">
                   <pre className="font-mono font-semibold text-xs sm:text-sm text-slate-900 dark:text-white tracking-wide whitespace-pre-wrap">
@@ -694,10 +747,15 @@ export default function StructuredLessonRenderer({
                     </tbody>
                   </table>
                 </div>
-                {block.caption && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-                    {block.caption}
-                  </p>
+                {(block.caption || block.sourceLabel) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 px-1">
+                    {block.caption && <span>{block.caption}</span>}
+                    {block.sourceLabel && (
+                      <span className="font-mono text-[11px] ml-auto">
+                        Sumber: {block.sourceLabel}
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
             );
@@ -851,7 +909,16 @@ export default function StructuredLessonRenderer({
             );
 
           case "interactive_quiz":
-            return <InteractiveQuizBlockRenderer key={key} block={block} />;
+            return (
+              <InteractiveQuizBlockRenderer
+                key={key}
+                block={block}
+                blockKey={key}
+                domId={`interactive-quiz-${key}`}
+                isCompleted={Boolean(completedInteractiveQuizIds?.[key])}
+                onCompleted={onInteractiveQuizCompleted}
+              />
+            );
 
           case "accordion":
             return <AccordionBlockRenderer key={key} block={block} />;
@@ -926,6 +993,119 @@ export default function StructuredLessonRenderer({
                 </div>
               </div>
             );
+
+          case "myth_vs_fact": {
+            const items = Array.isArray(block.items) ? block.items : [];
+            if (items.length === 0) return null;
+            return (
+              <div
+                key={key}
+                className="my-5 rounded-xl border border-slate-200 dark:border-[#243247] bg-slate-50/70 dark:bg-[#0f172a] overflow-hidden"
+              >
+                <div className="px-4 py-2.5 border-b border-slate-200 dark:border-[#243247] flex items-center justify-between gap-2 bg-slate-100/70 dark:bg-[#131d31]">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                    {block.title || "Mitos vs Fakta Pasar Modal"}
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                    Klarifikasi Konsep
+                  </span>
+                </div>
+                <div className="divide-y divide-slate-200 dark:divide-[#243247]">
+                  {items.map((item, mIdx) => (
+                    <div
+                      key={mIdx}
+                      className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-[#243247]"
+                    >
+                      <div className="p-4 bg-rose-50/40 dark:bg-[#220c10]/35 space-y-1.5 min-w-0">
+                        <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-rose-700 dark:text-[#f87171]">
+                          <XCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>Mitos Umum</span>
+                        </div>
+                        <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                          {renderRichInlineText(item.myth)}
+                        </p>
+                      </div>
+                      <div className="p-4 bg-emerald-50/40 dark:bg-[#062c19]/35 space-y-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-[#34d399]">
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>Fakta Resmi</span>
+                          </span>
+                          {item.sourceLabel && (
+                            <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                              {item.sourceLabel}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+                          {renderRichInlineText(item.fact)}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          }
+
+          case "practice_mission": {
+            const steps = Array.isArray(block.checklist) ? block.checklist : [];
+            return (
+              <div
+                key={key}
+                className="my-6 p-5 rounded-xl border border-slate-300 dark:border-[#2c3a52] bg-slate-50 dark:bg-[#0d1526] space-y-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#e3252f] dark:text-[#f87171]">
+                      <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Misi Praktik Terpandu</span>
+                    </div>
+                    <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                      {block.title || "Misi Praktik Investpedia"}
+                    </h4>
+                  </div>
+                </div>
+
+                {block.objective && (
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {renderRichInlineText(block.objective)}
+                  </p>
+                )}
+
+                {steps.length > 0 && (
+                  <ol className="space-y-2">
+                    {steps.map((step, sIdx) => (
+                      <li key={sIdx} className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-200">
+                        <span className="w-5 h-5 rounded bg-white dark:bg-[#162033] border border-slate-200 dark:border-[#243247] text-[11px] font-mono font-bold text-slate-800 dark:text-slate-200 flex items-center justify-center shrink-0 mt-0.5">
+                          {sIdx + 1}
+                        </span>
+                        <span className="flex-1 leading-relaxed">{renderRichInlineText(step)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+
+                {onNavigateAppTarget && block.targetTab && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigateAppTarget({
+                          targetTab: block.targetTab,
+                          targetSymbol: block.targetSymbol || null,
+                        })
+                      }
+                      className="min-h-[44px] px-4 rounded-lg bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3252f]"
+                    >
+                      <span>{block.ctaLabel || "Mulai Praktik di Investpedia"}</span>
+                      <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          }
 
           default:
             return null;

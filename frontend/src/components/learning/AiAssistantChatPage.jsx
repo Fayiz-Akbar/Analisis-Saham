@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Loader2, Menu, Plus, X } from "lucide-react";
+import { ArrowUpRight, Menu, Plus, X } from "lucide-react";
+import { InlineLoader } from "@/components/ui/InvestpediaLoader";
 import { fetchIdx80Catalog } from "../../lib/api";
 import { learningApi } from "../../services/apiClient";
 import {
@@ -439,13 +440,10 @@ export default function AiAssistantChatPage({
                   <div className="w-7 h-7 rounded-lg bg-[#e3252f] text-white font-mono text-[11px] font-bold flex items-center justify-center shrink-0">
                     IP
                   </div>
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2
-                      className="w-3.5 h-3.5 animate-spin text-[#e3252f]"
-                      aria-hidden="true"
-                    />
-                    <span>Menyusun analisis berdasarkan data aktual...</span>
-                  </div>
+                  <InlineLoader
+                    size="xs"
+                    label="Menyusun analisis berdasarkan data aktual..."
+                  />
                 </div>
               )}
               <div ref={chatEndRef} />

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Maximize2, Send, X } from "lucide-react";
+import { Maximize2, Send, X } from "lucide-react";
+import { InlineLoader } from "@/components/ui/InvestpediaLoader";
 import {
   createChatMessage,
   fetchFormattedTutorReply,
@@ -164,10 +165,7 @@ export default function AiTutorDrawer({
           )}
 
           {isAsking && (
-            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#e3252f]" aria-hidden="true" />
-              <span>Menyusun penjelasan...</span>
-            </div>
+            <InlineLoader size="xs" label="Menyusun penjelasan..." />
           )}
           <div ref={chatEndRef} />
         </div>

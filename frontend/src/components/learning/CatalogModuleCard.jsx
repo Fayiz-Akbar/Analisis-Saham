@@ -1,13 +1,26 @@
 import React from "react";
-import { CheckCircle2, ChevronDown, Circle, Lock } from "lucide-react";
+import { BookOpen, CheckCircle2, ChevronDown, Circle, Lock } from "lucide-react";
 import {
   getPrimaryActionMeta,
   resolveModuleIllustrationKey,
 } from "../../utils/catalogHelpers";
 import CatalogTopicIllustration from "./CatalogTopicIllustration";
 
-function ModuleStatusTag({ isAuthenticated, modStatus, isUnlocked = true }) {
+function ModuleStatusTag({
+  isAuthenticated,
+  modStatus,
+  isUnlocked = true,
+  hasFreePreview = false,
+}) {
   if (!isAuthenticated) {
+    if (hasFreePreview) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399]">
+          <BookOpen className="w-3 h-3" aria-hidden="true" />
+          <span>Pratinjau Gratis</span>
+        </span>
+      );
+    }
     return (
       <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
         <Lock className="w-3 h-3" aria-hidden="true" />
@@ -50,7 +63,12 @@ export default function CatalogModuleCard({
   isAuthenticated = false,
 }) {
   const isLocked = isAuthenticated && mod.isUnlocked === false;
-  const action = getPrimaryActionMeta(isAuthenticated, mod.modStatus, mod.isUnlocked);
+  const action = getPrimaryActionMeta(
+    isAuthenticated,
+    mod.modStatus,
+    mod.isUnlocked,
+    mod.hasFreePreview
+  );
   const topicKey = resolveModuleIllustrationKey(mod);
 
   return (
@@ -89,6 +107,7 @@ export default function CatalogModuleCard({
               isAuthenticated={isAuthenticated}
               modStatus={mod.modStatus}
               isUnlocked={mod.isUnlocked}
+              hasFreePreview={mod.hasFreePreview}
             />
           </div>
 
@@ -197,6 +216,11 @@ export default function CatalogModuleCard({
                         className="w-3.5 h-3.5 text-emerald-600 dark:text-[#34d399] shrink-0"
                         aria-hidden="true"
                       />
+                    ) : !isAuthenticated && les.isFreePreview ? (
+                      <BookOpen
+                        className="w-3.5 h-3.5 text-emerald-600 dark:text-[#34d399] shrink-0"
+                        aria-hidden="true"
+                      />
                     ) : !isAuthenticated ? (
                       <Lock
                         className="w-3.5 h-3.5 text-slate-400 shrink-0"
@@ -215,8 +239,15 @@ export default function CatalogModuleCard({
                       {les.displayTitle}
                     </span>
                   </span>
-                  <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
-                    {les.durationMinutes} mnt
+                  <span className="flex items-center gap-2 shrink-0">
+                    {!isAuthenticated && les.isFreePreview && (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 border border-emerald-200 text-emerald-700 dark:bg-[#062c19] dark:border-[#0e4429] dark:text-[#34d399]">
+                        Gratis
+                      </span>
+                    )}
+                    <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                      {les.durationMinutes} mnt
+                    </span>
                   </span>
                 </a>
               );

@@ -242,11 +242,14 @@ export const getModuleProgressionState = (
 
   const lessons = mod.lessons || [];
   let completedLessonsCount = 0;
+  let firstIncompleteLessonSlug = null;
   for (const les of lessons) {
     if (
       getEffectiveLessonStatus(les, isAuthenticated, guestProgressMap) === "COMPLETED"
     ) {
       completedLessonsCount += 1;
+    } else if (!firstIncompleteLessonSlug && les?.slug) {
+      firstIncompleteLessonSlug = les.slug;
     }
   }
   const totalLessonsCount = lessons.length;
@@ -263,18 +266,24 @@ export const getModuleProgressionState = (
       : null;
   const quizPassed =
     quizCount === 0 || (bestQuizScore !== null && bestQuizScore >= passingThreshold);
+  const isUnlocked = isAuthenticated ? mod.isUnlocked !== false : true;
+  const isQuizUnlocked = isUnlocked && lessonsCompleted && quizCount > 0;
   const isModulePassed = lessonsCompleted && quizPassed;
 
   return {
     lessonsCompleted,
     completedLessonsCount,
     totalLessonsCount,
+    firstIncompleteLessonSlug: lessonsCompleted
+      ? null
+      : firstIncompleteLessonSlug || mod.firstIncompleteLessonSlug || lessons[0]?.slug || null,
     quizCount,
     bestQuizScore,
     passingThreshold,
     quizPassed,
+    isQuizUnlocked,
     isModulePassed,
-    isUnlocked: isAuthenticated ? mod.isUnlocked !== false : true,
+    isUnlocked,
     lockReason: mod.lockReason || null,
     prerequisiteModule: mod.prerequisiteModule || null,
   };

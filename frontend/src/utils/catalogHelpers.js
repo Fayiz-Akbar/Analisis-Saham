@@ -193,6 +193,9 @@ export const normalizeCatalogModules = (courses = [], isAuthenticated = false) =
         quizPassed: mod.quizPassed !== undefined ? Boolean(mod.quizPassed) : Number(mod.quizCount || 0) === 0,
         isModulePassed: Boolean(mod.isModulePassed),
         isUnlocked: isAuthenticated ? mod.isUnlocked !== false : true,
+        hasFreePreview:
+          Boolean(mod.hasFreePreview) ||
+          displayLessons.some((l) => Boolean(l.isFreePreview)),
         lockReason: mod.lockReason || null,
         prerequisiteModule: mod.prerequisiteModule || null,
         firstLessonSlug: displayLessons[0]?.slug || mod.slug,
@@ -267,8 +270,21 @@ export const computeCatalogTotals = (allModules = [], stats = null) => {
   };
 };
 
-export const getPrimaryActionMeta = (isAuthenticated, modStatus, isUnlocked = true) => {
+export const getPrimaryActionMeta = (
+  isAuthenticated,
+  modStatus,
+  isUnlocked = true,
+  hasFreePreview = false
+) => {
   if (!isAuthenticated) {
+    if (hasFreePreview) {
+      return {
+        label: "Baca Gratis",
+        disabled: false,
+        className:
+          "bg-emerald-600 hover:bg-emerald-700 text-white dark:bg-[#008a4b] dark:hover:bg-[#00733e]",
+      };
+    }
     return {
       label: "Masuk",
       disabled: false,
